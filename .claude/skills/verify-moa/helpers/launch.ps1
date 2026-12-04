@@ -1,9 +1,9 @@
 ﻿# 검증용 MOA 를 빌드해 임시 실행 폴더에서 띄운다.
 #
-# 사용: pwsh -File launch.ps1 -RepoRoot <레포 루트> [-Release] [-RunId <이름>] [-KeepDays <일수, 기본 7>]
+# 사용: pwsh -File launch.ps1 -RepoRoot <레포 루트> [-Release] [-RunId <이름>]
 # 출력 마지막 줄: RUN_DIR=<실행 폴더>  — 이후 헬퍼는 이 경로를 -RunDir 로 받는다.
 #
-# 실행 폴더(%TEMP%\verify-moa\<RunId>\) 구성:
+# 실행 폴더(%LOCALAPPDATA%\karina-plugin\verify\moa\<RunId>\) 구성:
 #   app\moa.exe      빌드 산출물의 사본. settings.json·known_hosts.json 이 그 옆에 새로 생긴다
 #   work\            기능 조작에 쓰는 빈 폴더 (새 폴더 만들기 등의 부수 효과가 여기 떨어진다)
 #   evidence\        스크린샷·트리·판정 기록. stop.ps1 이 지우지 않는다
@@ -11,8 +11,7 @@
 param(
     [Parameter(Mandatory)][string]$RepoRoot,
     [switch]$Release,
-    [string]$RunId = (Get-Date -Format 'yyyyMMdd-HHmmss'),
-    [int]$KeepDays = 7
+    [string]$RunId = (Get-Date -Format 'yyyyMMdd-HHmmss')
 )
 . (Join-Path $PSScriptRoot 'common.ps1')
 
@@ -42,16 +41,10 @@ try {
 $builtExe = Join-Path $RepoRoot "target\$profileName\moa.exe"
 if (-not (Test-Path $builtExe)) { throw "빌드 산출물이 없다: $builtExe" }
 
-$runsRoot = Join-Path (Get-LongPath $env:TEMP) 'verify-moa'
-# stop.ps1 은 증거를 남기므로 실행 폴더가 쌓인다 — 새로 띄우기 전에 -KeepDays 일이 지난 것을 지운다.
-# 아직 떠 있는 사본이 exe 를 쥐고 있으면 지우지 못하니 그 폴더는 건너뛴다
-if (Test-Path $runsRoot) {
-    $cutoff = (Get-Date).AddDays(-$KeepDays)
-    foreach ($old in Get-ChildItem $runsRoot -Directory | Where-Object { $_.LastWriteTime -lt $cutoff }) {
-        try { Remove-Item -Recurse -Force -ErrorAction Stop $old.FullName; Write-Output "PRUNED $($old.FullName)" }
-        catch { Write-Output "PRUNE SKIP $($old.FullName) — $($_.Exception.Message)" }
-    }
-}
+$keepBase = $env:LOCALAPPDATA
+if (-not $keepBase) { $keepBase = [Environment]::GetFolderPath('LocalApplicationData') }
+if (-not $keepBase) { $keepBase = Join-Path $HOME '.local/share' }
+$runsRoot = Join-Path (Get-LongPath $keepBase) 'karina-plugin\verify\moa'
 $runDir = Join-Path $runsRoot $RunId
 if (Test-Path $runDir) { throw "실행 폴더가 이미 있다: $runDir — 다른 -RunId 를 준다" }
 $appDir = Join-Path $runDir 'app'

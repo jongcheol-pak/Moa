@@ -19,12 +19,12 @@ MOA 를 실제로 띄워 사용자 경로로 조작하고 증거를 남기는 �
 ## Launch
 
 ```powershell
-pwsh -NoProfile -File "$H\launch.ps1" -RepoRoot <레포 루트> [-Release] [-RunId <이름>] [-KeepDays <일수>]
+pwsh -NoProfile -File "$H\launch.ps1" -RepoRoot <레포 루트> [-Release] [-RunId <이름>]
 ```
 
-- 띄우기 전에 `%TEMP%\verify-moa\` 아래에서 마지막 수정이 `-KeepDays`(기본 7)일보다 오래된 실행 폴더를 증거째 지우고 `PRUNED <경로>` 로 찍는다. 지우지 못한 폴더(아직 떠 있는 사본 등)는 `PRUNE SKIP` 으로 찍고 건너뛴다. 오래 남길 증거는 그 전에 다른 곳으로 옮긴다.
+- 실행 폴더는 karina 보관 루트 `%LOCALAPPDATA%\karina-plugin\verify\moa\<RunId>\` 다 — `%TEMP%` 아래는 OS 임시 파일 정리가 기한 전에 지운다. 지난 실행 폴더는 launch 가 지우지 않고 karina 세션 시작 정리가 14일 기한으로 지운다. 같은 `-RunId` 의 폴더가 이미 있으면 띄우지 않고 실패한다 — 다른 실행 증거가 한 폴더에 섞이지 않게 `-RunId` 는 생략(시각)하거나 실행마다 새로 정한다.
 
-- `-RepoRoot` 로 받은 레포에서 `cargo build`(`-Release` 면 `--release`)를 돌리고 `target\<profile>\moa.exe` 를 `%TEMP%\verify-moa\<RunId>\app\moa.exe` 로 복사해 띄운다. BASE worktree 대조는 그 worktree 경로를 `-RepoRoot` 로, 다른 `-RunId` 로 따로 띄운다(동시에는 못 띄운다 — 하나를 `stop.ps1` 로 내린 뒤 띄운다).
+- `-RepoRoot` 로 받은 레포에서 `cargo build`(`-Release` 면 `--release`)를 돌리고 `target\<profile>\moa.exe` 를 `%LOCALAPPDATA%\karina-plugin\verify\moa\<RunId>\app\moa.exe` 로 복사해 띄운다. BASE worktree 대조는 그 worktree 경로를 `-RepoRoot` 로, 다른 `-RunId` 로 따로 띄운다(동시에는 못 띄운다 — 하나를 `stop.ps1` 로 내린 뒤 띄운다).
 - **준비 판정**: 그 PID 의 제목 있는 주 창(`모아`/`MOA`)이 30초 안에 나타나야 한다. 나타나면 `PID=… WINDOW=… SIZE=…` 와 `RUN_DIR=…` 를 찍는다. 빈 설정이라 창은 1100x700 이고 첫 워크스페이스 `워크스페이스 1` 이 사용자 홈 폴더를 연 상태다.
 - 실패 메시지가 「다른 MOA 가 실행 중」이면 사용자에게 종료를 부탁하고 멈춘다.
 - **종료**는 Cleanup 의 `stop.ps1` 이다.
@@ -68,7 +68,7 @@ $a   = @('--app', "pid:$($run.pid)", '--window-id', "$($run.windowId)", '--no-sc
 pwsh -NoProfile -File "$H\shot.ps1" -RunDir $R -Name <증거 이름> [-NoRaise]
 ```
 
-- 증거는 **레포 밖** `%TEMP%\verify-moa\<RunId>\evidence\` 에 둔다. `shot.ps1` 은 `<이름>.png`(창 캡처, 제목 표시줄 포함)와 `<이름>.json`(창 위치·크기·제목)을 남긴다. 같은 이름의 증거가 이미 있으면 덮어쓰지 않고 실패한다.
+- 증거는 **레포 밖** `%LOCALAPPDATA%\karina-plugin\verify\moa\<RunId>\evidence\` 에 둔다. `shot.ps1` 은 `<이름>.png`(창 캡처, 제목 표시줄 포함)와 `<이름>.json`(창 위치·크기·제목)을 남긴다. 같은 이름의 증거가 이미 있으면 덮어쓰지 않고 실패한다.
 - `shot.ps1` 은 기본으로 창을 최소화·복원해 앞으로 올린 뒤(화면이 한 번 깜박인다) 전경 창이 MOA 인지 확인하고 찍는다. 팝업 메뉴처럼 앞으로 올리면 닫히는 상태를 찍을 때는 `-NoRaise` 를 준다 — 그래도 전경이 MOA 가 아니면 찍지 않고 실패한다.
 - 증거 기준:
   - 조작 전 캡처와 조작 후 캡처를 함께 남긴다. 이름은 `<순번>-<기능 ID>-<단계>` 로 짓는다(예: `12-create-menu-after`).
@@ -83,7 +83,7 @@ pwsh -NoProfile -File "$H\stop.ps1" -RunDir $R
 ```
 
 - `run.json` 의 PID 가 실행 사본 경로일 때만 내린다(창 닫기 → 5초 뒤 남아 있으면 강제 종료). 경로가 다르면 PID 가 재사용된 남의 프로세스라 건드리지 않는다.
-- `settings.json` 을 `evidence\settings.final.json` 으로 복사한 뒤 `app\`·`work\` 를 지운다. **`evidence\` 와 `run.json` 은 남긴다** — 다음 launch 가 `-KeepDays` 일이 지나면 지운다.
+- `settings.json` 을 `evidence\settings.final.json` 으로 복사한 뒤 `app\`·`work\` 를 지운다. **`evidence\` 와 `run.json` 은 남긴다** — karina 세션 시작 정리가 14일이 지나면 지운다.
 - launch 가 준비 판정에서 실패해도 `run.json` 은 이미 있으므로 같은 명령으로 내린다.
 
 ## 변경 검증
