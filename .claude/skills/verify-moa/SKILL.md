@@ -1,6 +1,6 @@
 ---
 name: verify-moa
-description: MOA(egui/glow 기반 Windows 파일 탐색기 데스크톱 앱)를 레포에서 빌드해 임시 폴더의 격리 사본으로 띄우고, Karina CLI(karina-computer-use)로 화면 좌표를 눌러 사용자처럼 조작하고, 화면 캡처·파일시스템·settings.json 으로 증거를 남긴다. 코드 변경을 실제 앱에서 증명할 때(pjc:implement 의 화면 확인, pr-verifier 의 merge 전 검증) 쓴다.
+description: MOA(egui/glow 기반 Windows 파일 탐색기 데스크톱 앱)를 레포에서 빌드해 보관 폴더(`%LOCALAPPDATA%\karina-plugin\verify\moa\`)의 격리 사본으로 띄우고, Karina CLI(karina-computer-use)로 화면 좌표를 눌러 사용자처럼 조작하고, 화면 캡처·파일시스템·settings.json 으로 증거를 남긴다. 코드 변경을 실제 앱에서 증명할 때(pjc:implement 의 화면 확인, pr-verifier 의 merge 전 검증) 쓴다.
 ---
 
 # verify-moa
