@@ -1,9 +1,7 @@
 ﻿# 검증용 MOA 를 빌드해 임시 실행 폴더에서 띄운다.
 #
-# 사용: pwsh -File launch.ps1 -RepoRoot <레포 루트> [-Release] [-RunId <이름>]
 # 출력 마지막 줄: RUN_DIR=<실행 폴더>  — 이후 헬퍼는 이 경로를 -RunDir 로 받는다.
 #
-# 실행 폴더(%LOCALAPPDATA%\karina-plugin\verify\moa\<RunId>\) 구성:
 #   app\moa.exe      빌드 산출물의 사본. settings.json·known_hosts.json 이 그 옆에 새로 생긴다
 #   work\            기능 조작에 쓰는 빈 폴더 (새 폴더 만들기 등의 부수 효과가 여기 떨어진다)
 #   evidence\        스크린샷·트리·판정 기록. stop.ps1 이 지우지 않는다
