@@ -9,10 +9,9 @@
 //! 다 오기 전에는 `적용`이 흐리다.
 use std::collections::HashSet;
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::mpsc::{Receiver, TryRecvError};
 
 use crate::app::bulk_rename::{self, Block, FolderNames, Item, Rule};
-use crate::ui::{dialog, theme, widgets};
 
 /// 본문 폭 — 미리보기 표의 두 열이 긴 이름도 반쯤은 보이게 잡았다
 const BODY_WIDTH: f32 = 560.0;

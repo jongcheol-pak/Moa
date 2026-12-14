@@ -7,11 +7,10 @@
 //! 실패(삭제·권한)하면 사유만 표시하고 현 위치·목록을 그대로 둔다.
 //!
 //! 워커 스레드에 맡기는 일(열거·만들기)은 `workers`가, 테스트는 `tests`가 든다.
-use crate::app::favorites::{FavoriteAction, FavoriteEntry};
+use crate::app::favorites::FavoriteAction;
 use crate::app::layout::PanelId;
 use crate::app::workspace::WorkspaceId;
 use crate::fs::create;
-use crate::fs::drives::DriveRow;
 use crate::fs::enumerate::{EnumChunk, EnumOutcome, FileEntry};
 use crate::fs::icons::IconCache;
 use crate::fs::thumbnail::ThumbnailCache;
@@ -25,22 +24,18 @@ use crate::remote::manager::ConnectionManager;
 use crate::remote::types::{RemoteEntry, RemotePath, SiteId};
 use crate::remote::url::RemoteUrl;
 use crate::ui::address_bar::{AddressBar, AddressTarget, NavAction};
-use crate::ui::drag_preview;
 use crate::ui::file_list::{FileListAction, FileListView};
 use crate::ui::geom::Point;
-use crate::ui::list_common::{DirSizes, DropOutcome, DropTarget, FileDrag};
-use crate::ui::menu::{Command, PanelMenuState};
+use crate::ui::list_common::{DropOutcome, DropTarget};
+use crate::ui::menu::Command;
 use crate::ui::panel::workers::{CreateOp, DirLoad, FolderSizes, TreeSearch, ZipLoad};
-use crate::ui::remote_menu::{self, RemoteMenuAction, RemoteTarget};
-use crate::ui::remote_states::{self, FailedAction, RemoteView};
+use crate::ui::remote_menu::{RemoteMenuAction, RemoteTarget};
 use crate::ui::repaint::Repaint;
 use crate::ui::session::PanelTabs;
 use crate::ui::session::TabSpec;
 use crate::ui::shell_host;
 use crate::ui::tabs::TabAction;
-use crate::ui::tabs::TransferTargets;
-use crate::ui::theme;
-use crate::ui::tree::{FolderTreeView, TREE_WIDTH, TreeChoice, TreeRequest, TreeSource};
+use crate::ui::tree::{FolderTreeView, TreeRequest};
 use crate::ui::view_mode::ViewMode;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -1104,7 +1099,7 @@ impl PanelState {
         // `commit_navigation`을 거치지 않는 길이라 **썸네일 폴더도 직접 맞춘다** — 그 함수가
         // 유일한 동기화 지점이라, 빼먹으면 사라진 폴더를 가리킨 채 남아 그 사이에 같은 곳으로
         // 다시 들어가면 「같은 폴더」로 오판해 캐시를 놓지 않는다 (NFR-9)
-        if self.thumbs.set_folder(&optimistic.prev_dir) {}
+        self.thumbs.set_folder(&optimistic.prev_dir);
         // **목록도 함께 되돌린다** — 경로만 되돌리면 되돌아간 폴더 이름 아래 사라진 폴더의
         // 항목이 그대로 남아, 주소창·트리가 가리키는 곳과 목록이 갈린다(이 앱이 결함으로
         // 못 박아 둔 형태다). 직전 폴더가 캐시에 있으면 그것을 세우고, 없으면 비워

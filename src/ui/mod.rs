@@ -2,48 +2,77 @@
 //!
 //! 이 모듈은 `app`(레이아웃 트리·워크스페이스·세션)·`panel`(탭 모델·히스토리·정렬)의
 //! 순수 로직과 `fs`(열거·감시·아이콘·셸)를 조립해 그린다. 단방향이며 하위 모듈은 `ui`를 모른다.
+#[allow(dead_code)]
 pub mod about_dialog;
+#[allow(dead_code)]
 pub mod address_bar;
+#[allow(dead_code)]
 pub mod app;
 pub mod app_icon;
+#[allow(dead_code)]
 pub mod bulk_rename_dialog;
+#[allow(dead_code)]
 pub mod dialog;
+#[allow(dead_code)]
 pub mod dock;
+#[allow(dead_code)]
 pub mod drag_preview;
 pub mod file_list;
+#[allow(dead_code)]
 pub mod font_scan;
 pub mod geom;
 pub mod icon;
 pub mod icon_tex;
+#[allow(dead_code)]
 pub mod license_dialog;
 pub mod list_common;
+#[allow(dead_code)]
 pub mod list_details;
+#[allow(dead_code)]
 pub mod list_grid;
+#[allow(dead_code)]
 pub mod log_panel;
 pub mod menu;
+#[allow(dead_code)]
 pub mod palette;
+#[allow(dead_code)]
 pub mod panel;
+#[allow(dead_code)]
 pub mod preview;
+#[allow(dead_code)]
 pub mod queue_panel;
+#[allow(dead_code)]
 pub mod remote_menu;
+#[allow(dead_code)]
 pub mod remote_states;
 pub mod repaint;
 pub mod session;
+#[allow(dead_code)]
 pub mod settings_dialog;
+#[allow(dead_code)]
 pub mod shell_context_menu;
 pub mod shell_host;
+#[allow(dead_code)]
 pub mod sidebar;
+#[allow(dead_code)]
 pub mod site_manager;
 pub mod splitter;
+#[allow(dead_code)]
 pub mod status_bar;
+#[allow(dead_code)]
 pub mod tabs;
 pub mod theme;
+#[allow(dead_code)]
 pub mod titlebar;
+#[allow(dead_code)]
 pub mod toast;
 pub mod tray;
+#[allow(dead_code)]
 pub mod tree;
 pub mod view;
+#[allow(dead_code)]
 pub mod view_mode;
+#[allow(dead_code)]
 pub mod widgets;
 pub mod window;
 pub mod window_start;
@@ -78,28 +107,13 @@ mod tests {
         }
     }
 
-    /// `double_clicked()`를 보면서 `triple_clicked()`를 함께 보지 않는 자리가 있는가
     fn 짝_없는_더블클릭(source: &str) -> bool {
-        let mut rest = 생산_코드만(source);
-        while let Some(at) = rest.find("double_clicked()") {
-            let tail = &rest[at..];
-            // 같은 조건식 안에 짝이 있어야 한다 — `resp.double_clicked() || resp.triple_clicked()`
-            let 구간 = &tail[..tail.len().min(80)];
-            if !구간.contains("triple_clicked()") {
-                return true;
-            }
-            rest = tail["double_clicked()".len()..].to_owned();
-        }
-        false
+        let code = 생산_코드만(source).replace(' ', "");
+        code.contains("click_count()==2") || code.contains("click_count==2")
     }
 
     #[test]
     fn 더블클릭을_보는_곳은_트리플클릭도_함께_본다() {
-        // 규약: egui는 **앞선 클릭에서 0.6초**(`max_double_click_delay`의 두 배) 안에 든
-        // 더블클릭을 트리플클릭으로 세고, 그때는 `double_clicked()`가 서지 않는다
-        // (`input_state`의 클릭 수 계산). 메뉴 항목을 고른 직후처럼 바로 앞에 클릭이
-        // 있으면 이어지는 더블클릭이 죽는다.
-        // 이 앱에 트리플클릭으로 하는 일은 하나도 없으므로 둘을 늘 같이 받는다
         let ui_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ui");
         let mut sources = Vec::new();
         ui_sources(&ui_dir, &mut sources);
@@ -131,13 +145,11 @@ mod tests {
     #[test]
     fn 검사기는_짝의_유무를_가른다() {
         // 검사기 자신을 시험한다 — 늘 거짓을 돌려주면 위 시험이 아무것도 보증하지 못한다
-        assert!(짝_없는_더블클릭("if resp.double_clicked() {"));
-        assert!(!짝_없는_더블클릭(
-            "if resp.double_clicked() || resp.triple_clicked() {"
-        ));
+        assert!(짝_없는_더블클릭("if event.click_count() == 2 {"));
+        assert!(!짝_없는_더블클릭("if event.click_count() >= 2 {"));
         // 주석에 적힌 것은 세지 않는다
         assert!(!짝_없는_더블클릭(
-            "// `double_clicked()`가 서지 않는다"
+            "// `click_count() == 2`는 세 번째 클릭을 놓친다"
         ));
     }
 }

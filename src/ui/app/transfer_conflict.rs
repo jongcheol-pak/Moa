@@ -15,7 +15,6 @@ use crate::remote::connection::{ConnCommand, ConnectionId, ListSource, TransferD
 use crate::remote::transfer;
 use crate::remote::types::SiteId;
 use crate::ui::list_common::{self, ConflictChoice, DragItem, DropOutcome, DropTarget};
-use crate::ui::remote_menu::{self, DialogOutcome};
 use std::path::PathBuf;
 
 impl ExplorerApp {

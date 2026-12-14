@@ -12,6 +12,7 @@ const MAX_RETRIES_PER_KEY: u8 = 3;
 
 type Key = (isize, i32);
 type Pixels = Option<(u32, u32, Vec<u8>)>;
+type Channels = (Sender<Key>, Receiver<(Key, Pixels)>);
 
 /// 시스템 이미지 리스트의 아이콘을 GPUI 이미지로 내준다 (FR-5).
 /// 셸 호출(`ImageList_GetIcon`·GDI 읽기)은 전용 워커가 하고, 화면 스레드는 결과로 이미지만 만든다
@@ -19,7 +20,7 @@ pub struct IconImages {
     by_key: HashMap<Key, Option<Arc<RenderImage>>>,
     pending: HashSet<Key>,
     retries: HashMap<Key, u8>,
-    channels: Option<(Sender<Key>, Receiver<(Key, Pixels)>)>,
+    channels: Option<Channels>,
     wake: Wake,
     requests_sent: usize,
 }
@@ -38,7 +39,7 @@ impl IconImages {
 
     /// 그 아이콘의 이미지 — 아직 없으면 워커에 청하고 `None`(그 자리는 아이콘 없이 그린다)
     pub fn get(&mut self, himl: HIMAGELIST, index: i32) -> Option<Arc<RenderImage>> {
-        let key = (himl.0 as isize, index);
+        let key = (himl.0, index);
         if index < 0 || self.pending.contains(&key) {
             return None;
         }
@@ -103,7 +104,7 @@ impl IconImages {
     }
 }
 
-fn spawn_converter(wake: Wake) -> Option<(Sender<Key>, Receiver<(Key, Pixels)>)> {
+fn spawn_converter(wake: Wake) -> Option<Channels> {
     let (request_tx, request_rx) = channel::<Key>();
     let (result_tx, result_rx) = channel();
     std::thread::Builder::new()

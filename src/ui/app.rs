@@ -8,15 +8,13 @@ use crate::app::layout::TreeShape;
 use crate::app::layout::{LayoutTree, PanelId, Rect as LayoutRect, SplitDir, SplitPlace};
 use crate::app::recent::RecentPaths;
 use crate::app::settings::{
-    AppSettings, SIDEBAR_DEFAULT_WIDTH, SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, Session,
-    SidebarSession, WindowState, remote_refresh_secs,
+    AppSettings, SIDEBAR_DEFAULT_WIDTH, Session, SidebarSession, WindowState, remote_refresh_secs,
 };
 use crate::app::workspace::{WorkspaceId, WorkspaceList};
 use crate::fs::icons::IconCache;
 use crate::panel::dir_cache::DirCache;
 use crate::panel::tabs::{TabId, TabSource};
 use crate::remote::connection::{ConnectionId, TransferDirection};
-use crate::remote::log::LogBuffer;
 use crate::remote::manager::ConnectionManager;
 use crate::remote::queue::TransferQueue;
 use crate::remote::sites::SiteStore;
@@ -24,29 +22,24 @@ use crate::remote::transfer::TransferRunner;
 use crate::remote::tree_cache::TreeCache;
 use crate::remote::types::{RemotePath, SiteId};
 use crate::ui::app_icon;
-use crate::ui::dialog;
-use crate::ui::dock::{self, DockAction, DockPanel, DockState, DockView};
+use crate::ui::dock::{DockAction, DockState};
 use crate::ui::font_scan::FontScan;
 use crate::ui::license_dialog::LicenseDialog;
 use crate::ui::list_common;
 use crate::ui::log_panel;
 use crate::ui::menu::{self, Command};
-use crate::ui::panel::{DisplayRules, PanelState};
+use crate::ui::panel::PanelState;
 use crate::ui::queue_panel::{self, QueueAction};
-use crate::ui::remote_states::{HostKeyGate, RemoteView};
+use crate::ui::remote_states::HostKeyGate;
 use crate::ui::session::{self, PanelTabs, RemoteSnapshot, TabSpec, WorkspaceState};
-use crate::ui::settings_dialog::{FontChoices, SettingsDialog};
+use crate::ui::settings_dialog::SettingsDialog;
 use crate::ui::shell_host::ShellHost;
 use crate::ui::sidebar::{SidebarAction, WorkspaceSidebar};
-use crate::ui::site_manager::{FileRequest, SiteManager, SiteManagerOutcome};
-use crate::ui::splitter;
-use crate::ui::status_bar::{self, StatusAction, StatusView};
+use crate::ui::site_manager::SiteManager;
 use crate::ui::tabs::TransferTargets;
 use crate::ui::theme;
-use crate::ui::titlebar;
-use crate::ui::toast::{self, Toast};
+use crate::ui::toast::Toast;
 use crate::ui::tray::{Tray, TrayEvent};
-use crate::ui::tree::TreeRequest;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -54,17 +47,19 @@ use windows::Win32::Foundation::RPC_E_CHANGED_MODE;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
 
 mod autosave;
+#[allow(dead_code)]
 mod compare;
+#[allow(dead_code)]
 mod remote;
+#[allow(dead_code)]
 mod shell_menu;
+#[allow(dead_code)]
 mod transfer_conflict;
+#[allow(dead_code)]
 mod update;
 
 use remote::{RelistPending, RemoteOps};
 use transfer_conflict::ConflictCheck;
-
-/// 삭제 확인 대화 폭 — 문구 두 줄이 접히지 않을 만큼
-const REMOVE_DIALOG_WIDTH: f32 = 360.0;
 
 /// 세션이 없을 때의 창 크기·위치 (첫 실행)
 const DEFAULT_WINDOW: WindowState = WindowState {

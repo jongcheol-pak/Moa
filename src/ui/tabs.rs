@@ -5,18 +5,11 @@
 //! 탭 하나는 **한 덩어리 위젯**이다 — 제목과 닫기 버튼을 각각 `Button`으로 두면
 //! 저마다 프레임·여백을 그려 두 개의 사각형으로 보인다(Windows 11 탐색기는 한 탭 안에
 //! 아이콘·제목·닫기가 들어 있다). 그래서 영역만 잡고 내용은 직접 그린다.
-use crate::panel::tabs::{TabId, TabPhase, TabSource, TabsModel};
-use crate::remote::connection::TransferDirection;
-use crate::remote::types::Protocol;
+use crate::panel::tabs::TabId;
 use crate::remote::types::SiteId;
-use crate::ui::menu::{self, Command, PanelMenuState};
-use crate::ui::remote_states::{self, RemoteView};
-use crate::ui::theme;
-use crate::ui::widgets;
+use crate::ui::menu::Command;
 
 // ── 시각 토큰 (plan `## 시각 요소 분해` 1:1, 96DPI 기준 고정 px) ──
-/// 탭·버튼의 높이 — 스트립 한 줄의 기준
-const STRIP_HEIGHT: f32 = 28.0;
 /// 탭 왼쪽 여백
 const TAB_PAD_LEFT: f32 = 6.0;
 /// 폴더 아이콘 구역 폭
@@ -31,40 +24,8 @@ const TAB_LABEL_CLOSE_GAP: f32 = 8.0;
 const TAB_PAD_RIGHT: f32 = 4.0;
 /// 원격 배지와 이웃(아이콘·이름) 사이 간격 — 원본 `FileExplorer-FTP.dc.html:99`·`:101`의 `margin-left:6px`
 const BADGE_MARGIN: f32 = 6.0;
-/// 연결되지 않은 원격 탭의 아이콘 불투명도 (README §4 — 연결됨은 1)
-const DIM_ICON_ALPHA: f32 = 0.45;
-/// 폴더 아이콘 글꼴 크기
-const TAB_ICON_PX: f32 = 14.0;
-/// 닫기 아이콘 글꼴 크기
-const TAB_CLOSE_PX: f32 = 12.0;
-/// 새 탭 버튼 폭
-const NEW_TAB_WIDTH: f32 = 24.0;
-/// 새 탭 `+` 글리프 크기 — 기본 아이콘 크기보다 한 단계 작다 (사용자 요청).
-/// 버튼 자리(폭)는 그대로 둔다: 좁히면 누르기 어려워지고 옆 드롭다운과 간격도 무너진다
-const NEW_TAB_ICON_PX: f32 = 12.0;
-/// 탭 사이 구분선이 차지하는 높이 비율 — 위아래를 띄워 선이 스트립을 가르지 않게 한다
-const SEPARATOR_RATIO: f32 = 0.6;
-
-/// 고른 탭의 위쪽 모서리 반경 (사용자 결정) — 아래 두 모서리는 각지게 둔다
-const TAB_CORNER_RADIUS: u8 = 6;
 
 // ── 새 탭 메뉴 (FR-33) ──
-/// 메뉴 폭 — 사이트 이름과 프로토콜 라벨이 한 줄에 들어가는 크기
-const NEW_TAB_MENU_WIDTH: f32 = 250.0;
-/// 사이트 줄 글자 크기 — 줄 높이·좌우 여백·hover 모서리는 `theme::MENU_ITEM_*`이 정한다
-const SITE_ROW_FONT_PX: f32 = 13.0;
-/// 줄 안 상태 점 지름 — 사이드바(7px)보다 한 단계 작다
-const SITE_ROW_DOT: f32 = 6.0;
-/// 프로토콜 글자 크기
-const SITE_PROTO_FONT_PX: f32 = 12.0;
-/// 줄 안 요소 사이 간격
-const SITE_ROW_GAP: f32 = 8.0;
-
-/// 분할 버튼 아이콘(사각형) 한 변 — 글리프가 아니라 직접 그린다 (split-4way plan D8)
-const SPLIT_ICON_SIZE: f32 = 12.0;
-
-/// 분할 버튼 아이콘 선 두께
-const SPLIT_ICON_STROKE: f32 = 1.0;
 
 /// 전송 대상 탭과 지금 할 수 있는 일 — 앱이 정해 패널·탭 스트립으로 내려보낸다 (FR-54).
 ///
@@ -156,9 +117,6 @@ mod tests {
         let exact: String = "가".repeat(16);
         assert_eq!(elide(&exact), exact);
     }
-
-    /// 원격 탭의 배지 폭 — 실제 글꼴 폭 대신 고정값으로 배치 계약만 본다
-    const SAMPLE_BADGE: f32 = 46.0;
 
     /// 전송 대상 판정용 탭 신원 — 실제 탭 없이 값만 만든다
     fn ids() -> (TabId, TabId, TabId) {

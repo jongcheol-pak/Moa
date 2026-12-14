@@ -8,19 +8,8 @@
 //! 실행은 `ui::app`이 한다(패널·워크스페이스 소유자가 거기이기 때문).
 use crate::app::layout::{PanelId, SplitDir, SplitPlace};
 use crate::remote::types::SiteId;
-use crate::ui::list_details::{ColumnFlags, ColumnKind, MENU_COLUMNS};
-use crate::ui::queue_panel::QueueColumnKind;
-use crate::ui::shell_host::AppNav;
-use crate::ui::theme;
-use crate::ui::view_mode::ViewMode;
 
 // ── 열 메뉴 시각 토큰 (원본 `FileExplorer-FTP.dc.html:337-342`) ──
-/// 메뉴 폭
-const COLUMN_MENU_WIDTH: f32 = 186.0;
-/// 캡션 글자 크기
-const COLUMN_MENU_CAPTION_PX: f32 = 12.0;
-/// 체크 글리프가 차지하는 폭 — 켜짐/꺼짐이 섞여도 라벨이 흔들리지 않게 자리를 고정한다
-const COLUMN_CHECK_WIDTH: f32 = 12.0;
 
 /// 분할 방향 — 새 패널이 놓일 자리를 사용자 관점으로 나타낸다.
 ///

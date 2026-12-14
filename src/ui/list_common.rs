@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Arc;
 
 /// 목록이 상위(패널)에 돌려주는 사용자 조작.
 /// 즉시 모드라 콜백을 등록하지 않고 이번 프레임의 조작을 값으로 반환한다
@@ -345,7 +344,6 @@ mod tests {
     use super::*;
     use crate::remote::connection::TransferDirection;
     use crate::remote::types::{RemotePath, SiteId};
-    use crate::ui::theme;
 
     fn local_item() -> DragItem {
         DragItem::Local {

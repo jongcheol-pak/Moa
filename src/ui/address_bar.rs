@@ -6,17 +6,10 @@
 use crate::panel::address_bar::{normalize_input, normalize_remote_input};
 use crate::remote::types::RemotePath;
 use crate::remote::url::{RemoteUrl, parse_remote_url};
-use crate::ui::theme;
-use crate::ui::widgets;
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 // ── 시각 토큰 (plan `## 시각 요소 분해` 1:1, 96DPI 기준 고정 px) ──
-/// 탐색 버튼 한 변
-const NAV_BUTTON_SIZE: f32 = 24.0;
-/// 탐색 버튼 아이콘 글꼴 — 타이틀바 버튼과 같은 크기다.
-/// 활성·비활성이 이 한 값을 함께 쓴다(상태에 따라 아이콘 크기가 변하면 안 된다)
-const NAV_ICON_PX: f32 = 16.0;
 /// 이름 필터 입력란의 폭 (FR-65·D8) — 줄이 하나 늘지 않게 주소창과 같은 줄에 둔다
 const FILTER_WIDTH: f32 = 160.0;
 /// 주소창이 지키는 최소 폭 — 패널이 좁아지면 **필터란이 먼저 줄어든다**.

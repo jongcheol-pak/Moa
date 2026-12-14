@@ -18,7 +18,7 @@ use crate::ui::window_start::StartRect;
 use gpui::{
     AnyElement, AppContext, Bounds, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
     KeyDownEvent, MouseButton, MouseMoveEvent, ParentElement, Pixels, Render, Styled, Subscription,
-    Task, WeakEntity, Window, WindowBounds, canvas, div, prelude::FluentBuilder, px,
+    Task, WeakEntity, Window, WindowBounds, canvas, div,
 };
 use gpui::{ElementId, Focusable, SharedString};
 use gpui_component::ActiveTheme;
@@ -435,7 +435,7 @@ impl MoaWindow {
             .app
             .icons_mut()
             .himl_for(crate::fs::icons::IconSize::for_px(icon_px));
-        let mut item = |this: &mut MoaWindow, index: usize| -> Option<ItemView> {
+        let item = |this: &mut MoaWindow, index: usize| -> Option<ItemView> {
             let icon = this.app.resolve_row_icon(id, index);
             let row = this
                 .app

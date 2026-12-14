@@ -8,7 +8,7 @@ use crate::fs::enumerate::{FileEntry, FileStamp};
 use crate::fs::icons::IconCache;
 use crate::panel::file_list::{ListRow, SortKey, compare_rows_keyed};
 use crate::remote::types::RemoteEntry;
-use crate::ui::list_details::{self, ColumnFlags, ColumnKind, Columns, DetailsInput};
+use crate::ui::list_details::{self, ColumnFlags, ColumnKind, Columns};
 use crate::ui::list_grid;
 use crate::ui::view_mode::ViewMode;
 use std::collections::{BTreeSet, HashSet};
@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 // 조작 타입은 보기 모드별 렌더 모듈이 함께 쓰므로 공용 모듈에 둔다.
 // 호출부(`ui::panel`)가 종전 경로를 그대로 쓰도록 여기서 다시 내보낸다
 pub use crate::ui::list_common::FileListAction;
-use crate::ui::list_common::{DirSizes, DragItem, RenameEdit, RenameEnd};
+use crate::ui::list_common::{DragItem, RenameEdit};
 use crate::ui::remote_menu::RemoteTarget;
 
 /// 목록이 담은 항목 — 로컬 폴더의 것이거나 원격 폴더의 것이다 (plan T8).
@@ -1426,22 +1426,6 @@ fn merge_by<T: Copy>(
         }
     }
     (merged, old_to_new)
-}
-
-/// 이번 프레임에 그리고 돌려받은 것 — 상태 반영은 호출부가 한다
-struct RenderOutcome {
-    action: FileListAction,
-    sort_click: Option<SortKey>,
-    /// 열 메뉴에서 고른 열 — 자세히 보기에만 있다
-    column_toggle: Option<ColumnKind>,
-    select_request: Option<(usize, crate::ui::geom::Modifiers)>,
-    clear_selection: bool,
-    /// 끌기가 시작된 항목 (FR-38)
-    drag_started: Option<usize>,
-    /// 이름 편집이 이번 프레임에 끝난 방식 (FR-64) — 상태를 접는 것은 호출부가 한다
-    rename_end: Option<RenameEnd>,
-    /// 화살표 한 걸음의 칸 수 (FR-77) — 가로로 흐르는 격자의 한 행 칸 수, 그 밖은 1
-    step: usize,
 }
 
 #[cfg(test)]

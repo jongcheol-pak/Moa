@@ -9,32 +9,13 @@
 //! 이 위젯은 워크스페이스를 **소유하지 않는다** — 목록을 받아 그리고,
 //! 사용자 조작은 `SidebarAction` 값으로 돌려준다. 실제 변경은 `ui::app`이 한다.
 use crate::app::workspace::WorkspaceList;
-use crate::fs::icons::IconCache;
-use crate::remote::sites::SiteStore;
-use crate::remote::types::{SiteId, SiteRecord};
-use crate::ui::theme;
+use crate::remote::types::SiteId;
 
 // ── 시각 토큰 (plan `## 시각 요소 분해` 1:1, 96DPI 기준 고정 px) ──
-const HEADER_HEIGHT: f32 = 36.0;
-const HEADER_FONT_PX: f32 = 14.0;
-/// 새 워크스페이스 버튼 — 헤더 우측
-const PLUS_SIZE: f32 = 24.0;
-const PLUS_MARGIN: f32 = 8.0;
 const ITEM_HEIGHT: f32 = 60.0;
 const ITEM_GAP: f32 = 4.0;
 /// 항목 하나가 차지하는 세로 간격(높이 + 아래 여백)
 const ITEM_PITCH: f32 = ITEM_HEIGHT + ITEM_GAP;
-const ITEM_MARGIN_X: f32 = 8.0;
-const ACCENT_BAR_WIDTH: f32 = 3.0;
-const ICON_SIZE: f32 = 16.0;
-const ICON_X: f32 = 12.0;
-const TEXT_X: f32 = 38.0;
-const NAME_TOP: f32 = 12.0;
-const NAME_FONT_PX: f32 = 15.0;
-const SUBTITLE_GAP: f32 = 6.0;
-const SUBTITLE_FONT_PX: f32 = 13.0;
-/// 텍스트 우측 여백 — 이름·부제가 카드 오른쪽 끝에 닿지 않게 한다(현행과 같은 값)
-const TEXT_RIGHT_PAD: f32 = 8.0;
 
 // ── 연결 섹션 시각 토큰 (원본 `FileExplorer-FTP.dc.html:57-69`) ──
 /// 연결 헤더가 워크스페이스 목록과 떨어지는 간격 (`margin-top:14px`)
@@ -46,28 +27,17 @@ const REFRESH_FONT_PX: f32 = 14.0;
 /// 원본은 연결 `+`만 15px였지만(인벤토리 #3, `:61`), 같은 뜻의 버튼이 자리마다 다른 크기·
 /// 다른 글리프로 그려지면 하나의 앱으로 보이지 않는다.
 const PLUS_ICON_PX: f32 = 12.0;
-/// 헤더 우측 두 버튼 사이 간격
-const HEADER_BUTTON_GAP: f32 = 2.0;
 /// 사이트 행 높이·행간 (인벤토리 #4)
 const SITE_ROW_HEIGHT: f32 = 36.0;
-const SITE_ROW_GAP: f32 = 2.0;
-/// 사이트 행 좌우 여백과 요소 사이 간격
-const SITE_PAD_X: f32 = 8.0;
-const SITE_GAP: f32 = 8.0;
 /// 선택된 사이트의 왼쪽 강조 테두리 두께
 const SITE_EDGE_WIDTH: f32 = 2.0;
 /// 상태 점 지름
 const SITE_DOT: f32 = 7.0;
-/// 사이트 이름·프로토콜 글자 크기 (인벤토리 #4·#5)
-const SITE_NAME_PX: f32 = 13.0;
 const SITE_PROTO_PX: f32 = 12.0;
 /// 연결 메뉴 폭·캡션 (인벤토리 #6, 원본 `:367-368`)
 const CONNECT_MENU_WIDTH: f32 = 246.0;
 /// 사이트 우클릭 메뉴 폭 (인벤토리 #9, 원본 `:355`)
 const SITE_MENU_WIDTH: f32 = 180.0;
-/// 두 메뉴가 함께 쓰는 캡션 글자 크기 (원본 `:368`·`:371`).
-/// 행 높이는 여기서 정하지 않는다 — `theme::menu_style`이 세운 공통 값(`MENU_ITEM_HEIGHT`)을 따른다
-const MENU_CAPTION_PX: f32 = 12.0;
 /// 사이트 컨텍스트 메뉴의 삭제 옆에 붙는 단축키 표기 (인벤토리 #10)
 const DELETE_SITE_SHORTCUT: &str = "Del";
 
@@ -185,6 +155,7 @@ fn insert_index_at(y: f32, first_top: f32, count: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::theme;
 
     #[test]
     fn 연결_섹션_문구는_인벤토리_원문_그대로다() {

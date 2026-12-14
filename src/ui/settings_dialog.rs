@@ -7,15 +7,8 @@
 //! 바꾼 값은 **즉시 반영·저장**된다(사용자 결정). 일곱 항목이 모두 독립적인 토글·선택이라
 //! 서로 엮어 검증할 것이 없고, 글꼴·언어는 바뀌는 결과를 보며 고르는 편이 확실하다.
 //! 그래서 바닥 버튼은 `닫기` 하나이고 `취소`가 없다.
-use crate::app::autostart;
-use crate::app::settings::{
-    AppSettings, LanguageSetting, REMOTE_REFRESH_CHOICES, TRANSFER_RETRY_RANGE,
-    remote_refresh_secs, transfer_retry_count,
-};
+use crate::app::settings::LanguageSetting;
 use crate::i18n;
-use crate::ui::dialog;
-use crate::ui::theme;
-use crate::ui::widgets;
 
 /// 대화 크기 — 사이트 관리자(1080×680)보다 작지만 **여섯 그룹이 다 들어갈 만큼**은 된다.
 ///
@@ -162,6 +155,7 @@ enum Divider {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::settings::{TRANSFER_RETRY_RANGE, transfer_retry_count};
 
     /// 목록이 아직 준비되지 않은 상태 — 대부분의 시험은 글꼴 목록과 무관하다
     fn no_fonts() -> FontChoices<'static> {

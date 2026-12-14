@@ -11,7 +11,6 @@
 //! 프레임 폭으로 손수 환산해야 하고, 그 계산이 틀리면 글줄이 접힌다.
 //!
 //! **새로 만드는 대화도 이 모듈을 거친다** — `Modal`을 직접 쓰면 아래 시험이 잡는다.
-use crate::ui::theme;
 
 /// 프레임 네 모서리 반경 (2026-08-15 사용자 결정)
 pub const CORNER_RADIUS: u8 = 12;
@@ -98,7 +97,6 @@ pub struct Shell {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
 
     /// `src/ui` 아래의 `.rs`를 **하위 폴더까지** 모아 온다.
     ///

@@ -19,9 +19,6 @@ use crate::remote::connection::TransferId;
 use crate::remote::queue::{QueueFilter, TransferItem, TransferState, UNKNOWN};
 use crate::remote::sites::SiteStore;
 use crate::remote::types::SiteId;
-use crate::ui::dock::{DockState, DockView};
-use crate::ui::theme;
-use crate::ui::widgets;
 use std::collections::HashSet;
 
 // ── 시각 토큰 (원본 `:272-292`) ──
@@ -753,6 +750,7 @@ mod tests {
     use crate::remote::connection::TransferDirection;
     use crate::remote::queue::TransferQueue;
     use crate::remote::types::RemotePath;
+    use crate::ui::dock::DockState;
     use std::path::PathBuf;
 
     #[test]

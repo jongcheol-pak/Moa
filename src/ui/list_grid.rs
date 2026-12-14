@@ -4,13 +4,11 @@
 //! 선택·더블클릭·우클릭은 `ui::list_details`(자세히 보기)와 **같은 규칙**을 따른다 —
 //! 보기 모드를 바꿨다고 조작법이 달라지면 안 되기 때문이다.
 use crate::fs::enumerate::FileStamp;
-use crate::fs::icons::{IconCache, IconSize};
-use crate::panel::file_list::{ListRow, format_filetime, format_size};
-use crate::ui::list_common::{FileListAction, RenameEdit, RenameEnd};
-use crate::ui::theme;
-use crate::ui::view_mode::{Flow, GRID_NAME_ROWS, ViewMode};
-use std::collections::{BTreeSet, HashSet};
-use std::path::{Path, PathBuf};
+use crate::fs::icons::IconCache;
+use crate::panel::file_list::ListRow;
+use crate::ui::list_common::{FileListAction, RenameEnd};
+use crate::ui::view_mode::ViewMode;
+use std::path::Path;
 
 /// 아이콘과 이름 사이 간격 (세로 배치)
 const ICON_TEXT_GAP: f32 = 4.0;
@@ -100,9 +98,6 @@ struct CellItem<'a, R> {
     editing: bool,
 }
 
-/// 이름 편집 입력칸이 이름 글자 위아래로 더 차지하는 여백 (FR-64)
-const EDIT_PAD_Y: f32 = 1.0;
-
 /// 한 줄짜리 칸인가 — 아이콘과 이름이 가로로 나란히 놓이는 모드
 fn is_single_row(mode: ViewMode) -> bool {
     matches!(mode, ViewMode::SmallIcons | ViewMode::List)
@@ -112,10 +107,9 @@ fn is_single_row(mode: ViewMode) -> bool {
 mod tests {
     use super::*;
     use crate::ui::view_mode::Flow;
+    use crate::ui::view_mode::GRID_NAME_ROWS;
 
     use crate::fs::enumerate::FileEntry;
-    use crate::fs::thumbnail::{ThumbnailCache, ThumbnailImage};
-    use std::collections::BTreeSet;
 
     fn entry(name: &str, is_dir: bool) -> FileEntry {
         let mut wide: Vec<u16> = name.encode_utf16().collect();

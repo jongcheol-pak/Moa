@@ -6,8 +6,6 @@
 use std::path::PathBuf;
 
 use crate::fs::enumerate::FileStamp;
-use crate::fs::preview::{PreviewContent, PreviewWorker};
-use crate::ui::theme;
 
 /// 창 폭 — 기본과 끌어 바꿀 수 있는 범위
 pub const DEFAULT_WIDTH: f32 = 320.0;

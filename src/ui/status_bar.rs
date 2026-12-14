@@ -12,24 +12,19 @@
 //! 항목을 슬롯 목록으로 일반화하지 않는다(plan 비추상화 선언) — 다섯이 고정이고 조건이 제각각이라
 //! 목록으로 만들면 조건이 자료구조 속으로 숨는다.
 use crate::remote::queue::TransferQueue;
-use crate::ui::dock::DockState;
-use crate::ui::queue_panel::{format_size, format_speed};
-use crate::ui::theme;
-use crate::ui::widgets;
+use crate::ui::queue_panel::format_speed;
 
 // ── 시각 토큰 (원본 `:320-332`) ──
 /// 줄 높이·좌우 여백·항목 사이 간격
 pub const HEIGHT: f32 = 30.0;
 const PAD_X: f32 = 10.0;
 const GAP: f32 = 14.0;
-const FONT_PX: f32 = 13.0;
 /// 전체 진행 막대 (`:323`)
 const BAR_WIDTH: f32 = 240.0;
 const BAR_HEIGHT: f32 = 6.0;
 /// 실패 알약 (`:329`)
 const PILL_HEIGHT: f32 = 20.0;
 const PILL_PAD_X: f32 = 8.0;
-const PILL_GAP: f32 = 6.0;
 /// 상태 점 지름 — 알약·연결 상태가 함께 쓴다
 const DOT: f32 = 7.0;
 /// 사용자가 상태 표시줄에서 고른 것 — 지금은 큐 토글 하나뿐이다.

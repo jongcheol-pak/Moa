@@ -1,5 +1,4 @@
-use crate::app::palette::{self, Candidate, Source, Target};
-use crate::ui::{dialog, theme, widgets};
+use crate::app::palette::{self, Candidate, Target};
 
 /// 본문 폭 — 긴 경로도 반쯤은 보이게 잡았다
 const BODY_WIDTH: f32 = 560.0;

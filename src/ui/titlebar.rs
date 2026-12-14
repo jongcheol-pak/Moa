@@ -7,45 +7,12 @@
 //!
 //! 이 모듈은 상태를 바꾸지 않는다 — 무엇을 하라는 **요청만 값으로 돌려주고**,
 //! 실행은 `ui::app`이 한다(`ui::menu`·`ui::tabs`와 같은 규약).
-use crate::ui::menu::Command;
 use crate::ui::theme;
 
 // ── 시각 토큰 (plan `## 시각 요소 분해` 1:1, 96DPI 기준 고정 px) ──
 /// 타이틀바 한 줄 높이 — 사이드바 헤더(36px)와 같은 단을 쓴다
 pub const TITLEBAR_HEIGHT: f32 = 36.0;
-/// 사이드바 토글·설정 버튼 한 변
-const BUTTON_SIZE: f32 = 36.0;
-/// 최소화·최대화·닫기 버튼 폭 (Windows 캡션 버튼 관례)
-const CAPTION_WIDTH: f32 = 46.0;
-/// 우측 버튼군의 **기본** 폭 — 설정 1개 + 캡션 3개.
-///
-/// **업데이트 배지(FR-62)가 서면 그만큼 넓어진다** — 배지 문구는 언어·글꼴에 따라 폭이
-/// 달라져 컴파일 시점에 정해지지 않으므로, 실제 폭은 매 프레임 재서 `TitlebarOutcome`에
-/// 실어 내보낸다. 이 값을 쓰는 세 자리(창 끌기 영역·제목 최대 폭·위쪽 변 크기 조절
-/// 비켜주기)가 모두 그 실측값을 받아야 한다 — 하나라도 빠뜨리면 배지 위에서 창이 끌리거나
-/// 배지 위쪽 4px에서 크기 조절 루프가 열려 클릭이 삼켜진다
-const RIGHT_GROUP_BASE: f32 = BUTTON_SIZE + CAPTION_WIDTH * 3.0;
-/// 배지 아이콘과 글자 사이
-const BADGE_ICON_GAP: f32 = 4.0;
-/// 배지 좌우 여백 — 캡션 버튼(46px)보다 좁게 두어 글자가 테두리에 붙지 않게만 한다
-const BADGE_PAD_X: f32 = 10.0;
-/// 좌측 토글 버튼 앞 여백
-const LEFT_MARGIN: f32 = 2.0;
-/// 앱 아이콘 한 변 — 36px 줄에서 위아래 여백이 남게 잡는다
-const APP_ICON_SIZE: f32 = 20.0;
-/// 앱 아이콘 좌우 여백
-const APP_ICON_GAP: f32 = 6.0;
-/// 앱 아이콘이 차지하는 폭 (좌우 여백 포함)
-const APP_ICON_WIDTH: f32 = APP_ICON_SIZE + APP_ICON_GAP * 2.0;
-/// 좌측 영역 전체 폭 — 여백 + 앱 아이콘 + 사이드바 토글 1개
-const LEFT_GROUP_WIDTH: f32 = LEFT_MARGIN + APP_ICON_WIDTH + BUTTON_SIZE;
-const TITLE_FONT_PX: f32 = 14.0;
-/// 타이틀바 아래 구분선 두께
-const SEPARATOR_THICKNESS: f32 = 1.0;
 
-/// 설정 메뉴 최소 폭 — 라벨이 짧아도 이보다 좁아지지 않는다.
-/// 좁은 메뉴는 눌러야 할 자리가 작아 보여 다른 메뉴들과 나란히 놓였을 때 어색하다
-const SETTINGS_MENU_MIN_WIDTH: f32 = 160.0;
 /// 라벨이 테두리에 닿아 보이지 않게 두는 숨 쉴 자리 — 라벨 폭을 딱 맞춰 주면
 /// 마지막 글자가 잘릴락 말락 하게 그려진다.
 ///
@@ -60,10 +27,6 @@ const SETTINGS_MENU_BREATH: f32 = 20.0;
 /// 항목은 `ui.button`이라 좌우로 `button_padding.x`씩 쓰는데, 그 값은 `theme::menu_style`이
 /// 세운 공통 토큰이다(메뉴 안에서는 egui 기본이 덮이므로 전역 기본값을 세면 틀린다)
 const SETTINGS_MENU_PADDING: f32 = theme::MENU_ITEM_PAD_X * 2.0 + SETTINGS_MENU_BREATH;
-
-/// 창 가장자리에서 크기 조절을 받는 폭. 좁게 잡는다 —
-/// 넓히면 목록 스크롤바·스플리터처럼 창 끝에 닿는 위젯을 자주 가로챈다
-const RESIZE_MARGIN: f32 = 4.0;
 
 /// 타이틀바를 그리는 데 필요한 현재 상태
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

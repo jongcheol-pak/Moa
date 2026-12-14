@@ -4,16 +4,9 @@
 //! 폼 조각(라벨 96px + 필드 28px)은 사이트 관리자의 세 탭이 같은 규칙으로 쓴다.
 //! 이 규칙을 화면마다 각자 구현하면 hover 색·여백·테두리가 조금씩 갈린다.
 //!
-//! **그리지 않는 공용 판정·치수도 여기 둔다** — `is_icon_font`(글리프 판정)와 끌어 정렬의
+//! **그리지 않는 공용 판정·치수도 여기 둔다** — 끌어 정렬의
 //! 세 조각(`reorder_target`·`DRAG_THRESHOLD`·`INSERT_LINE_HEIGHT`)이 그것이다. 화면마다
 //! 사본을 두면 같은 조작이 자리마다 다른 값으로 동작한다.
-use std::sync::Arc;
-
-use crate::remote::connection::TransferDirection;
-use crate::ui::theme;
-
-/// 아이콘 글꼴 기본 크기 — 타이틀바 캡션 버튼이 쓰던 값이 기준이다
-const DEFAULT_ICON_PX: f32 = 16.0;
 
 // ── 끌어 정렬 공용 조각 — 목록을 끌어 차례를 바꾸는 화면들이 함께 쓴다 ──
 /// 클릭을 재정렬로 보기 시작하는 이동 거리.
@@ -43,29 +36,7 @@ pub fn reorder_target(from: usize, insert_at: usize) -> Option<usize> {
     })
 }
 
-/// 이 글자가 사용자 정의 영역(U+E000~U+F8FF)에 있는가.
-pub fn is_icon_font(glyph: &str) -> bool {
-    let mut chars = glyph.chars();
-    let Some(first) = chars.next() else {
-        return false;
-    };
-    chars.next().is_none() && ('\u{E000}'..='\u{F8FF}').contains(&first)
-}
-
-/// 아이콘 버튼 hover 배경의 모서리 반경.
-///
-/// **폭이 넓어 정사각형 배경이 맞지 않는 요소**(타이틀바 업데이트 배지)는 아래
-/// `hover_backdrop`을 쓰지 않고 자기 자리를 직접 칠하는데, 그때도 모서리는 이 값을
-/// 따라야 같은 표식으로 보인다 — 그래서 값을 밖으로 연다
-pub(crate) const HOVER_CORNER_RADIUS: u8 = 4;
-
 // ── 디자인 버튼 (원본 `FileExplorer-FTP.dc.html:249`·`:409`·`:496-498`) ──
-
-/// 버튼 테두리 두께.
-///
-/// **폭 계산이 이 값을 알아야 한다** — egui는 버튼 안쪽 여백을 `button_padding − 테두리 두께`로
-/// 잡으므로(`Style::button_style`), 이것을 빼지 않으면 `design_button_width`가 실제보다 넓게 센다
-const BUTTON_STROKE: f32 = 1.0;
 
 // ── 폼 조각 (원본 `FileExplorer-FTP.dc.html:421-434`) ──
 
@@ -79,27 +50,17 @@ pub const FORM_GAP: f32 = 10.0;
 const FORM_FIELD_PAD_X: f32 = 8.0;
 /// 라벨·필드 글자 크기
 pub const FORM_FONT_PX: f32 = 13.0;
-const FORM_CARET_PX: f32 = 11.0;
-/// 캐럿과 값 사이 간격
-const FORM_CARET_GAP: f32 = 8.0;
 /// 비밀번호 마스킹 문자 — **egui 기본값(`•`)이 아니라 디자인의 `●`다** (인벤토리 #75).
 /// 그래서 `TextEdit::password`가 아니라 아래 `layouter`로 직접 가린다
 const MASK_CHAR: char = '●';
 
 // ── 라디오·체크·스피너 (원본 `FileExplorer-FTP.dc.html:446-447`·`:453`·`:458-463`) ──
 
-/// 드롭다운 목록의 높이 상한 — 이 높이를 넘으면 스크롤한다.
-///
-/// 글꼴 목록은 PC에 따라 수십 개라 상한이 없으면 화면 위아래로 넘쳐 끝을 볼 수 없다.
-/// 값은 행 높이(28px)의 열 줄 남짓 — 한눈에 훑을 만하면서 화면을 다 먹지 않는다
-const MENU_MAX_HEIGHT: f32 = 280.0;
-
 /// 라디오 원 지름과 안쪽 점 (`:446-447`)
 const RADIO_SIZE: f32 = 14.0;
 const RADIO_DOT: f32 = 6.0;
 /// 체크 사각 한 변과 글리프 (`:453`)
 const CHECK_SIZE: f32 = 14.0;
-const CHECK_GLYPH_PX: f32 = 10.0;
 /// 표시와 글자 사이 (`:445`·`:452` `gap:8px`)
 const MARK_GAP: f32 = 8.0;
 /// 스피너 필드 (`:458-463`)
@@ -107,7 +68,6 @@ pub const SPINNER_WIDTH: f32 = 92.0;
 pub const SPINNER_HEIGHT: f32 = 26.0;
 /// ▲▼ 칸 폭과 글리프 크기
 const SPINNER_ARROW_WIDTH: f32 = 16.0;
-const SPINNER_ARROW_PX: f32 = 8.0;
 
 // ── 토글 스위치 (설정 화면 — FR-47) ──
 
@@ -154,25 +114,6 @@ pub(crate) struct MenuRowHit {
     pub top: f32,
 }
 
-/// 단축키와 라벨 사이에 두는 최소 여백 — 붙어 있으면 한 낱말처럼 읽힌다
-const MENU_SHORTCUT_GAP_PX: f32 = 8.0;
-
-/// 메뉴 줄의 아이콘 한 변 (논리 px) — 목록 아이콘(16px)과 같은 크기다
-const MENU_ICON_PX: f32 = 16.0;
-
-/// 아이콘이 차지하는 열의 너비 — 시각 요소 분해 표의 값(20px, 아이콘 16px 중앙 정렬)
-const MENU_ICON_COLUMN_PX: f32 = 20.0;
-
-/// 하위 메뉴 화살표가 차지하는 너비 — 단축키는 이만큼 더 왼쪽에서 끝난다
-const MENU_SUBMENU_ARROW_PX: f32 = 16.0;
-
-/// 메뉴 줄 아이콘의 투명도 — `[비활성, 활성]` 차례로 고른다.
-///
-/// 흐린 값은 **`ui::tabs`의 `DIM_ICON_ALPHA`와 같은 0.45**다 — 그쪽도 「지금은 쓸 수 없다」를
-/// 나타내는 자리라 기준을 맞췄다. 숨김 파일(`ui::list_common::HIDDEN_ALPHA` 0.5)은 「있지만
-/// 감춰져 있다」라 뜻이 달라 따로 둔다
-const MENU_ICON_ALPHA: [f32; 2] = [0.45, 1.0];
-
 /// 화면에 보일 글자 — 가릴 것이면 글자 수만큼 `●`로 바꾼다
 fn display_text(value: &str, masked: bool) -> String {
     if masked {
@@ -185,6 +126,52 @@ fn display_text(value: &str, masked: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn private_glyphs(source: &str) -> usize {
+        source
+            .split("#[cfg(test)]")
+            .next()
+            .unwrap_or(source)
+            .chars()
+            .filter(|c| ('\u{E000}'..='\u{F8FF}').contains(c))
+            .count()
+    }
+
+    fn ui_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(dir).expect("ui 디렉터리") {
+            let path = entry.expect("항목").path();
+            if path.is_dir() {
+                ui_files(&path, out);
+            } else if path.extension().is_some_and(|ext| ext == "rs") {
+                out.push(path);
+            }
+        }
+    }
+
+    #[test]
+    fn 화면_코드는_글꼴_아이콘_글리프를_쓰지_않고_아이콘_열거형을_쓴다() {
+        let ui_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ui");
+        let mut files = Vec::new();
+        ui_files(&ui_dir, &mut files);
+        assert!(!files.is_empty());
+        let 발견: Vec<String> = files
+            .iter()
+            .filter(|path| {
+                private_glyphs(&std::fs::read_to_string(path).expect("소스를 읽지 못했다")) > 0
+            })
+            .map(|path| path.display().to_string())
+            .collect();
+        assert!(
+            발견.is_empty(),
+            "사용자 정의 영역 글리프가 남은 곳: {발견:?}"
+        );
+    }
+
+    #[test]
+    fn 글리프_검사기는_사용자_정의_영역만_센다() {
+        assert_eq!(private_glyphs("let icon = \"\u{E136}\";"), 1);
+        assert_eq!(private_glyphs("IconName::Folder · 폴더"), 0);
+    }
 
     #[test]
     fn 제자리에_놓으면_재정렬하지_않는다() {

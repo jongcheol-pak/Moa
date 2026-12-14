@@ -80,33 +80,18 @@ mod tests {
         }
     }
 
-    /// `Frame::menu(...)`로 시작하는 체인 안에서 `.corner_radius(`를 부르는가.
-    ///
-    /// 같은 파일에 메뉴가 아닌 프레임(대화 셸 등)이 함께 있을 수 있어 파일 전체를
-    /// 훑지 않고 **그 호출에서 이어지는 구간만** 본다. 체인은 `.show(`에서 끝난다
     fn menu_frame_sets_corner(source: &str) -> bool {
-        let mut rest = source;
-        while let Some(at) = rest.find("Frame::menu(") {
-            let tail = &rest[at..];
-            let end = tail.find(".show(").unwrap_or(tail.len());
-            if tail[..end].contains(".corner_radius(") {
-                return true;
-            }
-            rest = &tail[end.min(tail.len())..];
-            // 진행이 없으면(찾은 자리가 끝) 무한히 돌지 않도록 끊는다
-            if rest.is_empty() {
-                break;
-            }
-        }
-        false
+        source
+            .split("#[cfg(test)]")
+            .next()
+            .unwrap_or(source)
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("//"))
+            .any(|line| line.replace(' ', "").contains(".rounded(px("))
     }
 
     #[test]
     fn 팝업_메뉴는_모서리를_따로_적지_않는다() {
-        // 규약: 메뉴 모서리의 정본은 `theme::MENU_CORNER_RADIUS` 하나이고, 각 메뉴는
-        // `Frame::menu`가 읽어 가게 둔다. 문서로만 두면 다음 작업자가 다시 `.corner_radius(0)`을
-        // 붙여도 아무것도 걸리지 않아, 같은 우클릭 메뉴인데 어떤 것은 각지고 어떤 것은
-        // 둥근 상태로 되돌아간다 (2026-08-19 사용자 보고가 그 상태였다)
         let ui_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ui");
         let mut sources = Vec::new();
         ui_sources(&ui_dir, &mut sources);
@@ -117,16 +102,10 @@ mod tests {
         let self_path = ui_dir.join("theme.rs");
         let mut 발견 = Vec::new();
         for path in sources {
-            if path == self_path
-                || path == ui_dir.join("theme").join("egui_view.rs")
-                || path.components().any(|part| part.as_os_str() == "tests")
-            {
+            if path == self_path || path.components().any(|part| part.as_os_str() == "tests") {
                 continue;
             }
             let source = std::fs::read_to_string(&path).expect("소스를 읽지 못했다");
-            // **값을 가리지 않고 잡는다** — `.corner_radius(0)`만 찾으면 `.corner_radius(2)`나
-            // `.corner_radius(CornerRadius::ZERO)`로 적은 곳이 규약을 어긴 채 통과한다.
-            // 메뉴 프레임을 만드는 자리에서는 모서리를 **아예 적지 않는 것**이 규약이다
             if menu_frame_sets_corner(&source) {
                 발견.push(
                     path.file_name()
@@ -142,46 +121,11 @@ mod tests {
         );
     }
 
-    /// 검사 대상이 되는 부분만 남긴 소스 — 주석 줄과 **시험 모듈**을 걷어낸다.
-    ///
-    /// 주석에 팝업 구문 이름(`Popup::menu`·`SubMenuButton` 등)을 적은 파일이 있으면, 이것이
-    /// 없으면 그 파일의 팝업 수가 부풀어 거짓 실패한다.
-    ///
-    /// **시험 모듈을 빼는 이유**: 시험이 부르는 `menu_style`이 호출 수에 얹히면 그만큼
-    /// 여유가 생겨, 그 파일에 팝업을 하나 더 만들며 규약을 빠뜨려도 검사가 통과한다
-    /// (`titlebar.rs`가 실제로 생산 1 + 시험 1이었다)
-    fn code_only(source: &str) -> String {
-        let 본문 = source.split("#[cfg(test)]").next().unwrap_or(source);
-        본문
-            .lines()
-            .filter(|line| !line.trim_start().starts_with("//"))
-            .collect::<Vec<_>>()
-            .join("\n")
-    }
-
-    /// 이 파일이 여는 팝업 목록의 수.
-    ///
-    /// `Frame::menu(`는 팝업을 여는 것이 아니라 **그 껍데기 모양을 적는 것**이라, 같은 파일에
-    /// 팝업을 여는 구문이 있으면 그 팝업의 프레임을 지정한 것으로 보고 따로 세지 않는다
-    /// (`widgets.rs`의 드롭다운이 그 형태다). **컨텍스트 메뉴도 함께 본다** — `Popup::menu(`만
-    /// 보면 우클릭 메뉴에 프레임을 지정한 파일이 이중으로 세어져 거짓 실패한다
-    fn menu_openers(source: &str) -> usize {
-        let code = code_only(source);
-        let popup = code.matches("Popup::menu(").count();
-        let context =
-            code.matches("Popup::context_menu(").count() + code.matches(".context_menu(").count();
-        // 하위 메뉴는 부모 스타일을 잇지 않는 별도 `Area`라 자체 호출이 필요하다
-        // egui의 `ui.menu_button(`도 함께 본다 — 지금 이 레포에 쓰는 곳은 없지만, 규약이
-        // 지키려는 것은 **앞으로 만들 메뉴**라 진입 API가 늘 때마다 사각이 생기면 뜻이 없다.
-        // 점을 붙여 좁히는 이유: 그냥 `menu_button(`으로 찾으면 이 레포의 함수 이름
-        // (`show_menu_button`)까지 잡혀 거짓 실패한다(실측)
-        let submenu = code.matches("SubMenuButton").count() + code.matches(".menu_button(").count();
-        let frame = if popup + context > 0 {
-            0
-        } else {
-            code.matches("Frame::menu(").count()
-        };
-        popup + context + submenu + frame
+    #[test]
+    fn 모서리_검사기는_숫자_반경을_잡고_테마_반경은_넘긴다() {
+        assert!(menu_frame_sets_corner("div().rounded(px(6.0))"));
+        assert!(!menu_frame_sets_corner("div().rounded(theme.radius)"));
+        assert!(!menu_frame_sets_corner("// .rounded(px(6.0))"));
     }
 
     #[test]

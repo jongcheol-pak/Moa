@@ -9,8 +9,7 @@
 //! egui에 등록하면 한글 폭이 0이 된다(글자가 통째로 사라진다). 그래서 목록을 만들 때
 //! 각 글꼴을 실제로 등록해 보고 **한글이 그려지는 것만** 남긴다. 목록에 있는데 고르면
 //! 깨지는 항목이 있으면 사용자에게는 그저 고장이다
-use crate::app::fonts;
-use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::mpsc::{Receiver, TryRecvError};
 
 /// 등록 검증에 쓰는 글자 — 한글이 실제로 그려지는지만 보면 되므로 짧을수록 좋다
 const PROBE_TEXT: &str = "한글";

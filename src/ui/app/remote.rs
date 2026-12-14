@@ -23,7 +23,7 @@ use crate::app::workspace::WorkspaceId;
 use crate::panel::tabs::TabPhase;
 use crate::remote::connection::TransferDirection;
 use crate::remote::connection::{
-    ConnCommand, ConnEvent, ConnPhase, ConnectionId, ListSource, OpKind, TransferId,
+    ConnCommand, ConnEvent, ConnPhase, ConnectionId, ListSource, OpKind,
 };
 use crate::remote::ftp::FtpSession;
 use crate::remote::log::LogKind;

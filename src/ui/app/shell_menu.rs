@@ -1,9 +1,5 @@
-use super::ExplorerApp;
 use crate::ui::list_common::{DragItem, DropOutcome, DropTarget};
-use crate::ui::menu;
-use crate::ui::panel;
 use crate::ui::shell_context_menu;
-use crate::ui::theme;
 
 /// **아이콘 줄이 이미 가진 셸 verb들** — 그 줄에 있으므로 아래 목록에서는 뺀다 (FR-8).
 ///
@@ -2124,7 +2120,6 @@ mod tests {
 
     // ── 워커로 채우는 메뉴 (2026-09-29) ──
 
-    use crate::fs::shell_menu_worker::Response;
     use shell_context_menu::ShellMenuRow;
 
     fn 로딩_줄_수(rows: &[ShellMenuRow]) -> usize {

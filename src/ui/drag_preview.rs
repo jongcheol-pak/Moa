@@ -5,9 +5,7 @@
 //!
 //! 창 **밖**으로 나간 뒤의 그림은 이 모듈이 아니라 셸이 그린다(`fs::drag_image` — FR-61 ⓑ).
 //! 그 경계에서 그림이 둘이 되지 않도록 포인터가 뷰포트를 벗어나면 여기서는 그리지 않는다.
-use crate::fs::icons::{IconCache, IconSize};
 use crate::ui::list_common::DragItem;
-use crate::ui::theme;
 
 /// 그림 한 변의 논리 픽셀.
 ///

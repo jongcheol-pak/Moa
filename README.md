@@ -2,7 +2,7 @@
 
 # MOA — 멀티 분할 경량 파일 탐색기
 
-Windows 11 이상(x64)에서 하나의 창을 **자유 분할(트리형)**하고, 각 패널이 **독립 탭**을 가지며, 좌측 **워크스페이스 목록**으로 여러 벌의 탐색기 화면을 전환하는 초경량 파일 탐색기입니다. UI는 Rust의 egui(eframe/glow)로 직접 그리고, 아이콘·컨텍스트 메뉴·변경 감시·파일 실행 같은 셸 연동은 windows-rs로 Win32 API를 호출합니다 (Q-Dir의 멀티 패널 + VS Code의 자유 분할 UX 참고). **FTP·FTPS·SFTP 원격 서버**를 로컬 폴더와 같은 패널·탭에서 다룹니다.
+Windows 11 이상(x64)에서 하나의 창을 **자유 분할(트리형)**하고, 각 패널이 **독립 탭**을 가지며, 좌측 **워크스페이스 목록**으로 여러 벌의 탐색기 화면을 전환하는 초경량 파일 탐색기입니다. UI는 Rust의 GPUI(gpui-component)로 그리고, 아이콘·컨텍스트 메뉴·변경 감시·파일 실행 같은 셸 연동은 windows-rs로 Win32 API를 호출합니다 (Q-Dir의 멀티 패널 + VS Code의 자유 분할 UX 참고). **FTP·FTPS·SFTP 원격 서버**를 로컬 폴더와 같은 패널·탭에서 다룹니다.
 
 ![MOA 화면 — 워크스페이스 사이드바, 네 갈래로 나뉜 패널, 원격 탭과 하단 전송 큐](docs/design/screenshots/01-overview.png)
 
@@ -106,9 +106,11 @@ NSIS가 없으면 그 안내와 함께 실패로 끝납니다(빈 결과를 성�
 
 ```
 src/
-├── main.rs            # 진입점 — COM 초기화, 세션 로드, egui 창 실행
+├── main.rs            # 진입점 — COM 초기화, 세션 로드, GPUI 창 실행
 ├── lib.rs             # 라이브러리 타깃 — 통합 테스트(tests/)용 모듈 재수출
-├── ui/                # egui UI 계층 — 화면 구성·입력 처리 전부
+├── ui/                # GPUI UI 계층 — 화면 구성·입력 처리 전부
+│   ├── window.rs      # GPUI 루트 뷰 — 프레임마다 모델 펌프, 깨우기 채널, 창 경계·닫기·단축키·패널 배치
+│   ├── view/          # GPUI 화면 조각 — titlebar·sidebar·splitter·tabs·address_bar·status_bar·tree·file_list
 │   ├── app.rs         # 앱 골격 — 워크스페이스 목록·뷰 소유, 세션 반영/수집, 창 상태 추적
 │   ├── app/
 │   │   ├── compare.rs          # 두 패널 비교의 짝과 다시 견주기 — 판 번호가 바뀌면 워커에 맡기고 답을 내려 준다 (FR-79)
@@ -152,7 +154,7 @@ src/
 │   ├── log_panel.rs    # 서버 로그 화면 (종류별 색·복사)
 │   ├── status_bar.rs   # 상태 표시줄 — 큐 토글·큐 요약·전체 진행·현재 전송·실패 알약
 │   ├── toast.rs        # 알림 (사이트 등록 등)
-│   ├── icon_tex.rs    # 시스템 아이콘·썸네일 → egui 텍스처 변환
+│   ├── icon_tex.rs    # 시스템 아이콘 → GPUI 이미지 변환(워커)
 │   ├── shell_host.rs  # 셸 컨텍스트 메뉴용 HWND 확보·서브클래스
 │   └── theme.rs       # 고정 다크 팔레트
 ├── i18n/              # 화면 문구 카탈로그 — 키 하나에 한국어·영어를 함께 적는다

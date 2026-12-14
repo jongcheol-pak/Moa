@@ -10,14 +10,11 @@
 //! `SiteStore`를 직접 고친다:
 //! 평문 비밀번호를 봉인해 담을 수 있는 곳이 `SiteStore::set_password`뿐이라(FR-28),
 //! 초안을 값으로 넘기면 봉인 경로가 화면 쪽에 한 벌 더 생긴다.
-use crate::remote::charset;
 use crate::remote::sites::SiteStore;
 use crate::remote::types::{
     CONNECTION_LIMIT_RANGE, Charset, Encryption, LogonType, Protocol, SiteId, TransferMode,
 };
-use crate::ui::dialog;
 use crate::ui::theme;
-use crate::ui::widgets;
 
 /// 내보내기·가져오기 흐름 (FR-59) — 이 대화의 자식 모듈.
 ///
@@ -794,6 +791,7 @@ fn option_label<T: PartialEq>(options: &[(T, &'static str)], current: T) -> &'st
 mod tests {
     use super::*;
     use crate::remote::manager::ConnectionManager;
+    use crate::ui::{dialog, widgets};
 
     #[test]
     fn 문구는_인벤토리_원문_그대로다() {

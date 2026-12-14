@@ -61,7 +61,7 @@ fn main() -> Result<(), String> {
         });
     }
 
-    crates.extend(bundled_entries(&root, &packages, &mut builder)?);
+    crates.extend(bundled_entries(&packages, &mut builder)?);
     // 대소문자를 섞어 세우면 `Phosphor`가 소문자 크레이트 사이에서 엉뚱한 자리에 선다
     crates.sort_by_key(|entry| entry.name.to_lowercase());
 
@@ -433,7 +433,6 @@ fn split_spdx(spdx: &str) -> Vec<String> {
 /// `-sys` 크레이트가 담아 정적 링크하는 C 소스와 exe에 담기는 글꼴은 그 크레이트와
 /// 라이선스가 다르고, 원문도 크레이트 디렉터리 **하위 경로**에 있어 최상위 훑기에 걸리지 않는다
 fn bundled_entries(
-    root: &Path,
     packages: &HashMap<(String, String), PackageInfo>,
     pool: &mut TextPool,
 ) -> Result<Vec<CrateEntry>, String> {

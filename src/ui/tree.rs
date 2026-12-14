@@ -12,32 +12,20 @@
 //! 어긋난다. 로컬은 이 모듈이 워커 스레드로 직접 읽고, 원격은 **읽어 달라는 요청을 값으로
 //! 올려보낸다**(연결을 아는 것은 앱이다 — `remote::tree_cache`가 받아 둔다).
 use crate::app::favorites::{FavoriteAction, FavoriteEntry};
-use crate::fs::drives::DriveRow;
 use crate::fs::enumerate::{EnumOutcome, FileEntry, enumerate_dir};
 use crate::fs::icons::IconCache;
 use crate::panel::file_list::{ListRow, SortKey, compare_entries};
 use crate::remote::connection::ConnectionId;
-use crate::remote::tree_cache::{TreeCache, TreeNode};
+use crate::remote::tree_cache::TreeCache;
 use crate::remote::types::RemotePath;
-use crate::ui::theme;
-use crate::ui::widgets;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
-use windows::Win32::UI::Controls::HIMAGELIST;
 
 /// 트리 고정 폭.
 /// 폭 조절은 요구에 없다(FR-9는 표시 토글까지)
 pub const TREE_WIDTH: f32 = 200.0;
-
-/// 즐겨찾기 제목 글자 크기 — 항목보다 작고 흐리다(묶음 이름이지 항목이 아니다)
-const FAVORITES_TITLE_PX: f32 = 11.0;
-
-/// 트리 줄의 아이콘 한 변 — 목록의 작은 아이콘과 같은 16px (탐색기와 같은 눈높이)
-const ROW_ICON: f32 = 16.0;
-/// 아이콘과 글자 사이
-const ROW_ICON_GAP: f32 = 4.0;
 
 /// 이 트리가 보여 주는 것 (T24).
 ///
@@ -95,11 +83,6 @@ enum MenuTarget {
     /// 이미 담겨 있다는 것이 그 자리 자체로 자명하기 때문이다
     Favorite(PathBuf),
 }
-
-/// 트리 메뉴 폭 — 원격 목록 메뉴와 같은 값으로 맞춘다.
-/// 한 줄의 높이·여백·모서리는 여기서 정하지 않는다(`theme::MENU_ITEM_*`) —
-/// 줄 그리기 자체를 `widgets::menu_row`가 맡는다
-const MENU_WIDTH: f32 = 180.0;
 
 /// 노드의 하위 폴더 상태. 열거 실패(접근 거부·삭제)도 빈 `Loaded`로 수렴한다 —
 /// 트리에서 사용자에게 알릴 것이 없고, 화살표만 사라지면 충분하다
@@ -366,18 +349,6 @@ fn user_index(favorites: &[FavoriteEntry], row: usize) -> Option<usize> {
     )
 }
 
-/// 배지 지름 — 아이콘 한 변에 대한 비율.
-///
-/// 탐색기 스크린샷 실측: 배지 높이 10px ÷ 아이콘 높이 18px. 그 상자는 23×18로 정사각이
-/// 아니었는데(드라이브 아이콘이 가로로 넓다) 우리 `icon_rect`는 16×16이라 **세로 축**을 썼다
-const BADGE_RATIO: f32 = 0.55;
-/// X 선 굵기 — 배지 지름에 대한 비율. 배지가 9px 남짓이라 스크린샷에서 정밀히 잴 수 없어
-/// 어림한 값이다(화면 확인으로 판정한다)
-const BADGE_STROKE_RATIO: f32 = 0.15;
-/// X가 차지하는 **사각 영역의 한 변** — 배지 지름에 대한 비율(중심에서 양쪽 절반씩).
-/// 대각선 하나의 실제 길이는 이 값의 √2배다. 원 안쪽에 여백이 남는다
-const BADGE_MARK_RATIO: f32 = 0.5;
-
 /// 트리에 보일 이름 — 드라이브 루트는 이름이 없어 경로 자체(`C:\`)를 쓴다
 pub(crate) fn display_name(path: &Path) -> String {
     path.file_name()
@@ -388,7 +359,7 @@ pub(crate) fn display_name(path: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::remote::types::RemoteEntry;
+    use crate::fs::drives::DriveRow;
 
     /// 시험용 드라이브 줄 — 아이콘 인덱스는 셸이 준 실값을 쓴다(화면과 같은 값으로 그린다)
     fn offline_drive(icons: &mut IconCache) -> DriveRow {

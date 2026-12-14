@@ -6,10 +6,6 @@
 //!
 //! 고지 자료는 `app::licenses`가 exe에 담긴 자산에서 읽는다(대화를 처음 열 때 한 번).
 //! 이 모듈은 그리기만 하고 자료를 만들지 않는다.
-use crate::app::licenses::{self, CrateEntry, LicenseData};
-use crate::i18n;
-use crate::ui::dialog;
-use crate::ui::theme;
 
 /// 대화 크기 — 사이트 관리자와 같다
 const DIALOG_WIDTH: f32 = 1080.0;
@@ -93,6 +89,7 @@ fn clamp_selection(selected: usize, count: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::licenses::CrateEntry;
     use crate::app::licenses::{LicenseData, LicenseText};
 
     fn 항목(name: &str, indices: Vec<usize>) -> CrateEntry {

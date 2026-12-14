@@ -14,9 +14,6 @@ use crate::remote::hostkey::{HostKeyCheck, HostKeyDecision};
 use crate::remote::sftp::HostKeyPrompt;
 use crate::remote::sites::SiteStore;
 use crate::remote::types::{FailureKind, Protocol, SiteId};
-use crate::ui::dialog;
-use crate::ui::theme;
-use crate::ui::widgets;
 
 // ── 시각 토큰 (plan `## 시각 요소 분해` 1:1, 96DPI 기준 고정 px) ──
 /// 호스트 키 확인 대화의 본문 폭 — SHA256 지문 한 줄이 접히지 않는 너비

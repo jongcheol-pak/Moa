@@ -9,8 +9,6 @@
 use crate::remote::connection::TransferId;
 use crate::remote::queue::{QueueFilter, TransferQueue};
 use crate::remote::types::SiteId;
-use crate::ui::theme;
-use crate::ui::widgets;
 use std::collections::HashSet;
 
 // ── 시각 토큰 (원본 `:262-270`) ──

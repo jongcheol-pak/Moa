@@ -4,10 +4,9 @@
 //! 견주기는 워커가 한다 — 10만 항목 두 벌의 이름 해시는 한 프레임을 넘길 수 있다(AGENTS: UI
 //! 스레드 원칙). 두 목록의 판 번호 쌍이 곧 세대라, 그 사이 목록이 바뀌면 늦게 온 답은 버린다
 use super::WorkspaceView;
-use crate::app::compare::{CompareMarks, compare};
+use crate::app::compare::CompareMarks;
 use crate::app::layout::PanelId;
-use std::sync::Arc;
-use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::mpsc::Receiver;
 
 /// 두 목록의 판 번호 쌍 — 이 값이 같으면 다시 견줄 것이 없다
 type Versions = (u64, u64);
@@ -61,12 +60,8 @@ impl WorkspaceView {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::fs::icons::IconCache;
-    use crate::panel::dir_cache::DirCache;
-    use crate::remote::types::{RemotePath, SiteId};
-    use crate::ui::panel::PanelState;
-    use std::path::{Path, PathBuf};
+
+    use std::path::PathBuf;
 
     /// (이름, 내용) 들로 시험 폴더를 만든다
     fn folder(tag: &str, side: &str, files: &[(&str, &str)]) -> PathBuf {

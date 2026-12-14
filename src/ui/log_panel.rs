@@ -13,8 +13,6 @@
 //! 사라진다. 그래서 그 프레임에만 **라벨이 포인터를 못 보게 가린다**(`suppress_pointer`·
 //! `doctor`). 복사도 우리가 문자열을 만들지 않고 egui에게 시킨다(`Event::Copy`) —
 //! 선택 범위가 그쪽 안에만 있어 밖에서 읽을 길이 없다.
-use crate::remote::log::{LogBuffer, LogKind};
-use crate::ui::theme;
 
 // ── 시각 토큰 (원본 `:308-313`) ──
 /// 본문 안쪽 여백
@@ -66,6 +64,7 @@ pub const BODY_PAD_Y: f32 = PAD_Y;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::remote::log::{LogBuffer, LogKind};
 
     #[test]
     fn 로그_치수는_원본과_같다() {

@@ -3,10 +3,8 @@
 //! `ui::file_list`가 목록 상태(항목·선택·정렬)를 소유하고, 이 모듈은 **자세히 보기의 그리기와
 //! 열 조작만** 담당한다. 상태를 바꾸지 않고 이번 프레임의 조작을 `DetailsOutcome`으로 돌려준다 —
 //! 그리기 루프가 목록을 빌린 채로는 선택·정렬을 고칠 수 없기 때문이다.
-use crate::fs::icons::IconCache;
 use crate::panel::file_list::{ListRow, SortKey, format_filetime, format_size};
 use crate::ui::list_common::{DirSizes, FileListAction, RenameEdit, RenameEnd};
-use crate::ui::theme;
 use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -14,21 +12,9 @@ use std::path::{Path, PathBuf};
 pub const ROW_HEIGHT: f32 = 20.0;
 /// 헤더 높이
 pub const HEADER_HEIGHT: f32 = 22.0;
-/// 아이콘 크기·좌측 여백
-const ICON_SIZE: f32 = 16.0;
-const ICON_X: f32 = 4.0;
-/// 이름 텍스트 시작 x (아이콘 뒤)
-const NAME_X: f32 = 24.0;
-/// 셀 사이 여백
-const CELL_PAD: f32 = 6.0;
 
-/// 이름 편집 입력칸이 행 위아래로 물러나는 여백 (FR-64) — 행 높이가 20px이라
-/// 입력칸 테두리가 위아래 행에 닿지 않게 조금 줄인다
-const EDIT_INSET_Y: f32 = 1.0;
 /// 열 최소 폭 — 머리글이 잘려도 드래그 핸들은 잡히는 하한 (plan 시각 속성 표)
 pub const MIN_COL_WIDTH: f32 = 40.0;
-/// 열 경계 드래그 핸들 폭 — 경계 중심에서 좌우로 절반씩
-const HANDLE_WIDTH: f32 = 6.0;
 
 /// 자세히 보기의 열 종류 (FR-31).
 ///

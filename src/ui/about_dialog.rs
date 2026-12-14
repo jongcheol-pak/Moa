@@ -8,9 +8,6 @@
 //! 올리고 96px 자리에 그리면 축소를 GPU가 하는데, 선형 필터는 인접 네 텍셀만 보므로 크게
 //! 줄일 때 가장자리가 자글거린다(2026-08-19 사용자 지적). 화면 배율이 바뀌면 필요한 물리
 //! 크기도 달라지므로 만든 크기를 함께 들고 다르면 다시 만든다.
-use crate::i18n;
-use crate::ui::dialog;
-use crate::ui::theme;
 
 /// 아이콘 원본 — 생성기(`examples/gen_app_icon.rs`)가 만든 256×256 PNG
 const ICON_ASSET: &[u8] = include_bytes!("../../assets/app_icon_256.png");
@@ -52,6 +49,7 @@ fn physical_icon_px(pixels_per_point: f32) -> u32 {
 mod tests {
     use super::*;
     use crate::app::settings::LanguageSetting;
+    use crate::i18n;
     use crate::i18n::LanguageGuard;
 
     #[test]

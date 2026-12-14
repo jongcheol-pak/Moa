@@ -11,13 +11,13 @@ use crate::fs::shell_menu_worker::ShellMenuWorker;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
-use windows::Win32::Graphics::Gdi::{ClientToScreen, ScreenToClient};
+use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_V};
 use windows::Win32::UI::Shell::{
     DefSubclassProc, SHELLEXECUTEINFOW, SetWindowSubclass, ShellExecuteExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, SW_HIDE, SW_SHOW, SW_SHOWNORMAL, ShowWindow, WM_APPCOMMAND, WM_KEYDOWN,
+    SW_HIDE, SW_SHOW, SW_SHOWNORMAL, ShowWindow, WM_APPCOMMAND, WM_KEYDOWN,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 

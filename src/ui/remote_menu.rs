@@ -6,11 +6,7 @@
 //!
 //! **실행하지 않는다** — 고른 것을 값으로 돌려주고 연결에 명령을 보내는 것은 `ExplorerApp`이다.
 use crate::remote::types::RemotePath;
-use crate::ui::dialog;
-use crate::ui::list_common::ConflictChoice;
 use crate::ui::tabs::TransferTargets;
-use crate::ui::theme;
-use crate::ui::widgets;
 
 /// 메뉴 폭 — 일반 메뉴와 같은 값 (`FileExplorer-FTP.dc.html:355` 계열)
 const MENU_WIDTH: f32 = 180.0;

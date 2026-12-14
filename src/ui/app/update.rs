@@ -9,7 +9,6 @@
 //! 형제 모듈로 두면 그 필드를 `pub(crate)`로 넓혀야 하지만, 자식이면 가시성을 그대로 두고
 //! 나눌 수 있다(`app::remote`·`app::transfer_conflict`와 같은 판단).
 use super::ExplorerApp;
-use crate::ui::dialog;
 use crate::ui::titlebar;
 
 /// 업데이트 확인 대화 본문 폭 — 두 줄짜리 문장이 들어가 삭제 확인(360)보다 넓다
