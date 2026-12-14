@@ -89,7 +89,13 @@ impl MoaWindow {
         let entity = cx.entity().downgrade();
         window.on_window_should_close(cx, move |_, cx| {
             entity
-                .update(cx, |this, _| this.app.close_requested())
+                .update(cx, |this, _| {
+                    let close = this.app.close_requested();
+                    if close {
+                        this.app.shutdown();
+                    }
+                    close
+                })
                 .unwrap_or(true)
         });
         let closed = cx.on_window_closed(|cx, _| cx.quit());
@@ -1130,7 +1136,8 @@ mod tests {
     fn 폴더_줄을_두_번_누르면_읽은_뒤_그_폴더로_들어간다(
         cx: &mut TestAppContext,
     ) {
-        let root = std::env::temp_dir().join(format!("moa-t9-{}", std::process::id()));
+        let tree = TempTree::new("t9", &[]);
+        let root = tree.0.clone();
         let inner = root.join("안쪽");
         std::fs::create_dir_all(&inner).expect("시험 폴더");
         let (view, cx) = open(cx);
@@ -1181,9 +1188,10 @@ mod tests {
             click_count: 2,
         });
         let inner_text = inner.to_string_lossy().into_owned();
-        let entered = wait_until(&view, cx, |this| active_list_dir(this) == inner_text);
-        let _ = std::fs::remove_dir_all(&root);
-        assert!(entered, "두 번 누른 폴더로 들어가지 않았다");
+        assert!(
+            wait_until(&view, cx, |this| active_list_dir(this) == inner_text),
+            "두 번 누른 폴더로 들어가지 않았다"
+        );
     }
 
     struct TempTree(PathBuf);
@@ -1231,6 +1239,53 @@ mod tests {
             "시험 폴더를 읽지 못했다"
         );
         (view, cx)
+    }
+
+    static SAVED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+    fn record_save(json: &str) -> std::io::Result<()> {
+        if let Ok(mut saved) = SAVED.lock() {
+            saved.push(json.to_owned());
+        }
+        Ok(())
+    }
+
+    fn saved_view_mode(path: &std::path::Path) -> Option<String> {
+        let want = path.to_string_lossy().into_owned();
+        let saved = SAVED.lock().ok()?.clone();
+        saved.iter().rev().find_map(|json| {
+            let value: serde_json::Value = serde_json::from_str(json).ok()?;
+            value["workspaces"]
+                .as_array()?
+                .iter()
+                .flat_map(|ws| ws["panels"].as_array().cloned().unwrap_or_default())
+                .find(|panel| {
+                    panel["tabs"]
+                        .as_array()
+                        .is_some_and(|tabs| tabs.iter().any(|tab| tab["path"] == want.as_str()))
+                })
+                .and_then(|panel| panel["view_mode"].as_str().map(str::to_owned))
+        })
+    }
+
+    #[gpui::test]
+    fn 창을_닫으면_마지막_상태를_저장한다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("close-save", &["a.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        view.update(cx, |this, _| {
+            this.app
+                .use_saver(crate::app::session_saver::SessionSaver::spawn(record_save));
+            let view = this.app.view_mut();
+            let active = view.active();
+            if let Some(panel) = view.panel_mut(active) {
+                panel.set_view_mode(ViewMode::List);
+            }
+        });
+        assert!(
+            cx.simulate_close(),
+            "트레이를 끈 채 닫기는 창을 닫아야 한다"
+        );
+        assert_eq!(saved_view_mode(&tree.0).as_deref(), Some("list"));
     }
 
     #[gpui::test]

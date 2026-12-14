@@ -285,6 +285,7 @@ pub fn content_row(
         .id(ElementId::Name(format!("row-{index}").into()))
         .debug_selector(move || format!("row-{index}"))
         .h(px(height))
+        .w_full()
         .flex()
         .items_center()
         .pl(px(ROW_ICON_X))

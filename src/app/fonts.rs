@@ -99,7 +99,7 @@ pub fn load_font(name: &str) -> Option<LoadedFont> {
 
 /// 글꼴 이름 → 파일·face 자리.
 ///
-/// 캐시를 두지 않는다 — 부르는 곳이 워커 스레드뿐이고(대화를 열 때 한 번), 캐시를 두면
+/// 캐시를 두지 않는다 — 캐시를 두면
 /// 글꼴을 새로 설치했을 때 앱을 다시 켜야 목록에 나타난다
 fn face_index() -> BTreeMap<String, FaceLocation> {
     let mut index = BTreeMap::new();

@@ -1021,6 +1021,11 @@ impl ExplorerApp {
         self.saver.finish();
     }
 
+    #[cfg(test)]
+    pub(crate) fn use_saver(&mut self, saver: crate::app::session_saver::SessionSaver) {
+        self.saver = saver;
+    }
+
     /// 느린 프레임을 구간별로 남긴다 (`crate::perf`)
     pub fn finish_frame(&mut self) {
         self.frame_timer.mark("ui_rest");
