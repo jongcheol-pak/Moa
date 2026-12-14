@@ -53,6 +53,13 @@ impl ListModel {
     }
 }
 
+pub struct RowView {
+    pub cells: Vec<String>,
+    pub icon: Option<i32>,
+    pub is_dir: bool,
+    pub selected: bool,
+}
+
 /// 파일 목록 뷰 — 항목·종류 문자열·아이콘 인덱스·선택 상태를 함께 소유한다.
 /// 셋은 인덱스로 짝지어지므로 따로 두면 정렬 시 어긋난다
 pub struct FileListView {
@@ -770,6 +777,93 @@ impl FileListView {
     /// 상위 이동(`..`) 줄은 실제 항목이 아니라 어느 쪽에도 세지 않는다
     pub fn counts(&self) -> (usize, usize) {
         (self.dir_count, self.file_count)
+    }
+
+    pub(crate) fn visible_columns(&self) -> Vec<(ColumnKind, f32)> {
+        let remote = matches!(self.model, ListModel::Remote(_));
+        let kinds = self.columns.visible(remote, self.column_flags);
+        let widths = self.columns.widths_of(&kinds);
+        kinds.into_iter().zip(widths).collect()
+    }
+
+    pub(crate) fn row_view(&self, index: usize, kinds: &[ColumnKind]) -> Option<RowView> {
+        fn cells<R: ListRow>(
+            row: &R,
+            kinds: &[ColumnKind],
+            type_name: &str,
+            ext: bool,
+        ) -> Vec<String> {
+            kinds
+                .iter()
+                .map(|kind| list_details::cell_text(row, type_name, *kind, ext))
+                .collect()
+        }
+        let type_name = self.type_names.get(index).map(String::as_str).unwrap_or("");
+        let (cells, is_dir) = match &self.model {
+            ListModel::Local(rows) | ListModel::Zip(rows) => {
+                let row = rows.get(index)?;
+                (
+                    cells(row, kinds, type_name, self.show_extensions),
+                    row.is_dir(),
+                )
+            }
+            ListModel::Remote(rows) => {
+                let row = rows.get(index)?;
+                (
+                    cells(row, kinds, type_name, self.show_extensions),
+                    row.is_dir(),
+                )
+            }
+        };
+        Some(RowView {
+            cells,
+            icon: self.icon_indices.get(index).copied().flatten(),
+            is_dir,
+            selected: self.selection.contains(&index),
+        })
+    }
+
+    pub(crate) fn resolve_row_icon(&mut self, index: usize, icons: &mut IconCache) -> Option<i32> {
+        if index >= self.icon_indices.len() {
+            return None;
+        }
+        let dir = self.dir.clone();
+        Some(match &self.model {
+            ListModel::Local(rows) => list_grid::resolve_icon(
+                &dir,
+                rows.get(index)?,
+                index,
+                &mut self.icon_indices,
+                icons,
+                true,
+            ),
+            ListModel::Zip(rows) => list_grid::resolve_icon(
+                &dir,
+                rows.get(index)?,
+                index,
+                &mut self.icon_indices,
+                icons,
+                false,
+            ),
+            ListModel::Remote(rows) => list_grid::resolve_icon(
+                &dir,
+                rows.get(index)?,
+                index,
+                &mut self.icon_indices,
+                icons,
+                false,
+            ),
+        })
+    }
+
+    pub(crate) fn click_row(&mut self, index: usize, modifiers: crate::ui::geom::Modifiers) {
+        self.select(index, modifiers);
+    }
+
+    pub(crate) fn sort_by_column(&mut self, kind: ColumnKind) {
+        if let Some(key) = kind.sort_key() {
+            self.apply_sort(key);
+        }
     }
 
     /// 선택된 항목들의 전체 경로 — 셸 컨텍스트 메뉴 대상 (FR-8)

@@ -105,6 +105,21 @@ impl ViewMode {
         }
     }
 
+    /// 항목 하나가 차지하는 칸 크기 (plan 시각 속성 표).
+    /// `Rows` 흐름(자세히·내용)의 가로값은 뜻이 없다 — 폭 전체를 쓰므로 높이만 유효하다
+    pub fn cell_size(self) -> crate::ui::geom::Point {
+        let (x, y) = match self {
+            ViewMode::ExtraLargeIcons => (280.0, 320.0),
+            ViewMode::LargeIcons => (120.0, 150.0),
+            ViewMode::MediumIcons => (76.0, 100.0),
+            ViewMode::Tiles => (220.0, 64.0),
+            ViewMode::SmallIcons | ViewMode::List => (200.0, 20.0),
+            ViewMode::Content => (0.0, 48.0),
+            ViewMode::Details => (0.0, 20.0),
+        };
+        crate::ui::geom::Point { x, y }
+    }
+
     /// 이 모드가 자세히 보기인가 — 열·머리글이 있는 유일한 모드다
     pub fn is_details(self) -> bool {
         self == ViewMode::Details

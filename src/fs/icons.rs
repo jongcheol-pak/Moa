@@ -381,6 +381,16 @@ impl IconCache {
     ///
     /// `SHGFI_USEFILEATTRIBUTES`를 **주지 않는다** — 그 플래그는 "디스크를 보지 말고 속성만으로
     /// 판단하라"는 뜻이라 드라이브 종류가 사라진다. 대신 실제 조회라 느릴 수 있어 경로별로 캐시한다
+    /// 트리 하위 폴더의 아이콘 — 워커가 셸에 물은 값이 오기 전에는 일반 폴더 아이콘이다.
+    /// 화면 스레드에서 셸을 부르지 않는다 (conventions 2026-09-28)
+    pub fn folder_icon_index(&mut self, path: &str) -> i32 {
+        if let Some(&(_, index)) = self.icon_by_file.get(path) {
+            return index;
+        }
+        self.request_path_icon(path, FileStamp::default());
+        self.dir_icon
+    }
+
     pub fn icon_index_for_path(&mut self, path: &str) -> i32 {
         if let Some(&idx) = self.icon_by_path.get(path) {
             return idx;
@@ -629,6 +639,17 @@ pub(crate) fn shell_guard() -> ShellGuard {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn 트리_하위_폴더_아이콘은_워커에_청하고_셸을_직접_부르지_않는다() {
+        let mut cache = IconCache::new();
+        let before = cache.shell_queries();
+        assert_eq!(cache.folder_icon_index(r"C:\Windows"), cache.dir_icon());
+        assert_eq!(cache.shell_queries(), before);
+        assert_eq!(cache.path_requests(), 1);
+        cache.folder_icon_index(r"C:\Windows");
+        assert_eq!(cache.path_requests(), 1, "기다리는 동안 다시 청하지 않는다");
+    }
 
     #[test]
     fn 요청한_크기보다_작지_않은_단계를_고른다() {

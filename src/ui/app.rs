@@ -1065,6 +1065,29 @@ impl ExplorerApp {
         self.ensure_active_view()
     }
 
+    pub(crate) fn resolve_row_icon(&mut self, panel: PanelId, index: usize) -> Option<i32> {
+        let id = self.workspaces.active().id;
+        let ExplorerApp { views, icons, .. } = self;
+        views
+            .get_mut(&id)?
+            .panels
+            .get_mut(&panel)?
+            .list_mut()
+            .resolve_row_icon(index, icons)
+    }
+
+    pub(crate) fn icons_mut(&mut self) -> &mut IconCache {
+        &mut self.icons
+    }
+
+    pub(crate) fn favorite_entries(&self) -> Vec<crate::app::favorites::FavoriteEntry> {
+        self.favorites.entries()
+    }
+
+    pub(crate) fn drive_rows(&self) -> Vec<crate::fs::drives::DriveRow> {
+        self.drives.rows().to_vec()
+    }
+
     pub(crate) fn site_name(&self, id: SiteId) -> Option<&str> {
         self.sites.get(id).map(|record| record.name.as_str())
     }

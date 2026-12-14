@@ -1,21 +1,31 @@
 use crate::app::layout::{PanelId, Rect as LayoutRect, SplitDir, SplitterRect};
+use crate::ui::address_bar::NavAction;
 use crate::ui::app::{ExplorerApp, WindowRequest};
 use crate::ui::geom::{Key, Modifiers};
+use crate::ui::icon_tex::IconImages;
 use crate::ui::menu::KeyOwner;
 use crate::ui::repaint::Repaint;
 use crate::ui::shell_host::ShellHost;
 use crate::ui::sidebar::SidebarAction;
 use crate::ui::tabs::TabAction;
+use crate::ui::view::address_bar::{AddressEvent, OnAddress};
+use crate::ui::view::file_list::{ItemView, ListEvent, OnList};
+use crate::ui::view::status_bar::{OnStatus, StatusEvent, StatusLine};
 use crate::ui::view::tabs::TabRow;
+use crate::ui::view::tree::{OnTree, TREE_WIDTH, TreeEvent, TreeRow};
+use crate::ui::view_mode::ViewMode;
 use crate::ui::window_start::StartRect;
 use gpui::{
     AnyElement, AppContext, Bounds, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
     KeyDownEvent, MouseButton, MouseMoveEvent, ParentElement, Pixels, Render, Styled, Subscription,
     Task, WeakEntity, Window, WindowBounds, canvas, div, prelude::FluentBuilder, px,
 };
+use gpui::{ElementId, Focusable, SharedString};
 use gpui_component::ActiveTheme;
 use gpui_component::input::{InputEvent, InputState};
 use std::cell::Cell;
+use std::collections::HashMap;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -38,6 +48,9 @@ pub struct MoaWindow {
     body: Rc<Cell<Bounds<Pixels>>>,
     drag: Option<SplitterRect>,
     rename: Option<(usize, Entity<InputState>, Subscription)>,
+    address_inputs: HashMap<(u32, u32), (Entity<InputState>, Subscription)>,
+    address_editing: Option<(u32, u32)>,
+    icon_images: IconImages,
     _wake: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
@@ -69,6 +82,7 @@ impl MoaWindow {
         });
         let closed = cx.on_window_closed(|cx, _| cx.quit());
         let focus = cx.focus_handle();
+        let icon_wake = repaint.wake();
         window.focus(&focus, cx);
         MoaWindow {
             app,
@@ -78,6 +92,9 @@ impl MoaWindow {
             body: Rc::default(),
             drag: None,
             rename: None,
+            address_inputs: HashMap::new(),
+            address_editing: None,
+            icon_images: IconImages::new(icon_wake),
             _wake: wake,
             _subscriptions: vec![bounds, quit, closed],
         }
@@ -167,8 +184,8 @@ impl MoaWindow {
         cx.notify();
     }
 
-    fn on_key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
-        if self.rename.is_some() {
+    fn on_key(&mut self, event: &KeyDownEvent, window: &Window, cx: &mut Context<Self>) {
+        if self.rename.is_some() || !self.focus.is_focused(window) {
             return;
         }
         let keystroke = &event.keystroke;
@@ -219,7 +236,371 @@ impl MoaWindow {
         }
     }
 
-    fn panes(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    fn address_input(
+        &mut self,
+        id: PanelId,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<InputState> {
+        let key = (self.app.workspace_list().active().id.0, id.0);
+        if let Some((input, _)) = self.address_inputs.get(&key) {
+            let input = input.clone();
+            if !input.read(cx).focus_handle(cx).is_focused(window) && input.read(cx).value() != text
+            {
+                let text = text.to_owned();
+                input.update(cx, |state, cx| state.set_value(text, window, cx));
+            }
+            return input;
+        }
+        let input = cx.new(|cx| InputState::new(window, cx).default_value(text.to_owned()));
+        let subscription =
+            cx.subscribe_in(&input, window, move |this, input, event, window, cx| {
+                match event {
+                    InputEvent::Focus => this.address_editing = Some(key),
+                    InputEvent::Blur => this.address_editing = None,
+                    InputEvent::PressEnter { .. } => {
+                        this.address_editing = None;
+                        let value = input.read(cx).value().to_string();
+                        let repaint = this.repaint.clone();
+                        this.app.view_mut().set_active(id);
+                        if let Some(panel) = this.app.view_mut().panel_mut(id) {
+                            panel.submit_address(&value, &repaint);
+                        }
+                        window.focus(&this.focus, cx);
+                    }
+                    _ => {}
+                }
+                cx.notify();
+            });
+        self.address_inputs
+            .insert(key, (input.clone(), subscription));
+        input
+    }
+
+    fn on_address(&mut self, id: PanelId, event: AddressEvent, cx: &mut Context<Self>) {
+        let repaint = self.repaint.clone();
+        self.app.view_mut().set_active(id);
+        if let Some(panel) = self.app.view_mut().panel_mut(id) {
+            panel.nav(
+                match event {
+                    AddressEvent::Back => NavAction::Back,
+                    AddressEvent::Forward => NavAction::Forward,
+                    AddressEvent::Up => NavAction::Up,
+                },
+                &repaint,
+            );
+        }
+        cx.notify();
+    }
+
+    fn on_status(&mut self, id: PanelId, event: StatusEvent, cx: &mut Context<Self>) {
+        if let Some(panel) = self.app.view_mut().panel_mut(id) {
+            match event {
+                StatusEvent::ToggleTree => panel.toggle_tree(),
+                StatusEvent::NextView => panel.set_view_mode(next_view_mode(panel.view_mode())),
+            }
+        }
+        cx.notify();
+    }
+
+    fn on_tree(&mut self, id: PanelId, event: TreeEvent, cx: &mut Context<Self>) {
+        let wake = self.repaint.wake();
+        let repaint = self.repaint.clone();
+        self.app.view_mut().set_active(id);
+        if let Some(panel) = self.app.view_mut().panel_mut(id) {
+            match event {
+                TreeEvent::Toggle(path) => panel.tree_mut().toggle_local(&path, wake),
+                TreeEvent::Choose(path) => {
+                    panel.tree_mut().choose_local(&path);
+                    panel.navigate_to(path, &repaint);
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    fn on_list(&mut self, id: PanelId, event: ListEvent, cx: &mut Context<Self>) {
+        let repaint = self.repaint.clone();
+        self.app.set_key_owner(KeyOwner::FileList);
+        self.app.view_mut().set_active(id);
+        if let Some(panel) = self.app.view_mut().panel_mut(id) {
+            match event {
+                ListEvent::Sort(kind) => panel.list_mut().sort_by_column(kind),
+                ListEvent::Click(index, modifiers) => panel.list_mut().click_row(index, modifiers),
+                ListEvent::Open(index) => panel.open_row(index, &repaint),
+            }
+        }
+        cx.notify();
+    }
+
+    fn tree_rows(&mut self, id: PanelId) -> Vec<TreeRow> {
+        let favorites = self.app.favorite_entries();
+        let drives = self.app.drive_rows();
+        let himl = self.app.icons_mut().himl();
+        let mut out = Vec::new();
+        let mut paths: Vec<(PathBuf, String, usize, Option<i32>)> = Vec::new();
+        for favorite in &favorites {
+            let label = favorite
+                .label
+                .clone()
+                .unwrap_or_else(|| crate::ui::tree::display_name(&favorite.path));
+            paths.push((favorite.path.clone(), label, 0, None));
+        }
+        let Some(panel) = self.app.view_mut().panel_mut(id) else {
+            return out;
+        };
+        panel.tree_mut().poll_loads();
+        let tree = panel.tree();
+        fn walk(
+            tree: &crate::ui::tree::FolderTreeView,
+            path: &std::path::Path,
+            depth: usize,
+            out: &mut Vec<(PathBuf, String, usize, Option<i32>)>,
+        ) {
+            if !tree.is_expanded(path) {
+                return;
+            }
+            let Some(children) = tree.loaded_children(path) else {
+                return;
+            };
+            for child in children.iter() {
+                out.push((
+                    child.clone(),
+                    crate::ui::tree::display_name(child),
+                    depth,
+                    None,
+                ));
+                walk(tree, child, depth + 1, out);
+            }
+        }
+        for drive in &drives {
+            paths.push((drive.path.clone(), drive.label.clone(), 0, Some(drive.icon)));
+            walk(tree, &drive.path, 1, &mut paths);
+        }
+        let looks: Vec<(bool, bool, bool)> = paths
+            .iter()
+            .map(|(path, _, _, _)| {
+                let expanded = tree.is_expanded(path);
+                let expandable = tree
+                    .loaded_children(path)
+                    .is_none_or(|children| !children.is_empty());
+                (expandable, expanded, tree.is_chosen(path))
+            })
+            .collect();
+        for ((path, label, depth, icon), (expandable, expanded, chosen)) in
+            paths.into_iter().zip(looks)
+        {
+            let index = icon.unwrap_or_else(|| {
+                self.app
+                    .icons_mut()
+                    .folder_icon_index(&path.to_string_lossy())
+            });
+            out.push(TreeRow {
+                icon: self.icon_images.get(himl, index),
+                path,
+                label: label.into(),
+                depth,
+                expandable,
+                expanded,
+                chosen,
+            });
+        }
+        out
+    }
+
+    fn list_items(
+        &mut self,
+        id: PanelId,
+        range: std::ops::Range<usize>,
+        per_row: usize,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let entity = cx.entity().downgrade();
+        let on: OnList = Rc::new(move |event, _, cx| {
+            let _ = entity.update(cx, |this, cx| this.on_list(id, event, cx));
+        });
+        let Some((mode, columns)) = self
+            .app
+            .view_mut()
+            .panel(id)
+            .map(|panel| (panel.view_mode(), panel.list().visible_columns()))
+        else {
+            return Vec::new();
+        };
+        let kinds: Vec<_> = columns.iter().map(|(kind, _)| *kind).collect();
+        let widths: Vec<f32> = columns.iter().map(|(_, width)| *width).collect();
+        let icon_px = mode.icon_px();
+        let himl = self
+            .app
+            .icons_mut()
+            .himl_for(crate::fs::icons::IconSize::for_px(icon_px));
+        let mut item = |this: &mut MoaWindow, index: usize| -> Option<ItemView> {
+            let icon = this.app.resolve_row_icon(id, index);
+            let row = this
+                .app
+                .view_mut()
+                .panel(id)?
+                .list()
+                .row_view(index, &kinds)?;
+            Some(ItemView {
+                icon: icon.and_then(|icon| this.icon_images.get(himl, icon)),
+                cells: row.cells.into_iter().map(SharedString::from).collect(),
+                is_dir: row.is_dir,
+                selected: row.selected,
+            })
+        };
+        let mut out = Vec::new();
+        if uses_rows(mode) {
+            for index in range {
+                if let Some(view) = item(self, index) {
+                    out.push(crate::ui::view::file_list::details_row(
+                        index,
+                        view,
+                        &widths,
+                        on.clone(),
+                        cx,
+                    ));
+                }
+            }
+            return out;
+        }
+        let len = self
+            .app
+            .view_mut()
+            .panel(id)
+            .map(|panel| panel.list().len())
+            .unwrap_or(0);
+        for line in range {
+            let start = line * per_row;
+            let items = (start..(start + per_row).min(len))
+                .filter_map(|index| item(self, index).map(|view| (index, view)))
+                .collect();
+            out.push(crate::ui::view::file_list::grid_row(
+                items,
+                mode.cell_size(),
+                icon_px,
+                on.clone(),
+                cx,
+            ));
+        }
+        out
+    }
+
+    fn pane_body(
+        &mut self,
+        id: PanelId,
+        rect: LayoutRect,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let entity = cx.entity().downgrade();
+        let Some((address, tree_on, tree_tip, mode, sort, columns, len, message, summary)) =
+            self.app.view_mut().panel(id).map(|panel| {
+                (
+                    panel.address_view(),
+                    panel.tree_visible(),
+                    panel.tree_tooltip(),
+                    panel.view_mode(),
+                    panel.list().sort(),
+                    panel.list().visible_columns(),
+                    panel.list().len(),
+                    panel.status_message().to_owned(),
+                    panel.status_summary(),
+                )
+            })
+        else {
+            return div().into_any_element();
+        };
+        let input = self.address_input(id, &address.text, window, cx);
+        let on_address: OnAddress = {
+            let entity = entity.clone();
+            Rc::new(move |event, _, cx| {
+                let _ = entity.update(cx, |this, cx| this.on_address(id, event, cx));
+            })
+        };
+        let on_status: OnStatus = {
+            let entity = entity.clone();
+            Rc::new(move |event, _, cx| {
+                let _ = entity.update(cx, |this, cx| this.on_status(id, event, cx));
+            })
+        };
+        let on_tree: OnTree = {
+            let entity = entity.clone();
+            Rc::new(move |event, _, cx| {
+                let _ = entity.update(cx, |this, cx| this.on_tree(id, event, cx));
+            })
+        };
+        let on_list: OnList = {
+            let entity = entity.clone();
+            Rc::new(move |event, _, cx| {
+                let _ = entity.update(cx, |this, cx| this.on_list(id, event, cx));
+            })
+        };
+        let tree = tree_on.then(|| {
+            let rows = self.tree_rows(id);
+            crate::ui::view::tree::tree(id.0, rows, on_tree, cx)
+        });
+        let list_width = rect.w as f32 - if tree_on { TREE_WIDTH } else { 0.0 };
+        let cell = mode.cell_size();
+        let per_row = if uses_rows(mode) {
+            1
+        } else {
+            ((list_width / cell.x.max(1.0)).floor() as usize).max(1)
+        };
+        let lines = if uses_rows(mode) {
+            len
+        } else {
+            len.div_ceil(per_row)
+        };
+        let header = uses_rows(mode)
+            .then(|| crate::ui::view::file_list::details_header(&columns, sort, on_list, cx));
+        let list = gpui::uniform_list(
+            ElementId::Name(format!("list-{}", id.0).into()),
+            lines,
+            cx.processor(move |this, range, _, cx| this.list_items(id, range, per_row, cx)),
+        )
+        .flex_1();
+        div()
+            .flex_1()
+            .flex()
+            .flex_col()
+            .child(crate::ui::view::address_bar::address_bar(
+                id.0, &address, &input, on_address, cx,
+            ))
+            .child(crate::ui::view::status_bar::status_bar(
+                id.0,
+                StatusLine {
+                    tree_on,
+                    tree_tip,
+                    view_label: mode.label(),
+                    message: message.into(),
+                    summary: summary.into(),
+                },
+                on_status,
+                cx,
+            ))
+            .child(
+                div()
+                    .flex_1()
+                    .flex()
+                    .flex_row()
+                    .min_h_0()
+                    .children(tree)
+                    .child(
+                        div()
+                            .flex_1()
+                            .flex()
+                            .flex_col()
+                            .min_w_0()
+                            .children(header)
+                            .child(list),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn panes(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let area = self.area();
         let view = self.app.view_mut();
         let computed = view.layout().compute_rects(area);
@@ -235,7 +616,13 @@ impl MoaWindow {
             .collect();
         let entity = cx.entity().downgrade();
         let mut panes = Vec::new();
+        let rects: Vec<(PanelId, LayoutRect)> = computed.panes.clone();
         for (id, sources, active_tab) in rows {
+            let rect = rects
+                .iter()
+                .find(|(pane, _)| *pane == id)
+                .map(|(_, rect)| *rect)
+                .unwrap_or_default();
             let remote_active = sources.get(active_tab).is_some_and(|s| s.is_remote());
             let tabs = sources
                 .iter()
@@ -254,36 +641,34 @@ impl MoaWindow {
                     },
                 )
             };
-            let theme = cx.theme();
+            let body = if remote_active {
+                div()
+                    .flex_1()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_sm()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(crate::i18n::remote_tab_unavailable())
+                    .into_any_element()
+            } else {
+                self.pane_body(id, rect, window, cx)
+            };
+            let strip = crate::ui::view::tabs::tab_strip(id.0, tabs, active_tab, on_tab, cx);
+            let background = cx.theme().background;
             let pane = div()
                 .size_full()
                 .flex()
                 .flex_col()
-                .bg(theme.background)
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, _, window, cx| {
-                        window.focus(&this.focus, cx);
-                        this.app.set_key_owner(KeyOwner::FileList);
-                        this.app.view_mut().set_active(id);
-                        cx.notify();
-                    }),
-                )
-                .child(crate::ui::view::tabs::tab_strip(
-                    id.0, tabs, active_tab, on_tab, cx,
-                ))
-                .child(
-                    div()
-                        .flex_1()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .text_sm()
-                        .text_color(theme.muted_foreground)
-                        .when(remote_active, |body| {
-                            body.child(crate::i18n::remote_tab_unavailable())
-                        }),
-                )
+                .bg(background)
+                .capture_any_mouse_down(cx.listener(move |this, _, window, cx| {
+                    window.focus(&this.focus, cx);
+                    this.app.set_key_owner(KeyOwner::FileList);
+                    this.app.view_mut().set_active(id);
+                    cx.notify();
+                }))
+                .child(strip)
+                .child(body)
                 .into_any_element();
             panes.push((id, pane));
         }
@@ -309,12 +694,13 @@ impl MoaWindow {
 }
 
 impl Render for MoaWindow {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<MoaWindow>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<MoaWindow>) -> impl IntoElement {
         let now = self.started.elapsed().as_secs_f64();
         self.app.logic(now, &self.repaint);
         for request in self.app.window_chores(now) {
             self.apply(request, cx);
         }
+        self.icon_images.pump();
         self.app.finish_frame();
         let collapsed = self.app.sidebar_collapsed();
         let entity = cx.entity().downgrade();
@@ -349,7 +735,7 @@ impl Render for MoaWindow {
                 cx,
             )
         });
-        let panes = self.panes(cx);
+        let panes = self.panes(window, cx);
         let store = self.body.clone();
         let body = div().flex_1().flex().flex_row().children(sidebar).child(
             div()
@@ -369,7 +755,11 @@ impl Render for MoaWindow {
             .flex()
             .flex_col()
             .track_focus(&self.focus)
-            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| this.on_key(event, cx)))
+            .on_key_down(
+                cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                    this.on_key(event, window, cx)
+                }),
+            )
             .on_mouse_move(
                 cx.listener(|this, event: &MouseMoveEvent, _, cx| this.on_drag(event, cx)),
             )
@@ -403,6 +793,23 @@ fn observed(window: &Window) -> (Option<StartRect>, bool) {
         h: f32::from(bounds.size.height).round() as i32,
     });
     (rect, window.is_maximized())
+}
+
+fn uses_rows(mode: ViewMode) -> bool {
+    matches!(mode, ViewMode::Details | ViewMode::Content)
+}
+
+fn next_view_mode(mode: ViewMode) -> ViewMode {
+    match mode {
+        ViewMode::Details => ViewMode::List,
+        ViewMode::List => ViewMode::SmallIcons,
+        ViewMode::SmallIcons => ViewMode::MediumIcons,
+        ViewMode::MediumIcons => ViewMode::LargeIcons,
+        ViewMode::LargeIcons => ViewMode::ExtraLargeIcons,
+        ViewMode::ExtraLargeIcons => ViewMode::Tiles,
+        ViewMode::Tiles => ViewMode::Content,
+        ViewMode::Content => ViewMode::Details,
+    }
 }
 
 fn geom_key(key: &str) -> Option<Key> {
@@ -563,6 +970,115 @@ mod tests {
         cx.run_until_parked();
         let after = ratio(&view, cx);
         assert!(after > before + 0.01, "비율 {before} → {after}");
+    }
+
+    fn wait_until(
+        view: &Entity<MoaWindow>,
+        cx: &mut VisualTestContext,
+        done: impl Fn(&mut MoaWindow) -> bool,
+    ) -> bool {
+        for _ in 0..200 {
+            cx.run_until_parked();
+            if view.update(cx, |this, cx| {
+                this.app.logic(0.0, &this.repaint.clone());
+                cx.notify();
+                done(this)
+            }) {
+                cx.run_until_parked();
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        false
+    }
+
+    fn active_list_dir(this: &mut MoaWindow) -> String {
+        let view = this.app.view_mut();
+        let active = view.active();
+        view.panel(active)
+            .map(|panel| panel.address_view().text)
+            .unwrap_or_default()
+    }
+
+    #[gpui::test]
+    fn 크기_머리를_누르면_크기순으로_바뀐다(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        let sort = |view: &Entity<MoaWindow>, cx: &mut VisualTestContext| {
+            view.update(cx, |this, _| {
+                let view = this.app.view_mut();
+                let active = view.active();
+                view.panel(active).map(|panel| panel.list().sort())
+            })
+        };
+        assert_eq!(
+            sort(&view, cx),
+            Some((crate::panel::file_list::SortKey::Name, true))
+        );
+        click(cx, "column-size");
+        assert_eq!(
+            sort(&view, cx),
+            Some((crate::panel::file_list::SortKey::Size, true))
+        );
+    }
+
+    #[gpui::test]
+    fn 폴더_줄을_두_번_누르면_읽은_뒤_그_폴더로_들어간다(
+        cx: &mut TestAppContext,
+    ) {
+        let root = std::env::temp_dir().join(format!("moa-t9-{}", std::process::id()));
+        let inner = root.join("안쪽");
+        std::fs::create_dir_all(&inner).expect("시험 폴더");
+        let (view, cx) = open(cx);
+        let repaint = view.read_with(cx, |this, _| this.repaint.clone());
+        view.update(cx, |this, _| {
+            let view = this.app.view_mut();
+            let active = view.active();
+            if let Some(panel) = view.panel_mut(active) {
+                panel.navigate_to(root.clone(), &repaint);
+            }
+        });
+        let root_text = root.to_string_lossy().into_owned();
+        assert!(
+            wait_until(&view, cx, |this| {
+                let listed = {
+                    let view = this.app.view_mut();
+                    let active = view.active();
+                    view.panel(active).is_some_and(|p| !p.list().is_empty())
+                };
+                listed && active_list_dir(this) == root_text
+            }),
+            "시험 폴더를 읽지 못했다"
+        );
+        let index = view
+            .update(cx, |this, _| {
+                let view = this.app.view_mut();
+                let active = view.active();
+                let list = view.panel(active)?.list();
+                (0..list.len()).find(|&index| {
+                    list.row_view(index, &[crate::ui::list_details::ColumnKind::Name])
+                        .is_some_and(|row| row.cells.first().is_some_and(|name| name == "안쪽"))
+                })
+            })
+            .expect("안쪽 줄이 목록에 없다");
+        let selector: &'static str = Box::leak(format!("row-{index}").into_boxed_str());
+        let bounds = cx.debug_bounds(selector).expect("그 줄이 그려지지 않았다");
+        cx.simulate_event(gpui::MouseDownEvent {
+            button: MouseButton::Left,
+            position: bounds.center(),
+            modifiers: Modifiers::none(),
+            click_count: 2,
+            first_mouse: false,
+        });
+        cx.simulate_event(gpui::MouseUpEvent {
+            button: MouseButton::Left,
+            position: bounds.center(),
+            modifiers: Modifiers::none(),
+            click_count: 2,
+        });
+        let inner_text = inner.to_string_lossy().into_owned();
+        let entered = wait_until(&view, cx, |this| active_list_dir(this) == inner_text);
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(entered, "두 번 누른 폴더로 들어가지 않았다");
     }
 
     #[gpui::test]

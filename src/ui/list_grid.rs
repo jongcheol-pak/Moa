@@ -150,6 +150,55 @@ mod tests {
     }
 
     #[test]
+    fn 세로_배치에서_아이콘과_이름이_칸을_넘지_않는다() {
+        // 아이콘(위) + 간격 + 이름 두 줄이 칸 높이 안에 들어가야 아래 칸을 침범하지 않는다.
+        // 글꼴 높이는 대략 14px로 잡는다 — 실제 값은 화면에서 확인한다(F-8)
+        const APPROX_LINE: f32 = 14.0;
+        for mode in [
+            ViewMode::ExtraLargeIcons,
+            ViewMode::LargeIcons,
+            ViewMode::MediumIcons,
+        ] {
+            let cell = mode.cell_size();
+            let needed =
+                CELL_PAD_TOP + mode.icon_px() + ICON_TEXT_GAP + APPROX_LINE * GRID_NAME_ROWS as f32;
+            assert!(
+                needed <= cell.y,
+                "{mode:?}: 아이콘+이름({needed}px)이 칸 높이({}px)를 넘는다",
+                cell.y
+            );
+        }
+    }
+
+    #[test]
+    fn 한_줄_칸에서_아이콘과_이름이_겹치지_않는다() {
+        for mode in [ViewMode::SmallIcons, ViewMode::List] {
+            let cell = mode.cell_size();
+            let text_left = ROW_ICON_X + mode.icon_px() + ROW_ICON_GAP;
+            assert!(
+                text_left + CELL_PAD_X < cell.x,
+                "{mode:?}: 이름이 칸({}px) 밖에서 시작한다",
+                cell.x
+            );
+            assert!(mode.icon_px() <= cell.y, "{mode:?}: 아이콘이 칸보다 높다");
+        }
+    }
+
+    #[test]
+    fn 타일_칸에_세_줄이_들어간다() {
+        // 이름·종류·크기 3줄 + 간격이 칸 높이(64px)를 넘으면 아래 칸을 침범한다
+        const APPROX_LINE: f32 = 14.0;
+        let cell = ViewMode::Tiles.cell_size();
+        let needed = APPROX_LINE * 3.0 + LINE_GAP * 2.0;
+        assert!(
+            needed <= cell.y,
+            "3줄({needed}px)이 칸({}px)을 넘는다",
+            cell.y
+        );
+        assert!(ViewMode::Tiles.icon_px() <= cell.y, "아이콘이 칸보다 높다");
+    }
+
+    #[test]
     fn 타일과_내용은_여러_줄_칸이다() {
         // 한 줄 칸으로 분류되면 종류·크기 줄이 사라진다
         for mode in [ViewMode::Tiles, ViewMode::Content] {

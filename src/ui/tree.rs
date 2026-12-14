@@ -147,6 +147,7 @@ pub struct FolderTreeView {
     /// `IconCache`도 경로별로 캐시하지만 그쪽은 프로세스 전체가 함께 쓰는 자리라,
     /// 트리가 매 프레임 다시 묻지 않으려면 이 맵이 먼저 답해야 한다
     icon_indices: HashMap<PathBuf, i32>,
+    expanded: std::collections::HashSet<PathBuf>,
 }
 
 impl Default for FolderTreeView {
@@ -160,6 +161,7 @@ impl FolderTreeView {
         let (tx, rx) = channel();
         FolderTreeView {
             icon_indices: HashMap::new(),
+            expanded: std::collections::HashSet::new(),
             nodes: HashMap::new(),
             selected: None,
             menu_at: None,
@@ -193,6 +195,54 @@ impl FolderTreeView {
     pub fn close_menu(&mut self) {
         self.menu_at = None;
         self.menu_opened_this_frame = false;
+    }
+
+    pub(crate) fn toggle_local(&mut self, path: &Path, wake: crate::fs::file_op::Wake) {
+        if self.expanded.remove(path) {
+            return;
+        }
+        self.expanded.insert(path.to_path_buf());
+        if !self.nodes.contains_key(path) {
+            self.load_children(path.to_path_buf(), wake);
+        }
+    }
+
+    pub(crate) fn is_expanded(&self, path: &Path) -> bool {
+        self.expanded.contains(path)
+    }
+
+    pub(crate) fn loaded_children(&self, path: &Path) -> Option<Rc<Vec<PathBuf>>> {
+        match self.nodes.get(path) {
+            Some(Node::Loaded(children)) => Some(children.clone()),
+            Some(Node::Loading) | None => None,
+        }
+    }
+
+    pub(crate) fn poll_loads(&mut self) {
+        self.poll();
+    }
+
+    pub(crate) fn choose_local(&mut self, path: &Path) {
+        self.selected = Some(TreeChoice::Local(path.to_path_buf()));
+    }
+
+    pub(crate) fn is_chosen(&self, path: &Path) -> bool {
+        matches!(&self.selected, Some(TreeChoice::Local(chosen)) if chosen == path)
+    }
+
+    fn load_children(&mut self, path: PathBuf, wake: crate::fs::file_op::Wake) {
+        self.nodes.insert(path.clone(), Node::Loading);
+        let tx = self.tx.clone();
+        let show_hidden = self.show_hidden;
+        let show_system = self.show_system;
+        std::thread::spawn(move || {
+            let children = match enumerate_dir(&path) {
+                EnumOutcome::Ok(entries) => child_dirs(&path, entries, show_hidden, show_system),
+                _ => Vec::new(),
+            };
+            let _ = tx.send((path, children));
+            wake();
+        });
     }
 
     /// 이 경로에 쓸 셸 아이콘 인덱스 — 한 번 물으면 담아 두고 다시 묻지 않는다
@@ -329,7 +379,7 @@ const BADGE_STROKE_RATIO: f32 = 0.15;
 const BADGE_MARK_RATIO: f32 = 0.5;
 
 /// 트리에 보일 이름 — 드라이브 루트는 이름이 없어 경로 자체(`C:\`)를 쓴다
-fn display_name(path: &Path) -> String {
+pub(crate) fn display_name(path: &Path) -> String {
     path.file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| path.to_string_lossy().into_owned())

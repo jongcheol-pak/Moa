@@ -1,69 +1,224 @@
-//! 시스템 아이콘 → egui 텍스처 변환 (FR-5)
-//!
-//! `IconCache`는 **시스템 이미지 리스트의 인덱스**만 들고 있다(ListView 전용 설계).
-//! egui는 이미지 리스트를 그릴 수 없으므로 인덱스를 HICON으로 꺼내 RGBA 픽셀로 바꾼 뒤
-//! 텍스처로 올린다. 변환·해제에 필요한 unsafe는 전부 이 파일에 격리한다.
 use crate::fs::bitmap::bgra_from_hbitmap;
-use crate::fs::thumbnail::{ThumbnailCache, ThumbnailImage};
-use std::collections::{HashMap, HashSet, VecDeque};
-use std::path::{Path, PathBuf};
+use crate::fs::file_op::Wake;
+use gpui::RenderImage;
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
-use std::time::{Duration, Instant};
 use windows::Win32::Graphics::Gdi::{DeleteObject, HBITMAP};
 use windows::Win32::UI::Controls::{HIMAGELIST, ILD_TRANSPARENT, ImageList_GetIcon};
 use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO};
 
-/// 한 프레임에 새로 올릴 썸네일 텍스처 수 상한.
-/// 256×256짜리라 아이콘보다 무겁다 — 한꺼번에 올리면 스크롤이 끊긴다
-const MAX_NEW_THUMBS_PER_FRAME: usize = 4;
-
-/// 한 프레임에 새로 만들 텍스처 수 상한.
-/// 실측에서 텍스처 다수가 한 프레임에 생성되며 3초급 스파이크가 났다 —
-/// 넘치는 것은 다음 프레임으로 미루고 그 프레임에는 아이콘 없이 그린다(몇 프레임 안에 채워진다).
-/// 개수만으로는 변환 한 번이 비싼 아이콘에서 부족해 시간 예산(`MAX_NEW_TEXTURE_TIME`)이 함께 건다
-const MAX_NEW_TEXTURES_PER_FRAME: usize = 8;
-
-/// 한 프레임에 새 아이콘 텍스처에 쓸 시간 — 넘으면 나머지는 다음 프레임으로 미룬다.
-/// 처음 보는 exe 아이콘은 변환 한 번이 4~12ms라(2026-09-28 실측) 개수 상한 8만으로는
-/// 한 프레임이 35~100ms 멈췄다. 변환이 워커로 간 뒤로는 주로 올리기(`load_texture`)와
-/// 워커를 쓸 수 없을 때의 그 자리 변환을 잰다. **그 프레임의 첫 시도는 이 예산과 무관하다** —
-/// 한 번이 예산보다 오래 걸려도 매 프레임 하나씩은 나아가야 아이콘이 끝내 채워진다
-const MAX_NEW_TEXTURE_TIME: Duration = Duration::from_millis(6);
-
-/// 한 프레임에 **다시** 시도할 실패 인덱스 수 상한.
-/// 처음 보는 아이콘의 몫(`MAX_NEW_TEXTURES_PER_FRAME`)과 예산을 나눈다 — 같은 예산을 쓰면
-/// 요청 순서가 프레임마다 같아 앞선 실패가 매번 그것을 소진하고, 뒤쪽 아이콘은 영영 못 올라온다
-const MAX_FAILED_RETRIES_PER_FRAME: usize = 2;
-
-/// 한 인덱스를 다시 시도할 횟수 상한.
-/// 1bpp 마스크만 있는 흑백 아이콘처럼 **늘** 실패하는 자리가 재시도 예산을 영구 점유하고
-/// 매 프레임 GDI 호출을 남기는 것을 막는다 — 이 횟수를 넘기면 포기한다
 const MAX_RETRIES_PER_KEY: u8 = 3;
+
+type Key = (isize, i32);
+type Pixels = Option<(u32, u32, Vec<u8>)>;
+
+/// 시스템 이미지 리스트의 아이콘을 GPUI 이미지로 내준다 (FR-5).
+/// 셸 호출(`ImageList_GetIcon`·GDI 읽기)은 전용 워커가 하고, 화면 스레드는 결과로 이미지만 만든다
+pub struct IconImages {
+    by_key: HashMap<Key, Option<Arc<RenderImage>>>,
+    pending: HashSet<Key>,
+    retries: HashMap<Key, u8>,
+    channels: Option<(Sender<Key>, Receiver<(Key, Pixels)>)>,
+    wake: Wake,
+    requests_sent: usize,
+}
+
+impl IconImages {
+    pub fn new(wake: Wake) -> IconImages {
+        IconImages {
+            by_key: HashMap::new(),
+            pending: HashSet::new(),
+            retries: HashMap::new(),
+            channels: None,
+            wake,
+            requests_sent: 0,
+        }
+    }
+
+    /// 그 아이콘의 이미지 — 아직 없으면 워커에 청하고 `None`(그 자리는 아이콘 없이 그린다)
+    pub fn get(&mut self, himl: HIMAGELIST, index: i32) -> Option<Arc<RenderImage>> {
+        let key = (himl.0 as isize, index);
+        if index < 0 || self.pending.contains(&key) {
+            return None;
+        }
+        match self.by_key.get(&key) {
+            Some(Some(image)) => return Some(image.clone()),
+            Some(None) => {
+                let tried = self.retries.entry(key).or_insert(0);
+                if *tried >= MAX_RETRIES_PER_KEY {
+                    return None;
+                }
+                *tried += 1;
+            }
+            None => {}
+        }
+        if self.channels.is_none() {
+            self.channels = spawn_converter(self.wake.clone());
+        }
+        if let Some((requests, _)) = &self.channels
+            && requests.send(key).is_ok()
+        {
+            self.requests_sent += 1;
+            self.pending.insert(key);
+        }
+        None
+    }
+
+    /// 워커가 끝낸 것을 거둔다 — 새로 받은 것이 있으면 참
+    pub fn pump(&mut self) -> bool {
+        let Some((_, results)) = &self.channels else {
+            return false;
+        };
+        let mut got = Vec::new();
+        let mut lost = false;
+        loop {
+            match results.try_recv() {
+                Ok(result) => got.push(result),
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => {
+                    lost = true;
+                    break;
+                }
+            }
+        }
+        if lost {
+            self.channels = None;
+            self.pending.clear();
+        }
+        let any = !got.is_empty();
+        for (key, pixels) in got {
+            self.pending.remove(&key);
+            let image = pixels.and_then(|(w, h, bgra)| render_image(w, h, bgra));
+            if image.is_some() {
+                self.retries.remove(&key);
+            }
+            self.by_key.insert(key, image);
+        }
+        any
+    }
+
+    pub fn has_pending(&self) -> bool {
+        !self.pending.is_empty()
+    }
+}
+
+fn spawn_converter(wake: Wake) -> Option<(Sender<Key>, Receiver<(Key, Pixels)>)> {
+    let (request_tx, request_rx) = channel::<Key>();
+    let (result_tx, result_rx) = channel();
+    std::thread::Builder::new()
+        .name("icon-image".into())
+        .spawn(move || {
+            for (himl, index) in request_rx {
+                let pixels = icon_pixels(HIMAGELIST(himl), index);
+                if result_tx.send(((himl, index), pixels)).is_err() {
+                    break;
+                }
+                wake();
+            }
+        })
+        .ok()?;
+    Some((request_tx, result_rx))
+}
+
+fn icon_pixels(himl: HIMAGELIST, index: i32) -> Pixels {
+    if index < 0 {
+        return None;
+    }
+    let _guard = crate::fs::icons::shell_guard();
+    // SAFETY: 이미지 리스트에서 얻은 아이콘 사본은 이 블록을 벗어나기 전에 해제한다
+    unsafe {
+        let hicon = ImageList_GetIcon(himl, index, ILD_TRANSPARENT);
+        if hicon.is_invalid() {
+            return None;
+        }
+        let pixels = hicon_pixels(hicon);
+        let _ = DestroyIcon(hicon);
+        pixels
+    }
+}
+
+/// # Safety
+/// 유효한 HICON 에만 부른다 — 얻은 GDI 개체는 이 함수에서 해제한다
+unsafe fn hicon_pixels(hicon: HICON) -> Pixels {
+    // SAFETY: 호출부가 유효한 HICON 을 넘긴다. GetIconInfo 가 준 비트맵 사본은 여기서 지운다
+    unsafe {
+        let mut info = ICONINFO::default();
+        GetIconInfo(hicon, &mut info).ok()?;
+        let result = color_bitmap_pixels(info.hbmColor);
+        if !info.hbmColor.is_invalid() {
+            let _ = DeleteObject(info.hbmColor.into());
+        }
+        if !info.hbmMask.is_invalid() {
+            let _ = DeleteObject(info.hbmMask.into());
+        }
+        result
+    }
+}
+
+fn color_bitmap_pixels(hbm: HBITMAP) -> Pixels {
+    let (width, height, pixels) = bgra_from_hbitmap(hbm)?;
+    Some((width as u32, height as u32, straight_bgra(pixels)))
+}
+
+/// GDI 가 준 BGRA 를 GPUI 이미지 바이트(BGRA, 스트레이트 알파)로 고른다.
+/// 알파를 쓰지 않는 비트맵은 통째로 불투명으로 되살린다 — 픽셀마다 판정하면 진짜 투명한 자리까지 메운다
+pub fn straight_bgra(mut pixels: Vec<u8>) -> Vec<u8> {
+    let opaque_bitmap = pixels.as_chunks::<4>().0.iter().all(|px| px[3] == 0);
+    for px in pixels.as_chunks_mut::<4>().0.iter_mut() {
+        let a = px[3];
+        if opaque_bitmap {
+            px[3] = 255;
+            continue;
+        }
+        if a == 0 {
+            px.copy_from_slice(&[0, 0, 0, 0]);
+            continue;
+        }
+        let unmul = |c: u8| ((c as u32 * 255 + a as u32 / 2) / a as u32).min(255) as u8;
+        px[0] = unmul(px[0]);
+        px[1] = unmul(px[1]);
+        px[2] = unmul(px[2]);
+    }
+    pixels
+}
+
+fn render_image(width: u32, height: u32, bgra: Vec<u8>) -> Option<Arc<RenderImage>> {
+    let buffer = image::RgbaImage::from_raw(width, height, bgra)?;
+    Some(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fs::thumbnail::ThumbnailImage;
 
-    /// 반드시 실패하는 인덱스 — 음수는 `icon_to_image`가 첫 줄에서 걸러낸다
-    fn 실패_인덱스(n: i32) -> i32 {
-        -1 - n
+    fn images() -> IconImages {
+        IconImages::new(Arc::new(|| {}))
     }
 
-    fn image() -> ThumbnailImage {
-        ThumbnailImage {
-            width: 2,
-            height: 2,
-            rgba: vec![255; 2 * 2 * 4],
-        }
+    #[test]
+    fn 처음_보는_아이콘은_워커에_청하고_그_자리에서_변환하지_않는다() {
+        let mut images = images();
+        assert!(images.get(HIMAGELIST(0), 3).is_none());
+        assert_eq!(images.requests_sent, 1);
+        assert!(images.has_pending());
+        assert!(images.get(HIMAGELIST(0), 3).is_none());
+        assert_eq!(images.requests_sent, 1, "기다리는 동안 다시 청하지 않는다");
     }
 
-    /// 픽셀 캐시에 `count`개를 채운 상태를 만든다 (워커를 거치지 않는다)
-    fn filled_cache(count: usize) -> ThumbnailCache {
-        let mut cache = ThumbnailCache::new();
-        for index in 0..count {
-            cache.accept_for_test(PathBuf::from(format!("f{index}.jpg")), Some(image()));
-        }
-        cache
+    #[test]
+    fn 음수_인덱스는_청하지_않는다() {
+        let mut images = images();
+        assert!(images.get(HIMAGELIST(0), -1).is_none());
+        assert_eq!(images.requests_sent, 0);
+    }
+
+    #[test]
+    fn 알파를_안_쓰는_비트맵은_불투명으로_되살린다() {
+        assert_eq!(straight_bgra(vec![10, 20, 30, 0]), vec![10, 20, 30, 255]);
+        assert_eq!(
+            straight_bgra(vec![10, 20, 30, 0, 50, 50, 50, 128]),
+            vec![0, 0, 0, 0, 100, 100, 100, 128]
+        );
     }
 }

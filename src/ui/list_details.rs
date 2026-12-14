@@ -77,7 +77,7 @@ impl ColumnKind {
     ///
     /// **권한·소유자는 정렬 대상이 아니다** — 디자인이 이 두 열에 정렬을 주지 않았고,
     /// `SortKey`를 늘리면 로컬 목록의 정렬 저장값까지 함께 바뀐다(이번 범위 밖)
-    fn sort_key(self) -> Option<SortKey> {
+    pub(crate) fn sort_key(self) -> Option<SortKey> {
         match self {
             ColumnKind::Name => Some(SortKey::Name),
             ColumnKind::Size => Some(SortKey::Size),
@@ -432,7 +432,7 @@ fn folder_size_text(path: PathBuf, sizes: &mut DirSizes<'_>) -> String {
 ///
 /// **심볼릭 링크는 이름 뒤에 `→ 대상`이 붙는다** (FR-31·README §3) — 링크인지 아닌지가
 /// 목록에서 드러나야 지우거나 옮길 때 실수하지 않는다
-fn cell_text<R: ListRow>(
+pub(crate) fn cell_text<R: ListRow>(
     entry: &R,
     type_name: &str,
     kind: ColumnKind,

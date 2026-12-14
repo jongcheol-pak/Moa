@@ -239,6 +239,13 @@ pub struct MenuRequest {
     pub pos: Point,
 }
 
+pub struct AddressView {
+    pub text: String,
+    pub can_back: bool,
+    pub can_forward: bool,
+    pub can_up: bool,
+}
+
 /// 패널 하나의 탐색 상태
 pub struct PanelState {
     /// 탭 목록 — 탭마다 커밋된 경로와 독립 히스토리를 갖는다 (FR-3)
@@ -2307,6 +2314,101 @@ impl PanelState {
     /// 이 패널에서 마지막으로 조작이 있었던 시각 (FR-67 · D10) — 자동 재조회가 본다
     pub fn last_input_at(&self) -> f64 {
         self.last_input_at
+    }
+
+    pub(crate) fn list(&self) -> &FileListView {
+        &self.list
+    }
+
+    pub(crate) fn list_mut(&mut self) -> &mut FileListView {
+        &mut self.list
+    }
+
+    pub(crate) fn tree(&self) -> &FolderTreeView {
+        &self.tree
+    }
+
+    pub(crate) fn tree_mut(&mut self) -> &mut FolderTreeView {
+        &mut self.tree
+    }
+
+    pub(crate) fn tree_visible(&self) -> bool {
+        self.tree_visible
+    }
+
+    pub(crate) fn toggle_tree(&mut self) {
+        self.tree_visible = !self.tree_visible;
+    }
+
+    pub(crate) fn tree_tooltip(&self) -> &'static str {
+        self.tree_toggle_tooltip()
+    }
+
+    pub(crate) fn nav(&mut self, action: NavAction, repaint: &Repaint) {
+        self.handle_nav(action, repaint);
+    }
+
+    pub(crate) fn open_row(&mut self, index: usize, repaint: &Repaint) {
+        let _ = self.handle_list_action(FileListAction::Open(index), repaint);
+    }
+
+    pub(crate) fn address_view(&self) -> AddressView {
+        let tab = self.tabs.active();
+        let (target, can_back, can_forward) = match &tab.source {
+            TabSource::Local(path) => (
+                AddressTarget::Local(path.as_path()),
+                tab.history.can_back(),
+                tab.history.can_forward(),
+            ),
+            TabSource::Remote { path, .. } => (
+                AddressTarget::Remote(path),
+                tab.remote_history.can_back(),
+                tab.remote_history.can_forward(),
+            ),
+            TabSource::Zip { archive, inner } => (
+                AddressTarget::Zip { archive, inner },
+                true,
+                tab.zip_history.can_forward(),
+            ),
+        };
+        AddressView {
+            text: target.display_text().into_owned(),
+            can_back,
+            can_forward,
+            can_up: target.can_go_up(),
+        }
+    }
+
+    pub(crate) fn submit_address(&mut self, input: &str, repaint: &Repaint) {
+        let tab = self.tabs.active();
+        let target = match &tab.source {
+            TabSource::Local(path) => AddressTarget::Local(path.as_path()),
+            TabSource::Remote { path, .. } => AddressTarget::Remote(path),
+            TabSource::Zip { archive, inner } => AddressTarget::Zip { archive, inner },
+        };
+        if let Some(action) = target.resolve_input(input) {
+            self.handle_nav(action, repaint);
+        }
+    }
+
+    pub(crate) fn status_summary(&self) -> String {
+        if self.load.is_loading() || self.zip_load.is_loading() {
+            return crate::i18n::tree_loading().to_owned();
+        }
+        match self.list.selection_summary() {
+            Some((count, bytes)) => crate::i18n::dynamic::selection_summary(
+                count,
+                &crate::panel::file_list::format_size(bytes),
+            ),
+            None => {
+                let (dirs, files) = self.list.counts();
+                crate::i18n::dynamic::item_counts(dirs, files)
+            }
+        }
+    }
+
+    pub(crate) fn status_message(&self) -> &str {
+        &self.status
     }
 
     /// 원격 트리의 뿌리 — 활성 탭이 연결된 원격일 때만 있다.
