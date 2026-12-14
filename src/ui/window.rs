@@ -13,14 +13,16 @@ use crate::ui::view::file_list::{ItemView, ListEvent, OnList};
 use crate::ui::view::status_bar::{OnStatus, StatusEvent, StatusLine};
 use crate::ui::view::tabs::TabRow;
 use crate::ui::view::tree::{OnTree, TREE_WIDTH, TreeEvent, TreeRow};
-use crate::ui::view_mode::ViewMode;
+use crate::ui::view_mode::{Flow, GRID_SPACING, ViewMode, fit_count, span};
 use crate::ui::window_start::StartRect;
 use gpui::{
     AnyElement, AppContext, Bounds, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
     KeyDownEvent, MouseButton, MouseMoveEvent, ParentElement, Pixels, Render, Styled, Subscription,
     Task, WeakEntity, Window, WindowBounds, canvas, div,
 };
-use gpui::{ElementId, Focusable, SharedString};
+use gpui::{
+    ElementId, Focusable, SharedString, StatefulInteractiveElement, prelude::FluentBuilder, px,
+};
 use gpui_component::ActiveTheme;
 use gpui_component::input::{InputEvent, InputState};
 use std::cell::Cell;
@@ -30,6 +32,15 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 pub type WakeReceiver = async_channel::Receiver<Option<Duration>>;
+
+const PANE_CHROME_HEIGHT: f32 = crate::ui::view::tabs::STRIP_HEIGHT + 32.0 + 28.0;
+
+#[derive(Default)]
+struct ListScroll {
+    rows: gpui::UniformListScrollHandle,
+    columns: gpui::ScrollHandle,
+    seen: String,
+}
 
 /// 다시 그리기 손잡이와 그 요청을 받는 쪽 — 손잡이는 아무 스레드에서나 부를 수 있다
 pub fn wake_channel() -> (Repaint, WakeReceiver) {
@@ -50,6 +61,7 @@ pub struct MoaWindow {
     rename: Option<(usize, Entity<InputState>, Subscription)>,
     address_inputs: HashMap<(u32, u32), (Entity<InputState>, Subscription)>,
     address_editing: Option<(u32, u32)>,
+    list_scrolls: HashMap<(u32, u32), ListScroll>,
     icon_images: IconImages,
     _wake: Task<()>,
     _subscriptions: Vec<Subscription>,
@@ -94,6 +106,7 @@ impl MoaWindow {
             rename: None,
             address_inputs: HashMap::new(),
             address_editing: None,
+            list_scrolls: HashMap::new(),
             icon_images: IconImages::new(icon_wake),
             _wake: wake,
             _subscriptions: vec![bounds, quit, closed],
@@ -428,7 +441,17 @@ impl MoaWindow {
         else {
             return Vec::new();
         };
-        let kinds: Vec<_> = columns.iter().map(|(kind, _)| *kind).collect();
+        let kinds: Vec<_> = if matches!(mode, ViewMode::Tiles | ViewMode::Content) {
+            use crate::ui::list_details::ColumnKind;
+            vec![
+                ColumnKind::Name,
+                ColumnKind::Type,
+                ColumnKind::Size,
+                ColumnKind::Modified,
+            ]
+        } else {
+            columns.iter().map(|(kind, _)| *kind).collect()
+        };
         let widths: Vec<f32> = columns.iter().map(|(_, width)| *width).collect();
         let icon_px = mode.icon_px();
         let himl = self
@@ -453,15 +476,21 @@ impl MoaWindow {
         let mut out = Vec::new();
         if uses_rows(mode) {
             for index in range {
-                if let Some(view) = item(self, index) {
-                    out.push(crate::ui::view::file_list::details_row(
+                let Some(view) = item(self, index) else {
+                    continue;
+                };
+                out.push(if mode.is_details() {
+                    crate::ui::view::file_list::details_row(index, view, &widths, on.clone(), cx)
+                } else {
+                    crate::ui::view::file_list::content_row(
                         index,
                         view,
-                        &widths,
+                        mode.cell_size().y,
+                        icon_px,
                         on.clone(),
                         cx,
-                    ));
-                }
+                    )
+                });
             }
             return out;
         }
@@ -471,6 +500,17 @@ impl MoaWindow {
             .panel(id)
             .map(|panel| panel.list().len())
             .unwrap_or(0);
+        use crate::ui::view::file_list::CellLayout;
+        let shape = crate::ui::view::file_list::GridShape {
+            layout: if crate::ui::list_grid::is_single_row(mode) {
+                CellLayout::Inline
+            } else if mode == ViewMode::Tiles {
+                CellLayout::Tile
+            } else {
+                CellLayout::Stacked
+            },
+            vertical: mode.flow() == Flow::Vertical,
+        };
         for line in range {
             let start = line * per_row;
             let items = (start..(start + per_row).min(len))
@@ -480,6 +520,7 @@ impl MoaWindow {
                 items,
                 mode.cell_size(),
                 icon_px,
+                shape,
                 on.clone(),
                 cx,
             ));
@@ -546,21 +587,59 @@ impl MoaWindow {
         let per_row = if uses_rows(mode) {
             1
         } else {
-            ((list_width / cell.x.max(1.0)).floor() as usize).max(1)
+            fit_count(list_width, cell.x)
         };
-        let lines = if uses_rows(mode) {
-            len
-        } else {
-            len.div_ceil(per_row)
-        };
-        let header = uses_rows(mode)
+        let lines = len.div_ceil(per_row);
+        let header = mode
+            .is_details()
             .then(|| crate::ui::view::file_list::details_header(&columns, sort, on_list, cx));
-        let list = gpui::uniform_list(
-            ElementId::Name(format!("list-{}", id.0).into()),
-            lines,
-            cx.processor(move |this, range, _, cx| this.list_items(id, range, per_row, cx)),
-        )
-        .flex_1();
+        let key = (self.app.workspace_list().active().id.0, id.0);
+        let scroll = self.list_scrolls.entry(key).or_default();
+        if scroll.seen != address.text {
+            scroll.rows.scroll_to_item(0, gpui::ScrollStrategy::Top);
+            scroll.columns.set_offset(gpui::Point::default());
+            scroll.seen = address.text.clone();
+        }
+        let (rows, columns_scroll) = (scroll.rows.clone(), scroll.columns.clone());
+        let list = if mode.flow() == Flow::Vertical {
+            let list_h = rect.h as f32 - PANE_CHROME_HEIGHT;
+            let per_column = fit_count(list_h, cell.y);
+            let count = len.div_ceil(per_column);
+            let pitch = (cell.x + GRID_SPACING).max(1.0);
+            let first = ((-f32::from(columns_scroll.offset().x)) / pitch).floor();
+            let first = (first.max(0.0) as usize).min(count);
+            let shown = ((list_width / pitch).ceil() as usize + 1).min(count - first);
+            let items = self.list_items(id, first..first + shown, per_column, cx);
+            let rest = count - first - shown;
+            div()
+                .id(ElementId::Name(format!("list-{}", id.0).into()))
+                .flex_1()
+                .flex()
+                .gap(px(GRID_SPACING))
+                .overflow_x_scroll()
+                .track_scroll(&columns_scroll)
+                .when(first > 0, |list| {
+                    list.child(div().flex_none().w(px(span(first, cell.x))))
+                })
+                .children(
+                    items
+                        .into_iter()
+                        .map(|column| div().flex_none().child(column)),
+                )
+                .when(rest > 0, |list| {
+                    list.child(div().flex_none().w(px(span(rest, cell.x))))
+                })
+                .into_any_element()
+        } else {
+            gpui::uniform_list(
+                ElementId::Name(format!("list-{}", id.0).into()),
+                lines,
+                cx.processor(move |this, range, _, cx| this.list_items(id, range, per_row, cx)),
+            )
+            .track_scroll(&rows)
+            .flex_1()
+            .into_any_element()
+        };
         div()
             .flex_1()
             .flex()
@@ -627,9 +706,10 @@ impl MoaWindow {
             let tabs = sources
                 .iter()
                 .map(|source| TabRow {
-                    title: source
-                        .title(source.site().and_then(|site| self.app.site_name(site)))
-                        .into(),
+                    title: crate::ui::tabs::elide(
+                        &source.title(source.site().and_then(|site| self.app.site_name(site))),
+                    )
+                    .into(),
                     remote: source.is_remote(),
                 })
                 .collect();
@@ -1079,6 +1159,105 @@ mod tests {
         let entered = wait_until(&view, cx, |this| active_list_dir(this) == inner_text);
         let _ = std::fs::remove_dir_all(&root);
         assert!(entered, "두 번 누른 폴더로 들어가지 않았다");
+    }
+
+    struct TempTree(PathBuf);
+
+    impl TempTree {
+        fn new(tag: &str, files: &[&str]) -> Self {
+            let root = std::env::temp_dir().join(format!("moa-{tag}-{}", std::process::id()));
+            std::fs::create_dir_all(&root).expect("시험 폴더");
+            for name in files {
+                std::fs::write(root.join(name), b"x").expect("시험 파일");
+            }
+            Self(root)
+        }
+    }
+
+    impl Drop for TempTree {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn open_at<'a>(
+        cx: &'a mut TestAppContext,
+        root: &std::path::Path,
+        mode: ViewMode,
+    ) -> (Entity<MoaWindow>, &'a mut VisualTestContext) {
+        let (view, cx) = open(cx);
+        let repaint = view.read_with(cx, |this, _| this.repaint.clone());
+        view.update(cx, |this, _| {
+            let view = this.app.view_mut();
+            let active = view.active();
+            if let Some(panel) = view.panel_mut(active) {
+                panel.set_view_mode(mode);
+                panel.navigate_to(root.to_path_buf(), &repaint);
+            }
+        });
+        let text = root.to_string_lossy().into_owned();
+        assert!(
+            wait_until(&view, cx, |this| {
+                let view = this.app.view_mut();
+                let active = view.active();
+                let listed = view.panel(active).is_some_and(|p| !p.list().is_empty());
+                listed && active_list_dir(this) == text
+            }),
+            "시험 폴더를 읽지 못했다"
+        );
+        (view, cx)
+    }
+
+    #[gpui::test]
+    fn 목록_보기는_위에서_아래로_채운다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("list-flow", &["a.txt", "b.txt", "c.txt"]);
+        let (_view, cx) = open_at(cx, &tree.0, ViewMode::List);
+        let first = cx.debug_bounds("cell-0").expect("첫 칸이 그려지지 않았다");
+        let second = cx
+            .debug_bounds("cell-1")
+            .expect("둘째 칸이 그려지지 않았다");
+        assert_eq!(
+            first.origin.x, second.origin.x,
+            "둘째 칸이 같은 열에 있지 않다"
+        );
+        assert!(
+            second.origin.y > first.origin.y,
+            "둘째 칸이 아래에 있지 않다"
+        );
+    }
+
+    #[gpui::test]
+    fn 다른_폴더로_가면_목록이_맨_위부터_보인다(cx: &mut TestAppContext) {
+        let names: Vec<String> = (0..200).map(|n| format!("f{n:03}.txt")).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let tree = TempTree::new("scroll-reset", &refs);
+        let other = TempTree::new("scroll-other", &refs);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let list = cx.debug_bounds("row-0").expect("첫 줄이 그려지지 않았다");
+        cx.simulate_event(gpui::ScrollEvent {
+            position: list.center(),
+            delta: gpui::ScrollDelta::Pixels(point(gpui::px(0.0), gpui::px(-2000.0))),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds("row-0").is_none(),
+            "굴린 뒤에도 첫 줄이 보인다"
+        );
+        let repaint = view.read_with(cx, |this, _| this.repaint.clone());
+        view.update(cx, |this, _| {
+            let view = this.app.view_mut();
+            let active = view.active();
+            if let Some(panel) = view.panel_mut(active) {
+                panel.navigate_to(other.0.clone(), &repaint);
+            }
+        });
+        let text = other.0.to_string_lossy().into_owned();
+        assert!(wait_until(&view, cx, |this| active_list_dir(this) == text));
+        assert!(
+            cx.debug_bounds("row-0").is_some(),
+            "새 폴더의 첫 줄이 보이지 않는다"
+        );
     }
 
     #[gpui::test]

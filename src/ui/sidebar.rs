@@ -12,33 +12,46 @@ use crate::app::workspace::WorkspaceList;
 use crate::remote::types::SiteId;
 
 // ── 시각 토큰 (plan `## 시각 요소 분해` 1:1, 96DPI 기준 고정 px) ──
+#[allow(dead_code)]
 const ITEM_HEIGHT: f32 = 60.0;
+#[allow(dead_code)]
 const ITEM_GAP: f32 = 4.0;
 /// 항목 하나가 차지하는 세로 간격(높이 + 아래 여백)
+#[allow(dead_code)]
 const ITEM_PITCH: f32 = ITEM_HEIGHT + ITEM_GAP;
 
 // ── 연결 섹션 시각 토큰 (원본 `FileExplorer-FTP.dc.html:57-69`) ──
 /// 연결 헤더가 워크스페이스 목록과 떨어지는 간격 (`margin-top:14px`)
+#[allow(dead_code)]
 const CONNECT_HEADER_TOP: f32 = 14.0;
 /// 새로 고침 글리프 크기 — `+`(15px)보다 한 단계 작다 (인벤토리 #2)
+#[allow(dead_code)]
 const REFRESH_FONT_PX: f32 = 14.0;
 /// 사이드바의 `+` 글리프 크기 — **탭 스트립의 새 탭 버튼과 같은 값**이다 (사용자 결정).
 ///
 /// 원본은 연결 `+`만 15px였지만(인벤토리 #3, `:61`), 같은 뜻의 버튼이 자리마다 다른 크기·
 /// 다른 글리프로 그려지면 하나의 앱으로 보이지 않는다.
+#[allow(dead_code)]
 const PLUS_ICON_PX: f32 = 12.0;
 /// 사이트 행 높이·행간 (인벤토리 #4)
+#[allow(dead_code)]
 const SITE_ROW_HEIGHT: f32 = 36.0;
 /// 선택된 사이트의 왼쪽 강조 테두리 두께
+#[allow(dead_code)]
 const SITE_EDGE_WIDTH: f32 = 2.0;
 /// 상태 점 지름
+#[allow(dead_code)]
 const SITE_DOT: f32 = 7.0;
+#[allow(dead_code)]
 const SITE_PROTO_PX: f32 = 12.0;
 /// 연결 메뉴 폭·캡션 (인벤토리 #6, 원본 `:367-368`)
+#[allow(dead_code)]
 const CONNECT_MENU_WIDTH: f32 = 246.0;
 /// 사이트 우클릭 메뉴 폭 (인벤토리 #9, 원본 `:355`)
+#[allow(dead_code)]
 const SITE_MENU_WIDTH: f32 = 180.0;
 /// 사이트 컨텍스트 메뉴의 삭제 옆에 붙는 단축키 표기 (인벤토리 #10)
+#[allow(dead_code)]
 const DELETE_SITE_SHORTCUT: &str = "Del";
 
 /// 사이드바에서 올라온 사용자 조작. 목록을 바꾸는 일은 전부 호출부의 몫이다.
@@ -72,6 +85,7 @@ pub enum SidebarAction {
 }
 
 /// 사이드바의 화면 상태 — 편집 중인 이름과 드래그만 갖는다
+#[allow(dead_code)]
 pub struct WorkspaceSidebar {
     /// 연결 섹션에서 고른 사이트 — 왼쪽 강조 테두리가 붙는다 (인벤토리 #4)
     selected_site: Option<SiteId>,
@@ -142,6 +156,7 @@ impl WorkspaceSidebar {
 }
 
 /// 포인터 y가 가리키는 **삽입 위치**(0..=count) — 카드 중앙보다 아래면 그 뒤에 넣는다
+#[allow(dead_code)]
 fn insert_index_at(y: f32, first_top: f32, count: usize) -> usize {
     if count == 0 {
         return 0;

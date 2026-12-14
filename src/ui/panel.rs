@@ -143,6 +143,7 @@ impl ListBlock {
 pub type RemoteMenuPick = (RemoteMenuAction, Vec<RemoteTarget>);
 
 /// `show_content`가 한 프레임에서 거둔 것들 — 목록 조작·단계 화면의 조치·놓기·원격 메뉴
+#[allow(dead_code)]
 type ContentOutcome = (
     FileListAction,
     Option<RemoteAction>,
@@ -242,6 +243,7 @@ pub struct AddressView {
 }
 
 /// 패널 하나의 탐색 상태
+#[allow(dead_code)]
 pub struct PanelState {
     /// 탭 목록 — 탭마다 커밋된 경로와 독립 히스토리를 갖는다 (FR-3)
     tabs: TabsModel,
@@ -1174,6 +1176,7 @@ impl PanelState {
     /// **같은 프레임의 `poll_thumbnails`는 `show_list`보다 먼저 돈다**(logic → ui) — 그 프레임에
     /// 나간 요청(안정 대기의 만기 재요청·처음 보는 경로)을 모르므로 여기서 따로 예약한다.
     /// repaint 신호가 아니라 값으로 돌려주는 이유는 `poll_thumbnails`와 같다(시험이 가를 수 있게)
+    #[allow(dead_code)]
     fn thumb_wakeup(&self) -> Option<Duration> {
         self.thumbs.is_pending().then_some(THUMB_POLL_INTERVAL)
     }
@@ -1542,6 +1545,7 @@ impl PanelState {
     ///
     /// 로컬 탭에서 필터가 비지 않았을 때만 시작한다. 떠 있던 폴더 열거는 버린다 — 늦게 끝나면
     /// 검색 결과를 폴더 목록으로 덮는다
+    #[allow(dead_code)]
     fn start_search(&mut self, repaint: &Repaint) {
         let needle = self.list.filter().to_lowercase();
         if needle.is_empty() {
@@ -1573,6 +1577,7 @@ impl PanelState {
 
     /// 필터란 글자가 바뀌었다 (FR-65). 검색 결과를 보이는 중이면 검색을 접고 이 폴더를 다시
     /// 읽는다 (FR-70) — 같은 폴더라 필터는 남는다(`start_load`)
+    #[allow(dead_code)]
     fn change_filter(&mut self, text: &str, repaint: &Repaint) {
         if self.list.is_searching() {
             let dir = self.dir().to_path_buf();
@@ -2151,6 +2156,7 @@ impl PanelState {
     /// 원격 목록에는 인라인 편집이 없어(FR-39는 대화로 묻는다) 로컬 탭에서만 성립한다.
     /// 행 번호로 항목을 다시 찾는 이유: 확정과 폴더 갱신이 같은 프레임에 겹칠 수 있어,
     /// 그때는 가리키던 항목이 없어져 아무것도 걸지 않는 편이 옳다
+    #[allow(dead_code)]
     fn take_rename(&self, action: &FileListAction) -> Option<RenameRequest> {
         let FileListAction::Rename { index, new_name } = action else {
             return None;
@@ -2410,6 +2416,7 @@ impl PanelState {
     ///
     /// 지금 보는 경로를 부모로 계속 거슬러 올라간 최상단이다. `/`로 못 박지 않는 이유는
     /// 루트가 `/`가 아닌 서버가 있기 때문이다 (plan Edge Case)
+    #[allow(dead_code)]
     fn remote_tree_root(&self) -> Option<(ConnectionId, RemotePath)> {
         let conn = self.active_conn()?;
         let mut root = self.tabs.active().source.remote_path()?.clone();
@@ -2422,6 +2429,7 @@ impl PanelState {
     /// 트리에서 고른 원격 폴더로 목록을 옮긴다 (Acceptance ⑤).
     ///
     /// 상위 이동과 **같은 길**을 쓴다 — 옮기고 깃발을 세우면 앱이 다시 읽는다
+    #[allow(dead_code)]
     fn navigate_remote(&mut self, path: RemotePath) {
         self.set_remote_path(path);
     }
@@ -2440,6 +2448,7 @@ impl PanelState {
     /// 지금 보고 있는 곳이 **읽지 못한 그 폴더**면 목록 자리에 적을 말.
     ///
     /// 깃발이 아니라 경로로 견주므로, 탭을 옮기거나 원격을 보는 동안에는 저절로 꺼진다
+    #[allow(dead_code)]
     fn blocked_hint(&self) -> Option<&'static str> {
         match (&self.blocked, self.tabs.active().source.local_path()) {
             (Some((blocked, reason)), Some(here)) if blocked == here => Some(reason.hint()),
@@ -2452,6 +2461,7 @@ impl PanelState {
     /// 놓은 자리가 이 패널의 목록 밖이면 아무것도 가져가지 않는다 — 페이로드를 남겨 두어야
     /// 실제로 놓인 패널이 가져간다
     /// 이 패널에 놓으면 어디로 가는가 — zip 탭은 받지 않는다 (FR-78 — 읽기 전용)
+    #[allow(dead_code)]
     fn drop_target(&self) -> Option<DropTarget> {
         match &self.tabs.active().source {
             TabSource::Local(dir) => Some(DropTarget::Local(dir.clone())),

@@ -13,7 +13,6 @@
 //! 올려보낸다**(연결을 아는 것은 앱이다 — `remote::tree_cache`가 받아 둔다).
 use crate::app::favorites::{FavoriteAction, FavoriteEntry};
 use crate::fs::enumerate::{EnumOutcome, FileEntry, enumerate_dir};
-use crate::fs::icons::IconCache;
 use crate::panel::file_list::{ListRow, SortKey, compare_entries};
 use crate::remote::connection::ConnectionId;
 use crate::remote::tree_cache::TreeCache;
@@ -76,6 +75,7 @@ pub struct TreeOutcome {
 
 /// 트리 우클릭 메뉴가 다루는 줄 — 어디서 열렸는지에 따라 메뉴 항목이 갈린다
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(dead_code)]
 enum MenuTarget {
     /// 드라이브·하위 폴더 줄 — `즐겨찾기`가 뜬다(이미 담긴 폴더면 비활성)
     Node(PathBuf),
@@ -125,11 +125,6 @@ pub struct FolderTreeView {
     /// 시스템 속성 폴더를 보일지 (FR-13) — 기본값을 `AppSettings`와 같이 `false`로 둔다
     /// (어긋나면 첫 프레임마다 하위 목록을 통째로 버리고 다시 읽는다)
     show_system: bool,
-    /// 줄마다 쓸 셸 아이콘 인덱스 — **보이는 줄만** 조회하고 그 결과를 여기 담는다.
-    ///
-    /// `IconCache`도 경로별로 캐시하지만 그쪽은 프로세스 전체가 함께 쓰는 자리라,
-    /// 트리가 매 프레임 다시 묻지 않으려면 이 맵이 먼저 답해야 한다
-    icon_indices: HashMap<PathBuf, i32>,
     expanded: std::collections::HashSet<PathBuf>,
 }
 
@@ -143,7 +138,6 @@ impl FolderTreeView {
     pub fn new() -> FolderTreeView {
         let (tx, rx) = channel();
         FolderTreeView {
-            icon_indices: HashMap::new(),
             expanded: std::collections::HashSet::new(),
             nodes: HashMap::new(),
             selected: None,
@@ -228,16 +222,6 @@ impl FolderTreeView {
         });
     }
 
-    /// 이 경로에 쓸 셸 아이콘 인덱스 — 한 번 물으면 담아 두고 다시 묻지 않는다
-    fn icon_for(&mut self, path: &Path, icons: &mut IconCache) -> i32 {
-        if let Some(idx) = self.icon_indices.get(path) {
-            return *idx;
-        }
-        let idx = icons.icon_index_for_path(&path.to_string_lossy());
-        self.icon_indices.insert(path.to_path_buf(), idx);
-        idx
-    }
-
     /// 워커가 끝낸 열거 결과를 모두 반영한다
     fn poll(&mut self) {
         loop {
@@ -250,6 +234,7 @@ impl FolderTreeView {
         }
     }
 
+    #[allow(dead_code)]
     fn select(&mut self, choice: TreeChoice, outcome: &mut TreeOutcome) {
         self.selected = Some(choice.clone());
         outcome.chosen = Some(choice);
@@ -261,9 +246,11 @@ impl FolderTreeView {
 /// **끊지 않으면 순환 심볼릭 링크에서 끝없이 깊어진다**(plan Edge Case) — 서버 쪽 링크는
 /// 목록만으로는 순환인지 알 수 없어(가리키는 곳을 따라가 봐야 안다) 깊이로 끊는다.
 /// 훑기(`ConnCommand::ListTree`)가 쓰는 상한과 같은 자리의 판단이다
+#[allow(dead_code)]
 const MAX_TREE_DEPTH: usize = 40;
 
 /// 이 깊이에서 더 내려가도 되는가 (plan Edge Case — 심볼릭 링크 순환)
+#[allow(dead_code)]
 fn can_expand(depth: usize) -> bool {
     depth < MAX_TREE_DEPTH
 }
@@ -272,11 +259,13 @@ fn can_expand(depth: usize) -> bool {
 ///
 /// 그리기에서 떼어 둔 이유는 **판정만 따로 시험하기 위해서**다 (egui의 접힘 상태는
 /// 위젯 id에 묶여 있어 시험이 원하는 노드를 펼쳐 둘 수 없다)
+#[allow(dead_code)]
 fn needs_children(cache: &TreeCache, conn: ConnectionId, path: &RemotePath) -> bool {
     cache.node(conn, path).is_none()
 }
 
 /// 원격 노드에 보일 이름 — 뿌리(`/`)는 이름이 없어 경로 자체를 쓴다
+#[allow(dead_code)]
 fn remote_display_name(path: &RemotePath) -> String {
     path.file_name()
         .map(str::to_owned)
@@ -301,42 +290,9 @@ fn child_dirs(
         .collect()
 }
 
-/// 원격 노드를 그리는 동안 **재귀 내내 바뀌지 않는 것들**.
-///
-/// `RowCtx`에 얹지 않는 이유는 그쪽을 로컬 경로도 쓰기 때문이다 — 원격 전용 필드를 더하면
-/// 로컬 호출마다 채울 것이 없는 자리가 생긴다
-#[derive(Clone, Copy)]
-struct RemoteRowCtx<'a> {
-    conn: ConnectionId,
-    cache: &'a TreeCache,
-    /// 원격은 서버 아이콘을 얻을 수 없어 모든 줄이 같은 폴더 아이콘을 쓴다
-    folder: i32,
-}
-
-/// 트리 줄 하나 — 아이콘과 라벨을 나란히 그리고 그 줄 전체의 반응을 돌려준다.
-///
-/// 아이콘을 `selectable_label` **밖에** 두면 강조 배경이 라벨에만 깔려 탐색기와 달라 보인다.
-/// 그래서 줄 전체를 한 번에 잡고(`allocate_at_least`) 배경·아이콘·글자를 직접 그린다
-/// 줄 하나의 표시·조작 성질.
-///
-/// **불리언을 인자로 늘어놓지 않는다** — 넷이 되면 호출부에서 자리가 뒤바뀌어도
-/// 컴파일이 통과해 화면에서야 드러난다
-#[derive(Clone, Copy, Default)]
-struct RowLook {
-    selected: bool,
-    /// 연결 끊김 배지를 아이콘 자리에 겹친다 (FR-9)
-    offline: bool,
-    /// 글자를 흐리게 — 지금 갈 수 없는 줄이다 (FR-56의 사라진 즐겨찾기)
-    dimmed: bool,
-    /// 끌어서 차례를 바꿀 수 있는 줄인가 (FR-56).
-    ///
-    /// **이 줄만 드래그를 감지한다** — 폴더·드라이브 줄까지 함께 감지하게 하면 살짝
-    /// 흔들린 클릭이 이동으로 처리되지 않는 회귀가 그 줄들에도 번진다
-    draggable: bool,
-}
-
 /// 화면 자리를 **사용자 항목 자리**로 옮긴다 — 기본 두 줄이 앞에 서 있어 둘이 어긋난다.
 /// 기본 줄이면 `None`이다(끌 수 없는 줄이라 옮길 자리도 없다)
+#[allow(dead_code)]
 fn user_index(favorites: &[FavoriteEntry], row: usize) -> Option<usize> {
     if !favorites.get(row)?.removable {
         return None;
@@ -359,24 +315,6 @@ pub(crate) fn display_name(path: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fs::drives::DriveRow;
-
-    /// 시험용 드라이브 줄 — 아이콘 인덱스는 셸이 준 실값을 쓴다(화면과 같은 값으로 그린다)
-    fn offline_drive(icons: &mut IconCache) -> DriveRow {
-        offline_drive_with_icon(icons.icon_index_for_path(r"C:\"))
-    }
-
-    /// 아이콘 인덱스를 손으로 지정한 시험용 드라이브 줄 — **없는 인덱스**를 주어
-    /// 텍스처 변환이 실패하는 상황을 만드는 데 쓴다
-    fn offline_drive_with_icon(icon: i32) -> DriveRow {
-        DriveRow {
-            path: PathBuf::from(r"C:\"),
-            label: "드라이브".to_owned(),
-            icon,
-            network: true,
-            offline: true,
-        }
-    }
 
     /// 즐겨찾기 한 줄 — 화면 자리 계산만 보는 시험이 쓴다
     fn 즐겨찾기(path: &str, removable: bool) -> FavoriteEntry {

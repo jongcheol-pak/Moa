@@ -4,9 +4,7 @@
 //! 순수 로직과 `fs`(열거·감시·아이콘·셸)를 조립해 그린다. 단방향이며 하위 모듈은 `ui`를 모른다.
 #[allow(dead_code)]
 pub mod about_dialog;
-#[allow(dead_code)]
 pub mod address_bar;
-#[allow(dead_code)]
 pub mod app;
 pub mod app_icon;
 #[allow(dead_code)]
@@ -26,16 +24,13 @@ pub mod icon_tex;
 #[allow(dead_code)]
 pub mod license_dialog;
 pub mod list_common;
-#[allow(dead_code)]
 pub mod list_details;
-#[allow(dead_code)]
 pub mod list_grid;
 #[allow(dead_code)]
 pub mod log_panel;
 pub mod menu;
 #[allow(dead_code)]
 pub mod palette;
-#[allow(dead_code)]
 pub mod panel;
 #[allow(dead_code)]
 pub mod preview;
@@ -52,27 +47,20 @@ pub mod settings_dialog;
 #[allow(dead_code)]
 pub mod shell_context_menu;
 pub mod shell_host;
-#[allow(dead_code)]
 pub mod sidebar;
 #[allow(dead_code)]
 pub mod site_manager;
 pub mod splitter;
-#[allow(dead_code)]
 pub mod status_bar;
-#[allow(dead_code)]
 pub mod tabs;
 pub mod theme;
-#[allow(dead_code)]
 pub mod titlebar;
 #[allow(dead_code)]
 pub mod toast;
 pub mod tray;
-#[allow(dead_code)]
 pub mod tree;
 pub mod view;
-#[allow(dead_code)]
 pub mod view_mode;
-#[allow(dead_code)]
 pub mod widgets;
 pub mod window;
 pub mod window_start;

@@ -3,7 +3,6 @@
 //! 본체(`ui::panel`)의 자식 모듈이라 그 파일의 비공개 항목에 그대로 닿는다.
 
 use super::*;
-use crate::app::favorites::FavoriteEntry;
 use crate::app::layout::PanelId;
 use crate::app::workspace::WorkspaceId;
 use crate::remote::sites::SiteStore;
@@ -20,68 +19,6 @@ fn remote_entry(name: &str, is_dir: bool) -> RemoteEntry {
         modified: None,
         mode: None,
         owner: None,
-    }
-}
-
-/// 이 PC 드라이브의 **셸 표시 이름** 목록 — 시험이 드라이브 줄을 가려내는 기준.
-///
-/// 패턴 매칭(`ends_with(":\\")`)을 쓰지 않는다. 표시 이름에는 규칙이 없고(`로컬 디스크 (C:)`·
-/// 볼륨 레이블·네트워크 이름), "토글 아래 + 트리 폭 안"으로만 좁히면 제목 줄·즐겨찾기 줄까지
-/// 걸려 첫 매치를 쓰는 자리가 엉뚱한 줄을 드라이브로 오인한다
-///
-/// 조회는 `drive_rows`가 한다 — 이 함수는 그 결과에서 `(경로, 표시 이름)`만 뽑는다
-fn drive_labels() -> Vec<(std::path::PathBuf, String)> {
-    drive_rows()
-        .iter()
-        .map(|row| (row.path.clone(), row.label.clone()))
-        .collect()
-}
-
-/// 트리에 내려보낼 드라이브 줄 — 앱이 워커로 만드는 것을 시험에서는 곧바로 만든다 (T4).
-///
-/// **접근 판정을 하지 않는 `list_drives`를 쓴다** — 판정까지 하면 끊긴 네트워크
-/// 드라이브가 있는 PC에서 시험 하나가 초 단위로 늘어진다
-fn drive_rows() -> &'static [crate::fs::drives::DriveRow] {
-    // **프로세스에 한 번만 조회한다.** 그리기 하네스가 프레임마다 이것을 부르는데,
-    // 매번 새로 조회하면 ⓐ `IconCache`를 새로 만들어 캐시가 비고 ⓑ 드라이브마다 셸을
-    // 다시 물으며 ⓒ 그 셸 호출마다 전역 잠금을 잡아 다른 시험과 직렬화된다. 실측으로
-    // 전체 스위트가 10분을 넘겼다 — 드라이브 구성은 시험이 도는 동안 바뀌지 않으므로
-    // 한 번 만들어 나눠 쓴다
-    static ROWS: std::sync::OnceLock<Vec<crate::fs::drives::DriveRow>> = std::sync::OnceLock::new();
-    ROWS.get_or_init(|| {
-        let mut icons = crate::fs::icons::IconCache::new();
-        crate::fs::drives::list_drives(&mut icons)
-    })
-}
-
-/// 사용자가 손으로 담은 즐겨찾기 한 줄 — 라벨 없이 경로만이고 해제할 수 있다.
-/// **기본 항목(바탕 화면·다운로드)은 여기서 만들지 않는다** — 하네스는 시험이 준 것만
-/// 그려야 화면 배치를 보는 시험이 실제 PC의 폴더 유무에 흔들리지 않는다
-fn user_favorite(path: &str) -> FavoriteEntry {
-    FavoriteEntry {
-        path: std::path::PathBuf::from(path),
-        label: None,
-        removable: true,
-        missing: false,
-    }
-}
-
-/// 가리키는 폴더가 사라진 즐겨찾기 한 줄 (FR-56)
-fn missing_favorite(path: &str) -> FavoriteEntry {
-    FavoriteEntry {
-        missing: true,
-        ..user_favorite(path)
-    }
-}
-
-/// 윈도우가 정해 준 기본 즐겨찾기 한 줄 — 셸 표시 이름을 들고 해제할 수 없다.
-/// **실제 PC의 폴더를 찾지 않는다** — 화면 배치를 보는 시험이라 경로가 실재할 필요가 없다
-fn default_favorite(path: &str, label: &str) -> FavoriteEntry {
-    FavoriteEntry {
-        path: std::path::PathBuf::from(path),
-        label: Some(label.to_owned()),
-        removable: false,
-        missing: false,
     }
 }
 
@@ -1000,11 +937,6 @@ fn 원격_탭을_보는_동안_로컬_감시_통지는_무시된다() {
     );
 }
 
-/// 상태 줄의 항목 수 표시인가 — 트리 토글(`폴더 트리`)과 구분한다
-fn is_item_count(text: &str) -> bool {
-    text.starts_with("폴더 ") && text.contains("파일 ")
-}
-
 #[test]
 fn 패널의_마지막_원격_탭을_닫으면_연결을_접는다() {
     // FR-32 — 같은 연결을 쓰는 탭이 남아 있으면 접지 않는다 (Acceptance ⑥)
@@ -1781,24 +1713,6 @@ fn 원격_폴더를_더블클릭하면_그_안으로_들어간다() {
     assert!(!panel.take_remote_dirty());
 }
 
-/// 시험용 드라이브 줄 — 실제 PC 구성과 무관하게 원하는 상태를 만든다 (T5).
-///
-/// 아이콘 인덱스는 셸이 준 실값을 쓴다(0을 넣으면 텍스처가 만들어지지 않아 배지를
-/// 그리는 자리 자체가 사라진다 — 배지는 아이콘이 올라온 프레임에만 그려진다)
-fn drive_row(path: &str, network: bool, offline: bool) -> crate::fs::drives::DriveRow {
-    let icon = drive_rows()
-        .first()
-        .map(|row| row.icon)
-        .expect("이 PC에 드라이브가 하나는 있다");
-    crate::fs::drives::DriveRow {
-        path: std::path::PathBuf::from(path),
-        label: format!("드라이브 ({path})"),
-        icon,
-        network,
-        offline,
-    }
-}
-
 #[test]
 fn 원격_탭에서는_인라인_이름_바꾸기가_올라가지_않는다() {
     // 원격은 대화로 이름을 묻는다 (FR-39) — 목록에 입력칸이 열리지도 않지만,
@@ -1870,13 +1784,6 @@ fn 한_프레임에_쌓인_배치를_합쳐_반영해도_목록이_온전하다(
     assert_eq!(names, sorted, "합쳐 반영한 목록이 정렬돼 있지 않다");
 
     let _ = std::fs::remove_dir_all(&dir);
-}
-
-/// 검색 결과 한 줄 — 뿌리 기준 상대 폴더 `sub`(없으면 뿌리 바로 아래)에 든 파일
-fn search_hit(name: &str, sub: Option<&str>) -> crate::fs::enumerate::FileEntry {
-    let mut row = batch(&[name]).remove(0);
-    row.location = sub.map(|sub| std::sync::Arc::from(std::path::Path::new(sub)));
-    row
 }
 
 #[test]

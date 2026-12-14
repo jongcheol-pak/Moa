@@ -7,26 +7,10 @@
 //!
 //! 이 모듈은 상태를 바꾸지 않는다 — 무엇을 하라는 **요청만 값으로 돌려주고**,
 //! 실행은 `ui::app`이 한다(`ui::menu`·`ui::tabs`와 같은 규약).
-use crate::ui::theme;
 
 // ── 시각 토큰 (plan `## 시각 요소 분해` 1:1, 96DPI 기준 고정 px) ──
 /// 타이틀바 한 줄 높이 — 사이드바 헤더(36px)와 같은 단을 쓴다
 pub const TITLEBAR_HEIGHT: f32 = 36.0;
-
-/// 라벨이 테두리에 닿아 보이지 않게 두는 숨 쉴 자리 — 라벨 폭을 딱 맞춰 주면
-/// 마지막 글자가 잘릴락 말락 하게 그려진다.
-///
-/// 항목 여백(아래 `SETTINGS_MENU_PADDING`)과 **따로 세는 이유**: 여백이 커지면 라벨이
-/// 쓸 자리가 그만큼 줄어드는데, 합쳐 두면 그 사실이 가려져 여유가 0이 된 것을 아무도
-/// 모른다. 실제로 종전 값 24는 「메뉴 안 여백 2px×2 + 여유 20」이었고, 여백만 12px로
-/// 올리면서 합을 24로 두면 여유가 사라져 라벨이 두 줄로 접히던 상태(2026-08-19 보고)로
-/// 돌아간다
-const SETTINGS_MENU_BREATH: f32 = 20.0;
-/// 라벨 좌우로 두는 여백 — 항목 여백 두 번 + 숨 쉴 자리.
-///
-/// 항목은 `ui.button`이라 좌우로 `button_padding.x`씩 쓰는데, 그 값은 `theme::menu_style`이
-/// 세운 공통 토큰이다(메뉴 안에서는 egui 기본이 덮이므로 전역 기본값을 세면 틀린다)
-const SETTINGS_MENU_PADDING: f32 = theme::MENU_ITEM_PAD_X * 2.0 + SETTINGS_MENU_BREATH;
 
 /// 타이틀바를 그리는 데 필요한 현재 상태
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,6 +50,7 @@ pub struct UpdateBadge {
 ///
 /// **확인 중(`Checking`)은 막지 않는다** — 대개 1초 안에 끝나 그 사이 비활성으로
 /// 깜빡이면 오히려 눈에 거슬리고, 사람이 그 구간을 노려 누르기도 어렵다
+#[allow(dead_code)]
 fn update_menu_enabled(badge: UpdateBadge) -> bool {
     badge.update_enabled && !badge.downloading
 }

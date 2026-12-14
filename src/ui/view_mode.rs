@@ -138,7 +138,7 @@ impl ViewMode {
 ///
 /// **최소 1을 보장한다** — 0을 돌려주면 호출부가 그것으로 나누다 죽고, 칸이 뷰포트보다
 /// 커도 한 칸은 그려서 스크롤로 볼 수 있어야 한다
-fn fit_count(available: f32, size: f32) -> usize {
+pub(crate) fn fit_count(available: f32, size: f32) -> usize {
     // NaN·무한대·0 이하는 전부 여기서 걸러진다 — 아래 나눗셈이 뜻 없는 값을 내지 않게 한다
     if !size.is_finite() || size <= 0.0 || !available.is_finite() {
         return 1;
@@ -155,7 +155,7 @@ fn fit_count(available: f32, size: f32) -> usize {
 }
 
 /// 칸 `count`개가 차지하는 길이 (사이 간격 포함)
-fn span(count: usize, size: f32) -> f32 {
+pub(crate) fn span(count: usize, size: f32) -> f32 {
     if count == 0 {
         return 0.0;
     }

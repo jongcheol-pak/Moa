@@ -1,5 +1,9 @@
 use crate::panel::file_list::SortKey;
 use crate::ui::list_details::ColumnKind;
+use crate::ui::list_grid::{
+    CELL_PAD_TOP, CELL_PAD_X, CONTENT_META_WIDTH, ICON_TEXT_GAP, LINE_GAP, ROW_ICON_GAP, ROW_ICON_X,
+};
+use crate::ui::view_mode::{GRID_NAME_ROWS, GRID_SPACING};
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderImage,
     SharedString, StatefulInteractiveElement, Styled, Window, div, img, prelude::FluentBuilder, px,
@@ -153,42 +157,176 @@ pub fn details_row(
     clickable(row, index, on).into_any_element()
 }
 
-/// 격자 한 줄 — 칸마다 아이콘 위·이름 아래 (FR-23)
+/// 칸 안 배치 — 아이콘 위·이름 아래, 아이콘 왼쪽 한 줄, 아이콘 왼쪽 여러 줄(타일) (FR-23)
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CellLayout {
+    Stacked,
+    Inline,
+    Tile,
+}
+
+/// 칸을 어떻게 놓는가 — 칸 안 배치와, 줄을 세로로 쌓는지 (FR-23)
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GridShape {
+    pub layout: CellLayout,
+    pub vertical: bool,
+}
+
+fn item_icon(item: &mut ItemView, icon_px: f32) -> AnyElement {
+    match item.icon.take() {
+        Some(image) => img(image).size(px(icon_px)).flex_none().into_any_element(),
+        None => fallback_icon(item.is_dir, icon_px),
+    }
+}
+
+/// 격자 한 줄(또는 세로 흐름의 한 열) — 칸마다 아이콘과 이름 (FR-23)
 pub fn grid_row(
     items: Vec<(usize, ItemView)>,
     cell: crate::ui::geom::Point,
+    icon_px: f32,
+    shape: GridShape,
+    on: OnList,
+    cx: &App,
+) -> AnyElement {
+    let theme = cx.theme();
+    let cells = items.into_iter().map(|(index, mut item)| {
+        let icon = item_icon(&mut item, icon_px);
+        let mut lines = item.cells.into_iter();
+        let name = lines.next().unwrap_or_default();
+        let cell_div = div()
+            .id(ElementId::Name(format!("cell-{index}").into()))
+            .debug_selector(move || format!("cell-{index}"))
+            .flex_none()
+            .w(px(cell.x))
+            .h(px(cell.y))
+            .flex()
+            .rounded(theme.radius)
+            .text_xs()
+            .when(item.selected, |c| c.bg(theme.list_active))
+            .hover(|c| c.bg(theme.list_hover))
+            .map(|c| match shape.layout {
+                CellLayout::Inline => c
+                    .flex_row()
+                    .items_center()
+                    .pl(px(ROW_ICON_X))
+                    .pr(px(CELL_PAD_X))
+                    .gap(px(ROW_ICON_GAP))
+                    .child(icon)
+                    .child(div().flex_1().min_w_0().truncate().child(name)),
+                CellLayout::Tile => c
+                    .flex_row()
+                    .items_center()
+                    .pl(px(ROW_ICON_X))
+                    .pr(px(CELL_PAD_X))
+                    .gap(px(ROW_ICON_GAP))
+                    .child(icon)
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .flex()
+                            .flex_col()
+                            .gap(px(LINE_GAP))
+                            .child(div().truncate().child(name))
+                            .children(lines.take(2).map(|line| {
+                                div()
+                                    .truncate()
+                                    .text_color(theme.muted_foreground)
+                                    .child(line)
+                            })),
+                    ),
+                CellLayout::Stacked => c
+                    .flex_col()
+                    .items_center()
+                    .pt(px(CELL_PAD_TOP))
+                    .px(px(CELL_PAD_X))
+                    .gap(px(ICON_TEXT_GAP))
+                    .child(icon)
+                    .child(
+                        div()
+                            .w_full()
+                            .text_center()
+                            .line_clamp(GRID_NAME_ROWS)
+                            .child(name),
+                    ),
+            });
+        clickable(cell_div, index, on.clone())
+    });
+    div()
+        .flex()
+        .gap(px(GRID_SPACING))
+        .map(|line| {
+            if shape.vertical {
+                line.flex_col().w(px(cell.x))
+            } else {
+                line.h(px(cell.y + GRID_SPACING)).items_start()
+            }
+        })
+        .children(cells)
+        .into_any_element()
+}
+
+/// 내용 보기 한 행 — 왼쪽에 이름·종류, 오른쪽 고정 폭에 수정한 날짜·크기 (FR-23)
+pub fn content_row(
+    index: usize,
+    mut item: ItemView,
+    height: f32,
     icon_px: f32,
     on: OnList,
     cx: &App,
 ) -> AnyElement {
     let theme = cx.theme();
-    let cells = items.into_iter().map(|(index, item)| {
-        let icon = match item.icon {
-            Some(image) => img(image).size(px(icon_px)).into_any_element(),
-            None => fallback_icon(item.is_dir, icon_px),
-        };
-        let name = item.cells.into_iter().next().unwrap_or_default();
-        let cell_div = div()
-            .id(ElementId::Name(format!("cell-{index}").into()))
-            .debug_selector(move || format!("cell-{index}"))
-            .w(px(cell.x))
-            .h(px(cell.y))
-            .p_1()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap_1()
-            .rounded(theme.radius)
-            .text_xs()
-            .when(item.selected, |c| c.bg(theme.list_active))
-            .hover(|c| c.bg(theme.list_hover))
-            .child(icon)
-            .child(div().w_full().text_center().line_clamp(2).child(name));
-        clickable(cell_div, index, on.clone())
-    });
-    div()
-        .h(px(cell.y))
+    let icon = item_icon(&mut item, icon_px);
+    let mut lines = item.cells.into_iter();
+    let name = lines.next().unwrap_or_default();
+    let kind = lines.next().unwrap_or_default();
+    let meta: Vec<SharedString> = lines.collect();
+    let row = div()
+        .id(ElementId::Name(format!("row-{index}").into()))
+        .debug_selector(move || format!("row-{index}"))
+        .h(px(height))
         .flex()
-        .children(cells)
-        .into_any_element()
+        .items_center()
+        .pl(px(ROW_ICON_X))
+        .pr(px(CELL_PAD_X))
+        .gap(px(ROW_ICON_GAP))
+        .text_sm()
+        .border_b_1()
+        .border_color(theme.border)
+        .when(item.selected, |row| row.bg(theme.list_active))
+        .hover(|row| row.bg(theme.list_hover))
+        .child(icon)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap(px(LINE_GAP))
+                .child(div().truncate().child(name))
+                .child(
+                    div()
+                        .truncate()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(kind),
+                ),
+        )
+        .child(
+            div()
+                .flex_none()
+                .w(px(CONTENT_META_WIDTH))
+                .flex()
+                .flex_col()
+                .items_end()
+                .gap(px(LINE_GAP))
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .children(
+                    meta.into_iter()
+                        .rev()
+                        .map(|line| div().truncate().child(line)),
+                ),
+        );
+    clickable(row, index, on).into_any_element()
 }

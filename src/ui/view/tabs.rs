@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 pub type OnTab = Rc<dyn Fn(TabAction, &mut Window, &mut App)>;
 
-const STRIP_HEIGHT: f32 = 32.0;
+pub const STRIP_HEIGHT: f32 = 32.0;
 const TAB_MAX_WIDTH: f32 = 200.0;
 
 /// 탭 하나의 표시 자료

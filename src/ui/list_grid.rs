@@ -11,21 +11,21 @@ use crate::ui::view_mode::ViewMode;
 use std::path::Path;
 
 /// 아이콘과 이름 사이 간격 (세로 배치)
-const ICON_TEXT_GAP: f32 = 4.0;
+pub(crate) const ICON_TEXT_GAP: f32 = 4.0;
 /// 셀 안쪽 좌우 여백 — 이름이 칸 가장자리에 닿지 않게 한다
-const CELL_PAD_X: f32 = 4.0;
+pub(crate) const CELL_PAD_X: f32 = 4.0;
 /// 셀 위쪽 여백
-const CELL_PAD_TOP: f32 = 6.0;
+pub(crate) const CELL_PAD_TOP: f32 = 6.0;
 /// 가로 배치(작은 아이콘·목록)에서 아이콘 왼쪽 여백
-const ROW_ICON_X: f32 = 4.0;
+pub(crate) const ROW_ICON_X: f32 = 4.0;
 /// 가로 배치에서 아이콘과 이름 사이 간격
-const ROW_ICON_GAP: f32 = 4.0;
+pub(crate) const ROW_ICON_GAP: f32 = 4.0;
 /// 타일·내용의 여러 줄 텍스트 사이 간격
-const LINE_GAP: f32 = 2.0;
+pub(crate) const LINE_GAP: f32 = 2.0;
 /// 내용 보기에서 오른쪽에 붙는 부가 정보(수정한 날짜·크기)가 차지할 폭.
 /// 자세히 보기의 같은 두 열(각 150px, `list_details::Columns::DEFAULT`)보다 여유를 뒀다 —
 /// 거기서는 열마다 따로 자르지만 여기서는 한 자리에 세로로 쌓기 때문이다
-const CONTENT_META_WIDTH: f32 = 240.0;
+pub(crate) const CONTENT_META_WIDTH: f32 = 240.0;
 
 /// 이번 프레임에 일어난 조작 — 목록 상태 변경은 호출부가 한다
 #[derive(Default)]
@@ -82,24 +82,8 @@ pub(super) fn resolve_icon<R: ListRow>(
     }
 }
 
-/// 칸 하나에 그릴 항목.
-///
-/// 낱개로 넘기면 그리기 함수의 인자가 계속 늘어난다 — 셋 다 "무엇을 그리나"에
-/// 속하므로 묶어 둔다 (배치는 `cell`·`mode`, 그리기 자원은 `texture`·`font`)
-struct CellItem<'a, R> {
-    entry: &'a R,
-    /// 형식 이름 — 셸에 물어 얻은 값이라 항목만으로는 알 수 없다
-    type_name: &'a str,
-    show_extensions: bool,
-    /// 잘라내기로 담겼는가 (FR-64) — 글자·아이콘을 흐리게 그린다
-    cut: bool,
-    /// 이름을 고치는 중인가 — 그 자리에 입력칸이 놓이므로 **이름 글자를 그리지 않는다**.
-    /// 줄 자리는 그대로 비워 둔다(타일·내용 보기에서 아래 줄이 밀리지 않게)
-    editing: bool,
-}
-
 /// 한 줄짜리 칸인가 — 아이콘과 이름이 가로로 나란히 놓이는 모드
-fn is_single_row(mode: ViewMode) -> bool {
+pub(crate) fn is_single_row(mode: ViewMode) -> bool {
     matches!(mode, ViewMode::SmallIcons | ViewMode::List)
 }
 

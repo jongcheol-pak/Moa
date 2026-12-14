@@ -192,6 +192,7 @@ impl WorkspaceView {
 
     /// 그 패널을 활성으로 하고 그 자리의 탭으로 바꾼다 (FR-75 — 팔레트에서 고른 탭).
     /// 그 패널이나 자리가 없으면(닫혔다) 아무것도 하지 않고 거짓이다
+    #[allow(dead_code)]
     fn focus_tab(
         &mut self,
         panel: PanelId,
@@ -211,6 +212,7 @@ impl WorkspaceView {
 
     /// 활성 패널에서 그 로컬 폴더로 간다 (FR-75 — 팔레트에서 고른 경로).
     /// 활성 탭이 로컬이면 그 탭에서 옮기고, 원격이면 원격 탭을 덮지 않고 새 로컬 탭을 연다
+    #[allow(dead_code)]
     fn open_path(&mut self, path: PathBuf, repaint: &crate::ui::repaint::Repaint) {
         let Some(state) = self.panels.get_mut(&self.active) else {
             return;
@@ -355,6 +357,7 @@ impl WorkspaceView {
     /// 부르는 쪽이 `LayoutOutcome::pressed_panel`로 걸러 주므로 **팝업에 가린 클릭은 오지
     /// 않는다** — 그 판정을 여기서 다시 하지 않는 이유는 가림 여부를 아는 것이 그리기 쪽뿐이기
     /// 때문이다. 종류가 다른 쪽(로컬을 눌렀을 때의 원격 대상)은 그대로 둔다
+    #[allow(dead_code)]
     fn note_pressed(&mut self, panel: PanelId) {
         let Some(state) = self.panels.get(&panel) else {
             return;
@@ -369,6 +372,7 @@ impl WorkspaceView {
     }
 
     /// 탐색기에서 끌어온 것을 그 패널에 놓으면 어디로 가는가 (FR-61) — 받지 않는 자리면 `None`
+    #[allow(dead_code)]
     fn os_drop_landing(&self, panel: PanelId) -> Option<OsDropTarget> {
         let panel = self.panels.get(&panel)?;
         match (panel.active_site(), panel.remote_dir()) {
@@ -381,6 +385,7 @@ impl WorkspaceView {
     }
 
     /// 지금의 전송 대상 — 사라진 탭을 가리키고 있으면 먼저 되돌린다 (FR-54)
+    #[allow(dead_code)]
     fn transfer_targets(&mut self) -> TransferTargets {
         self.last_local_tab = self.resolve_target(self.last_local_tab, false);
         self.last_remote_tab = self.resolve_target(self.last_remote_tab, true);
@@ -396,6 +401,7 @@ impl WorkspaceView {
     ///
     /// 폴백이 활성 탭만 보는 이유: 아무 배경 탭이나 집으면 화면에서 아이콘을 찾기 어렵고,
     /// 올리기 원본도 활성 탭의 선택에서만 나온다
+    #[allow(dead_code)]
     fn resolve_target(&self, current: Option<TabId>, remote: bool) -> Option<TabId> {
         // 그 탭이 아직 그 종류인가 — 받기 대상 탭이 zip 에 들어가면 로컬 폴더가 없다 (FR-78)
         let still_fits = |source: &TabSource| {
@@ -460,6 +466,7 @@ impl WorkspaceView {
     ///
     /// `sites`를 인자로 받는 이유: 탭 순회에 필요한 `panels`는 여기(`WorkspaceView`)에 있고
     /// 사이트 이름은 `ExplorerApp`이 든다 — 한 쪽만으로는 라벨을 만들 수 없다
+    #[allow(dead_code)]
     fn upload_menu_targets(&self, sites: &SiteStore) -> Vec<UploadTarget> {
         self.layout
             .panel_ids()
@@ -501,6 +508,7 @@ pub(super) struct UploadTarget {
 ///
 /// 빠지는 것 셋: 로컬 탭 · **연결이 없는 원격 탭**(보낼 수 없다 — `upload_dir`의 기존 기준) ·
 /// 사이트가 사라진 탭(보낼 곳을 모른다)
+#[allow(dead_code)]
 fn upload_target_of(source: &TabSource, sites: &SiteStore) -> Option<UploadTarget> {
     let &TabSource::Remote {
         site,
@@ -526,6 +534,7 @@ fn upload_target_of(source: &TabSource, sites: &SiteStore) -> Option<UploadTarge
 /// 적는다 — 경로 전체를 적으면 깊은 곳에서 줄이 길어져 어느 서버인지가 묻힌다.
 ///
 /// 클립보드·전송에 쓰이는 값이 아니라 **보여 주는 글자**라 여기서 만든다
+#[allow(dead_code)]
 pub(super) fn upload_menu_label(site_name: &str, path: &RemotePath) -> String {
     match path.file_name() {
         Some(folder) => format!("{site_name} › {folder}"),
@@ -535,6 +544,7 @@ pub(super) fn upload_menu_label(site_name: &str, path: &RemotePath) -> String {
 }
 
 /// 탐색기 앱 상태.
+#[allow(dead_code)]
 pub struct ExplorerApp {
     com: ComStatus,
     /// 셸 메뉴용 창 핸들 — HWND를 얻지 못하면 `None`(셸 메뉴 비활성)
@@ -1293,6 +1303,7 @@ impl ExplorerApp {
     ///
     /// 열린 탭은 이번 실행에서 연 워크스페이스(`views`)의 **로컬 탭만**이다 — 저장 상태로만 있는
     /// 워크스페이스(`restored`)는 탭이 아직 없다. `views`는 해시라 사이드바·패널·탭 차례로 세운다
+    #[allow(dead_code)]
     fn open_quick_open(&mut self) {
         let mut tabs = Vec::new();
         for workspace in self.workspaces.items() {
@@ -1339,6 +1350,7 @@ impl ExplorerApp {
     ///
     /// **이 갈래 배선은 리뷰가 지키는 자리다** — `ExplorerApp`은 시험에서 만들 수 없다. 갈래 안의
     /// 판정(없는 패널·로컬/원격)은 `WorkspaceView::focus_tab`·`open_path`로 내려 시험이 덮는다
+    #[allow(dead_code)]
     fn go_to_palette_target(
         &mut self,
         target: crate::app::palette::Target,
@@ -1367,6 +1379,7 @@ impl ExplorerApp {
     }
 
     /// 그 워크스페이스의 사이드바 자리
+    #[allow(dead_code)]
     fn workspace_index(&self, id: WorkspaceId) -> Option<usize> {
         self.workspaces
             .items()
@@ -1375,6 +1388,7 @@ impl ExplorerApp {
     }
 
     /// 셸 메뉴를 쓸 수 있는가 — COM STA와 창 핸들이 모두 있어야 한다
+    #[allow(dead_code)]
     fn shell_available(&self) -> bool {
         self.com.is_available() && self.shell.is_some()
     }
@@ -1408,6 +1422,7 @@ impl ExplorerApp {
     /// 지금 워크스페이스의 업로드 하위 메뉴 대상들 (FR-8·FR-39).
     ///
     /// 사이트 이름이 `ExplorerApp`에 있어(`self.sites`) 여기서 뷰에 넘긴다
+    #[allow(dead_code)]
     pub(super) fn upload_menu_targets(&self) -> Vec<UploadTarget> {
         self.views
             .get(&self.workspaces.active().id)
@@ -1424,6 +1439,7 @@ impl ExplorerApp {
     }
 
     /// 도크 탭 스트립의 조작 (인벤토리 #33·#34)
+    #[allow(dead_code)]
     fn apply_dock_action(&mut self, action: DockAction) {
         match action {
             DockAction::TogglePause => {
@@ -1442,6 +1458,7 @@ impl ExplorerApp {
     ///
     /// **복사본에도 비밀번호는 없다** — 가리기는 로그가 버퍼에 들어가기 전에 이미 끝났다
     /// (D14·T5). 여기서 다시 가리지 않는 것은 두 벌이 되면 한쪽만 고쳐질 수 있어서다
+    #[allow(dead_code)]
     fn copy_log(&mut self) {
         let Some(text) = self
             .log_connection()
@@ -1463,6 +1480,7 @@ impl ExplorerApp {
     ///
     /// `…All`의 대상은 **지금 보고 있는 목록**이다 — 화면이 그린 범위가 아니라 거른 목록
     /// 전량이며, 그 계산을 여기서 하는 이유는 `ui::queue_panel`이 큐를 고치지 않기 때문이다
+    #[allow(dead_code)]
     fn apply_queue_action(&mut self, action: QueueAction) {
         match action {
             // 실패·취소를 대기로 되돌리면 다음 `start_ready`가 다시 건다.
@@ -1504,6 +1522,7 @@ impl ExplorerApp {
     ///
     /// 화면과 **같은 함수**로 거른다 — 다른 식으로 다시 세면 눈에 보이는 것과 지워지는 것이
     /// 어긋난다
+    #[allow(dead_code)]
     fn visible_transfer_ids(&self) -> Vec<crate::remote::connection::TransferId> {
         queue_panel::visible_items(&self.queue, self.dock.filter, self.dock.site)
             .into_iter()
@@ -1586,6 +1605,7 @@ impl ExplorerApp {
     }
 
     /// 워크스페이스와 그 탐색 상태(패널·탭·열거 스레드)를 함께 버린다
+    #[allow(dead_code)]
     fn remove_workspace(&mut self, index: usize) {
         let removed_id = self.workspaces.items().get(index).map(|item| item.id);
         if self.workspaces.remove(index).is_ok()
@@ -1652,6 +1672,7 @@ impl ExplorerApp {
     ///
     /// 결과를 채널로 받아 다음 프레임에 `start_transfer`로 보낸다 — 펼치기(`expand_rx`)와
     /// 같은 방식이며, 그래야 수천 개를 끌어다 놓아도 프레임이 멈추지 않는다
+    #[allow(dead_code)]
     fn spawn_os_drop_scan(
         &mut self,
         site: crate::remote::types::SiteId,
@@ -1694,6 +1715,7 @@ impl ExplorerApp {
     /// 앱 안의 드래그(FR-60)는 `list_common::local_drop`이 고른 것을, OS 드롭(FR-61)은 받은
     /// 목록을 넘긴다. **FR-55의 같은 이름 확인을 거치지 않는다** — `IFileOperation`이 자기 충돌
     /// 대화를 띄우므로 앞에 하나 더 두면 같은 것을 두 번 묻게 된다
+    #[allow(dead_code)]
     fn start_local_transfer(
         &mut self,
         dest: std::path::PathBuf,
@@ -1782,6 +1804,7 @@ impl ExplorerApp {
     ///
     /// 고른 것이 없으면 아무 일도 하지 않는다 — `Delete`를 헛눌렀을 때 대화만 뜨는 것보다
     /// 조용한 편이 낫다. 원격 탭은 여기 오지 않는다(`selected_local`이 빈 목록을 준다)
+    #[allow(dead_code)]
     fn delete_selected(&mut self, target: Option<PanelId>, permanent: bool) {
         let owner = self.owner_hwnd();
         let Some(panel) = self.command_panel_mut(target) else {
@@ -1805,6 +1828,7 @@ impl ExplorerApp {
     ///
     /// 담긴 뒤에만 화면의 잘라내기 표시를 손댄다 — 담기지 못했으면 클립보드에는 종전 것이
     /// 그대로 남아 있어, 표시를 바꾸면 화면과 클립보드가 어긋난다
+    #[allow(dead_code)]
     fn clipboard_put(&mut self, target: Option<PanelId>, cut: bool) {
         let Some(panel) = self.command_panel_mut(target) else {
             return;
@@ -1834,6 +1858,7 @@ impl ExplorerApp {
     ///
     /// 옮기기가 걸렸으면 잘라내기 표시를 푼다 — 셸이 실제로 옮기기를 마치기 전이지만,
     /// 그 결과를 기다려 푸는 것은 워커가 돌아올 때까지 화면이 거짓을 보이게 한다
+    #[allow(dead_code)]
     fn clipboard_paste(&mut self, target: Option<PanelId>) {
         let files = crate::fs::clipboard::take();
         // **읽은 값으로 화면의 잘라내기 표시부터 맞춘다** (FR-64 세 번째 해제 조건).
@@ -1883,6 +1908,7 @@ impl ExplorerApp {
     ///
     /// 창을 얻지 못했을 때 셸 대화가 앱 위에 서지 않을 뿐, 하려던 일은 그대로 된다.
     /// 부르는 자리가 다섯이라 한 곳에 모았다(복사·이동·삭제·이름 바꾸기·메뉴 실행)
+    #[allow(dead_code)]
     pub(super) fn owner_hwnd(&self) -> windows::Win32::Foundation::HWND {
         self.shell
             .as_ref()
@@ -1894,6 +1920,7 @@ impl ExplorerApp {
     ///
     /// 표시를 연 패널에만 두지 않는 이유: 한쪽에서 잘라내 다른 쪽에 붙여넣는 것이 보통이라,
     /// 같은 폴더를 보고 있는 옆 패널에서 그 항목만 멀쩡해 보이면 어느 쪽이 맞는지 알 수 없다
+    #[allow(dead_code)]
     fn set_cut_marks(&mut self, paths: &[std::path::PathBuf]) {
         let view = self.ensure_active_view();
         for panel in view.panels.values_mut() {
@@ -1902,6 +1929,7 @@ impl ExplorerApp {
     }
 
     /// 잘라내기 표시를 모두 푼다 — 다른 것이 클립보드에 담겼을 때 (FR-64)
+    #[allow(dead_code)]
     fn clear_cut_marks(&mut self) {
         let view = self.ensure_active_view();
         for panel in view.panels.values_mut() {
@@ -1914,6 +1942,7 @@ impl ExplorerApp {
     /// 결과는 메뉴의 삭제·복사와 **같은 채널**로 온다 — 실패하면 `pump_file_op`가 알린다.
     /// 성공했을 때 목록을 다시 읽지 않는 이유: 폴더 감시(FR-10)가 그 변화를 통지하며,
     /// 이는 메뉴에서 지웠을 때와 같은 처리다
+    #[allow(dead_code)]
     fn start_rename(&mut self, request: crate::ui::panel::RenameRequest) {
         let owner = self.owner_hwnd();
         crate::fs::file_op::rename_item(
@@ -1926,6 +1955,7 @@ impl ExplorerApp {
     }
 
     /// 고른 것들의 이름을 셸에 한 번에 건다 (FR-73) — 결과는 이름 바꾸기와 같은 채널로 온다
+    #[allow(dead_code)]
     fn start_rename_many(&mut self, pairs: Vec<(std::path::PathBuf, String)>) {
         let owner = self.owner_hwnd();
         crate::fs::file_op::rename_many(
@@ -1984,6 +2014,7 @@ impl ExplorerApp {
     }
 
     /// 마지막 기록을 되돌린다 (FR-74) — 돌고 있는 되돌리기가 있으면 무시한다(plan D5)
+    #[allow(dead_code)]
     fn undo_last(&mut self, now: f64) {
         if self.undo_running {
             return;
@@ -2211,6 +2242,7 @@ fn overlap_area(a: LayoutRect, b: LayoutRect) -> i64 {
 }
 
 /// OS에서 끌어온 것이 놓인 자리 (FR-61) — 탭의 종류가 처리를 가른다
+#[allow(dead_code)]
 enum OsDropTarget {
     Local(std::path::PathBuf),
     Remote {

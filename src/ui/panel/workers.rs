@@ -158,6 +158,7 @@ impl DirLoad {
 
 /// 검색 결과를 이만큼에서 끊는다 (FR-70) — 드라이브 뿌리에서 한 글자로 찾으면 수백만 항목이
 /// 메모리에 쌓인다. 점진 표시(FR-69)가 다루는 규모에 맞췄다
+#[allow(dead_code)]
 pub(super) const SEARCH_LIMIT: usize = 100_000;
 
 /// 하위 폴더 이름 검색 상태 (FR-70) — `DirLoad`와 같은 방식(워커 + 세대 + 조각 채널)이다.
@@ -185,6 +186,7 @@ impl TreeSearch {
     }
 
     /// 워커에서 `root` 아래를 찾기 시작한다 — 앞선 검색은 멈추고 그 결과는 세대로 버린다
+    #[allow(dead_code)]
     pub(super) fn start(
         &mut self,
         root: PathBuf,
@@ -264,6 +266,7 @@ impl TreeSearch {
         self.pending.is_some()
     }
 
+    #[allow(dead_code)]
     pub(super) fn truncated(&self) -> bool {
         self.truncated
     }
@@ -279,6 +282,7 @@ impl TreeSearch {
 /// 보이는 폴더 행만 요청되므로 스크롤할 때마다 요청이 는다 — 한 줄로 세워야 같은 디스크를
 /// 여러 스레드가 동시에 긁지 않는다. 세대는 워커와 나눠 들어, 폴더를 옮기면 **계산 중인 것도**
 /// 그 자리에서 멈춘다. 값은 세션에 담지 않는다
+#[allow(dead_code)]
 pub(super) struct FolderSizes {
     generation: Arc<AtomicU64>,
     /// 요청 통로 — 첫 요청 때 워커와 함께 만든다. 패널이 사라져 이것이 버려지면 워커도 끝난다
@@ -334,11 +338,13 @@ impl FolderSizes {
     }
 
     /// 알려진 폴더 크기 — 자세히 보기가 크기 칸에 쓴다
+    #[allow(dead_code)]
     pub(super) fn known(&self) -> &HashMap<PathBuf, u64> {
         &self.known
     }
 
     /// 아직 요청하지 않은 폴더만 워커에 넘긴다. 새로 넘긴 수를 돌려준다
+    #[allow(dead_code)]
     pub(super) fn request(&mut self, paths: Vec<PathBuf>, repaint: &Repaint) -> usize {
         let mut sent = 0;
         for path in paths {
@@ -412,6 +418,7 @@ fn is_within(path: &Path, folder: &Path) -> bool {
 ///
 /// 네트워크 너머의 폴더는 계산하지 않는다(FR-71) — 수만 항목을 네트워크로 훑으면 분 단위가 걸리고
 /// 그동안 다른 폴더의 요청이 뒤에서 기다린다. 판정도 Win32 호출이라 여기서 한다
+#[allow(dead_code)]
 fn spawn_size_worker(
     requests: Receiver<(u64, PathBuf)>,
     results: Sender<(u64, PathBuf, Option<u64>)>,

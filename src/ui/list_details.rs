@@ -327,6 +327,7 @@ impl Columns {
 }
 
 /// 그 x가 화면에 보이는 열 가운데 몇째 위인가 — 표 밖이면 `None`
+#[allow(dead_code)]
 fn slot_at_x(left: f32, offsets: &[f32], widths: &[f32], x: f32) -> Option<usize> {
     offsets
         .iter()
@@ -335,6 +336,7 @@ fn slot_at_x(left: f32, offsets: &[f32], widths: &[f32], x: f32) -> Option<usize
 }
 
 /// 열 왼쪽 경계의 x 오프셋 (첫 열은 0). 헤더와 행이 같은 x를 쓰게 하는 계산의 정본
+#[allow(dead_code)]
 fn x_offsets(widths: &[f32]) -> Vec<f32> {
     let mut acc = 0.0;
     widths
@@ -393,17 +395,10 @@ pub struct DetailsOutcome {
     pub drag_started: Option<usize>,
     /// 이름 편집이 이번 프레임에 끝난 방식 (FR-64) — 상태를 접는 것은 호출부가 한다
     pub rename_end: Option<RenameEnd>,
-    /// 지금 끌고 있는 열 경계의 x — **이 모듈 안에서 소비한다**(호출부는 보지 않는다).
-    ///
-    /// `show_header`가 담고 행을 다 그린 뒤에 긋는다. 머리글이 행보다 먼저 그려지므로
-    /// 거기서 바로 그으면 행 배경(얼룩·hover·선택)이 같은 레이어에서 선을 덮는다
-    resize_guide_x: Option<f32>,
-    /// 열을 끌어 옮기는 중 **놓일 자리**의 x — 위 `resize_guide_x`와 같은 이유로 이 모듈
-    /// 안에서 소비한다(행을 다 그린 뒤에 그어야 행 배경에 덮이지 않는다)
-    reorder_guide_x: Option<f32>,
 }
 
 /// 폴더 행의 크기 칸 (FR-71) — 알면 그 값, 모르면 빈칸이고 그 경로를 이번 프레임의 요청에 담는다
+#[allow(dead_code)]
 fn folder_size_text(path: PathBuf, sizes: &mut DirSizes<'_>) -> String {
     match sizes.known.get(&path) {
         Some(&bytes) => format_size(bytes),
@@ -452,20 +447,6 @@ pub(crate) fn cell_text<R: ListRow>(
             .map(|sub| sub.to_string_lossy().into_owned())
             .unwrap_or_default(),
     }
-}
-
-/// 머리글이 그리기에 필요한 것 — 인자가 많아 한 묶음으로 든다
-struct HeaderInput<'a> {
-    columns: &'a mut Columns,
-    visible: &'a [ColumnKind],
-    widths: &'a [f32],
-    offsets: &'a [f32],
-    left: f32,
-    top: f32,
-    sort_key: SortKey,
-    ascending: bool,
-    is_remote: bool,
-    column_flags: ColumnFlags,
 }
 
 #[cfg(test)]
@@ -964,18 +945,5 @@ mod tests {
         // plan Edge Case — 서버가 이름을 안 주면 숫자가 곧 소유자다
         let entry = remote_entry("a.txt", None, Some("1000"));
         assert_eq!(cell_text(&entry, "텍스트", ColumnKind::Owner, true), "1000");
-    }
-
-    fn local_row(name: &str, is_dir: bool, size: u64) -> crate::fs::enumerate::FileEntry {
-        let mut wide: Vec<u16> = name.encode_utf16().collect();
-        wide.push(0);
-        crate::fs::enumerate::FileEntry {
-            name: wide.into(),
-            is_dir,
-            size,
-            modified: 0,
-            attributes: 0,
-            location: None,
-        }
     }
 }

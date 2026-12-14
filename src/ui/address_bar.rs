@@ -11,9 +11,11 @@ use std::path::{Path, PathBuf};
 
 // ── 시각 토큰 (plan `## 시각 요소 분해` 1:1, 96DPI 기준 고정 px) ──
 /// 이름 필터 입력란의 폭 (FR-65·D8) — 줄이 하나 늘지 않게 주소창과 같은 줄에 둔다
+#[allow(dead_code)]
 const FILTER_WIDTH: f32 = 160.0;
 /// 주소창이 지키는 최소 폭 — 패널이 좁아지면 **필터란이 먼저 줄어든다**.
 /// 긴 경로가 이미 잘려 보이는 자리라 주소창까지 함께 줄이면 어느 폴더인지 읽을 수 없다
+#[allow(dead_code)]
 const ADDRESS_MIN_WIDTH: f32 = 120.0;
 
 /// 주소 스트립이 지금 가리키는 곳 — 탭의 소스를 그리기에 필요한 만큼만 빌려 온다.
@@ -119,6 +121,7 @@ pub struct AddressBarOutcome {
 }
 
 /// 주소 스트립 상태 — 편집 중인 문자열만 보유한다(경로 정본은 패널이 갖는다)
+#[allow(dead_code)]
 pub struct AddressBar {
     /// 입력 버퍼. 편집 중이 아니면 현재 경로로 계속 덮어쓴다
     buffer: String,
@@ -149,6 +152,7 @@ impl AddressBar {
 /// (`app::layout::MIN_PANE_SIZE`, 120px)에서는 탐색 버튼 셋만으로 이미 그 지점에 닿는다.
 ///
 /// `ui` 없이 셀 수 있게 떼어 둔다 — 경계값을 시험으로 못박기 위해서다
+#[allow(dead_code)]
 fn split_width(rest: f32, gap: f32) -> (f32, f32) {
     let filter = (rest - ADDRESS_MIN_WIDTH - gap).clamp(0.0, FILTER_WIDTH);
     let address = (rest - filter - gap)

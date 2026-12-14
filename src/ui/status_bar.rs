@@ -17,15 +17,22 @@ use crate::ui::queue_panel::format_speed;
 // ── 시각 토큰 (원본 `:320-332`) ──
 /// 줄 높이·좌우 여백·항목 사이 간격
 pub const HEIGHT: f32 = 30.0;
+#[allow(dead_code)]
 const PAD_X: f32 = 10.0;
+#[allow(dead_code)]
 const GAP: f32 = 14.0;
 /// 전체 진행 막대 (`:323`)
+#[allow(dead_code)]
 const BAR_WIDTH: f32 = 240.0;
+#[allow(dead_code)]
 const BAR_HEIGHT: f32 = 6.0;
 /// 실패 알약 (`:329`)
+#[allow(dead_code)]
 const PILL_HEIGHT: f32 = 20.0;
+#[allow(dead_code)]
 const PILL_PAD_X: f32 = 8.0;
 /// 상태 점 지름 — 알약·연결 상태가 함께 쓴다
+#[allow(dead_code)]
 const DOT: f32 = 7.0;
 /// 사용자가 상태 표시줄에서 고른 것 — 지금은 큐 토글 하나뿐이다.
 ///

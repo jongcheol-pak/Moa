@@ -9,22 +9,6 @@ use crate::panel::tabs::TabId;
 use crate::remote::types::SiteId;
 use crate::ui::menu::Command;
 
-// ── 시각 토큰 (plan `## 시각 요소 분해` 1:1, 96DPI 기준 고정 px) ──
-/// 탭 왼쪽 여백
-const TAB_PAD_LEFT: f32 = 6.0;
-/// 폴더 아이콘 구역 폭
-const TAB_ICON_WIDTH: f32 = 16.0;
-/// 아이콘과 제목 사이 간격
-const TAB_ICON_GAP: f32 = 4.0;
-/// 닫기 버튼 구역 폭
-const TAB_CLOSE_WIDTH: f32 = 20.0;
-/// 제목과 닫기 구역 사이 간격 (사용자 요청) — 붙으면 ✕가 글자에 얹힌 것처럼 보인다
-const TAB_LABEL_CLOSE_GAP: f32 = 8.0;
-/// 탭 오른쪽 여백
-const TAB_PAD_RIGHT: f32 = 4.0;
-/// 원격 배지와 이웃(아이콘·이름) 사이 간격 — 원본 `FileExplorer-FTP.dc.html:99`·`:101`의 `margin-left:6px`
-const BADGE_MARGIN: f32 = 6.0;
-
 // ── 새 탭 메뉴 (FR-33) ──
 
 /// 전송 대상 탭과 지금 할 수 있는 일 — 앱이 정해 패널·탭 스트립으로 내려보낸다 (FR-54).
@@ -65,25 +49,8 @@ pub enum TabAction {
     New,
 }
 
-/// 제목이 0폭일 때의 탭 폭 — 아이콘·(배지)·닫기 구역만 남은 상태다.
-///
-/// `badge_width`가 0이면 로컬 탭이라 배지 자리를 잡지 않는다
-fn min_width(badge_width: f32) -> f32 {
-    let after_icon = if badge_width > 0.0 {
-        BADGE_MARGIN * 2.0 + badge_width
-    } else {
-        TAB_ICON_GAP
-    };
-    TAB_PAD_LEFT
-        + TAB_ICON_WIDTH
-        + after_icon
-        + TAB_LABEL_CLOSE_GAP
-        + TAB_CLOSE_WIDTH
-        + TAB_PAD_RIGHT
-}
-
 /// 탭 제목 말줄임 — 긴 폴더명이 스트립을 다 차지하지 않게 한다
-fn elide(title: &str) -> String {
+pub(crate) fn elide(title: &str) -> String {
     // 문자 수 기준 — 한글은 폭이 넓어 대략 절반으로 잡는다
     const MAX_CHARS: usize = 16;
     let count = title.chars().count();
@@ -116,13 +83,5 @@ mod tests {
     fn 경계_길이는_자르지_않는다() {
         let exact: String = "가".repeat(16);
         assert_eq!(elide(&exact), exact);
-    }
-
-    /// 전송 대상 판정용 탭 신원 — 실제 탭 없이 값만 만든다
-    fn ids() -> (TabId, TabId, TabId) {
-        let a = crate::panel::tabs::TabState::new(std::path::PathBuf::from(r"C:\a"));
-        let b = crate::panel::tabs::TabState::new(std::path::PathBuf::from(r"C:\b"));
-        let c = crate::panel::tabs::TabState::new(std::path::PathBuf::from(r"C:\c"));
-        (a.id, b.id, c.id)
     }
 }

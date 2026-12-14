@@ -47,31 +47,39 @@ pub const FORM_FIELD_HEIGHT: f32 = 28.0;
 /// 라벨과 필드 사이 간격
 pub const FORM_GAP: f32 = 10.0;
 /// 필드 안 좌우 여백
+#[allow(dead_code)]
 const FORM_FIELD_PAD_X: f32 = 8.0;
 /// 라벨·필드 글자 크기
 pub const FORM_FONT_PX: f32 = 13.0;
 /// 비밀번호 마스킹 문자 — **egui 기본값(`•`)이 아니라 디자인의 `●`다** (인벤토리 #75).
 /// 그래서 `TextEdit::password`가 아니라 아래 `layouter`로 직접 가린다
+#[allow(dead_code)]
 const MASK_CHAR: char = '●';
 
 // ── 라디오·체크·스피너 (원본 `FileExplorer-FTP.dc.html:446-447`·`:453`·`:458-463`) ──
 
 /// 라디오 원 지름과 안쪽 점 (`:446-447`)
+#[allow(dead_code)]
 const RADIO_SIZE: f32 = 14.0;
+#[allow(dead_code)]
 const RADIO_DOT: f32 = 6.0;
 /// 체크 사각 한 변과 글리프 (`:453`)
+#[allow(dead_code)]
 const CHECK_SIZE: f32 = 14.0;
 /// 표시와 글자 사이 (`:445`·`:452` `gap:8px`)
+#[allow(dead_code)]
 const MARK_GAP: f32 = 8.0;
 /// 스피너 필드 (`:458-463`)
 pub const SPINNER_WIDTH: f32 = 92.0;
 pub const SPINNER_HEIGHT: f32 = 26.0;
 /// ▲▼ 칸 폭과 글리프 크기
+#[allow(dead_code)]
 const SPINNER_ARROW_WIDTH: f32 = 16.0;
 
 // ── 토글 스위치 (설정 화면 — FR-47) ──
 
 /// 스위치 트랙의 가로·세로. 세로가 곧 트랙의 지름이라 이 값이 둥글기를 정한다
+#[allow(dead_code)]
 const TOGGLE_TRACK_W: f32 = 36.0;
 const TOGGLE_TRACK_H: f32 = 20.0;
 /// 손잡이 반지름 — 트랙 안쪽에 여백(`TOGGLE_PAD`)을 남기고 들어간다
@@ -83,6 +91,7 @@ const _: () = assert!(TOGGLE_KNOB_R + TOGGLE_PAD <= TOGGLE_TRACK_H / 2.0);
 /// 손잡이 중심의 x 좌표 — 트랙 왼쪽 끝과 켜짐 여부로 정해진다.
 ///
 /// 그리기와 떼어 둔 이유: 위치 계산은 눈으로 확인하기 어려운데 시험으로는 쉽게 고정된다
+#[allow(dead_code)]
 fn toggle_knob_x(track_left: f32, on: bool) -> f32 {
     if on {
         track_left + TOGGLE_TRACK_W - TOGGLE_PAD - TOGGLE_KNOB_R
@@ -115,6 +124,7 @@ pub(crate) struct MenuRowHit {
 }
 
 /// 화면에 보일 글자 — 가릴 것이면 글자 수만큼 `●`로 바꾼다
+#[allow(dead_code)]
 fn display_text(value: &str, masked: bool) -> String {
     if masked {
         std::iter::repeat_n(MASK_CHAR, value.chars().count()).collect()
@@ -244,20 +254,5 @@ mod tests {
         assert_eq!(SPINNER_WIDTH, 92.0);
         assert_eq!(SPINNER_HEIGHT, 26.0);
         assert_eq!(SPINNER_ARROW_WIDTH, 16.0);
-    }
-
-    /// `src/ui` 아래의 `.rs`를 **하위 폴더까지** 모아 온다.
-    ///
-    /// 비재귀로 훑으면 `ui/app/`·`ui/panel/` 같은 하위가 통째로 빠져 규약이 조용히 샌다
-    /// (`ui::theme`의 같은 시험이 그 함정을 먼저 피했고, 2026-08-20에 이쪽도 맞췄다)
-    fn ui_sources(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
-        for entry in std::fs::read_dir(dir).expect("ui 디렉터리") {
-            let path = entry.expect("항목").path();
-            if path.is_dir() {
-                ui_sources(&path, out);
-            } else if path.extension().is_some_and(|ext| ext == "rs") {
-                out.push(path);
-            }
-        }
     }
 }
