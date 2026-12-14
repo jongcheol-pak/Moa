@@ -2366,3 +2366,390 @@ fn zip_탭에서_고른_것은_로컬_선택이_아니다() {
     assert!(panel.selected_local().is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+fn enumerated(panel: &mut PanelState, outcome: EnumOutcome, icons: &mut IconCache) {
+    panel.apply_enumerated(
+        outcome,
+        icons,
+        &mut crate::panel::dir_cache::DirCache::new(),
+        &crate::ui::repaint::Repaint::noop(),
+    );
+}
+
+fn commit_dir(panel: &mut PanelState, dir: &str, icons: &mut IconCache) {
+    panel.pending_dir = std::path::PathBuf::from(dir);
+    panel.pending_nav = PendingNav::None;
+    enumerated(panel, EnumOutcome::Ok(Vec::new()), icons);
+}
+
+fn docs_panel(icons: &mut IconCache) -> PanelState {
+    let mut panel = PanelState::new(std::path::PathBuf::from(r"C:\Users"));
+    panel.pending_dir = std::path::PathBuf::from(r"C:\Docs");
+    panel.pending_nav = PendingNav::None;
+    enumerated(
+        &mut panel,
+        EnumOutcome::Ok(batch(&["a.txt", "b.txt", "z.txt"])),
+        icons,
+    );
+    assert_eq!(panel.list.len(), 4, "`..` + 항목 셋이어야 한다");
+    panel
+}
+
+fn panel_after_failure(
+    outcome: EnumOutcome,
+    icons: &mut IconCache,
+) -> (PanelState, std::path::PathBuf) {
+    let mut panel = PanelState::new(std::path::PathBuf::from(r"C:\Users"));
+    panel.deferred_start = None;
+    commit_dir(&mut panel, r"C:\Users", icons);
+    let target = std::path::PathBuf::from(r"Z:\");
+    panel.pending_dir = target.clone();
+    panel.pending_nav = PendingNav::Push;
+    enumerated(&mut panel, outcome, icons);
+    (panel, target)
+}
+
+#[test]
+fn 같은_폴더를_다시_읽어도_뒤쪽_조각의_선택이_남는다() {
+    let mut icons = IconCache::new();
+    let mut panel = docs_panel(&mut icons);
+    panel.list.toggle_select(3);
+    let z = vec![std::path::PathBuf::from(r"C:\Docs\z.txt")];
+    assert_eq!(panel.list.selected_paths(), z);
+    panel.pending_dir = std::path::PathBuf::from(r"C:\Docs");
+    panel.apply_partial(batch(&["a.txt"]), &mut icons);
+    panel.apply_partial(batch(&["b.txt"]), &mut icons);
+    enumerated(&mut panel, EnumOutcome::Ok(batch(&["z.txt"])), &mut icons);
+    assert_eq!(panel.list.len(), 4, "다 읽은 뒤 항목이 모자라거나 겹쳤다");
+    assert_eq!(
+        panel.list.selected_paths(),
+        z,
+        "뒤쪽 조각에 든 항목의 선택이 사라졌다"
+    );
+}
+
+#[test]
+fn 같은_폴더를_다시_읽으면_첫_조각이_목록을_줄이지_않는다() {
+    let mut icons = IconCache::new();
+    let mut panel = docs_panel(&mut icons);
+    panel.pending_dir = std::path::PathBuf::from(r"C:\Docs");
+    panel.apply_partial(batch(&["a.txt"]), &mut icons);
+    assert_eq!(panel.list.len(), 4, "첫 조각이 그려 둔 목록을 줄였다");
+}
+
+#[test]
+fn 다른_폴더로_가는_열거는_첫_조각부터_그린다() {
+    let mut icons = IconCache::new();
+    let mut panel = docs_panel(&mut icons);
+    panel.pending_dir = std::path::PathBuf::from(r"C:\Other");
+    panel.pending_nav = PendingNav::Push;
+    panel.apply_partial(batch(&["x.txt"]), &mut icons);
+    assert_eq!(panel.dir(), std::path::Path::new(r"C:\Other"));
+    assert_eq!(panel.list.len(), 2, "새 폴더의 첫 조각이 그려지지 않았다");
+}
+
+#[test]
+fn 배치를_흘리던_중_끊기면_그린_것을_지우지_않는다() {
+    let mut icons = IconCache::new();
+    let mut panel = PanelState::new(std::path::PathBuf::from(r"C:\Users"));
+    panel.pending_dir = std::path::PathBuf::from(r"C:\Docs");
+    panel.pending_nav = PendingNav::None;
+    panel.apply_partial(batch(&["a.txt", "b.txt"]), &mut icons);
+    assert_eq!(panel.list.len(), 3);
+    enumerated(&mut panel, EnumOutcome::Error { network: true }, &mut icons);
+    assert_eq!(panel.list.len(), 3, "부분 목록이 지워졌다");
+    assert!(!panel.status.is_empty(), "사유가 상태 줄에 적히지 않았다");
+    assert!(
+        panel.pending_dir.as_os_str().is_empty(),
+        "끝난 요청의 경로가 남았다"
+    );
+}
+
+#[test]
+fn 조각이_없었으면_완료_조각이_종전대로_목록을_갈아_끼운다() {
+    let mut icons = IconCache::new();
+    let mut panel = PanelState::new(std::path::PathBuf::from(r"C:\Users"));
+    panel.pending_dir = std::path::PathBuf::from(r"C:\Docs");
+    panel.pending_nav = PendingNav::None;
+    enumerated(
+        &mut panel,
+        EnumOutcome::Ok(batch(&["a.txt", "b.txt"])),
+        &mut icons,
+    );
+    assert_eq!(panel.dir(), std::path::Path::new(r"C:\Docs"));
+    assert_eq!(panel.list.len(), 3, "`..` + 항목 둘이어야 한다");
+}
+
+#[test]
+fn 첫_배치가_커밋하고_완료_조각이_빈_경로를_덮어쓰지_않는다() {
+    let mut icons = IconCache::new();
+    let mut panel = PanelState::new(std::path::PathBuf::from(r"C:\Users"));
+    panel.pending_dir = std::path::PathBuf::from(r"C:\Docs");
+    panel.pending_nav = PendingNav::Push;
+    panel.apply_partial(batch(&["a.txt"]), &mut icons);
+    assert_eq!(
+        panel.dir(),
+        std::path::Path::new(r"C:\Docs"),
+        "첫 배치가 커밋하지 않았다"
+    );
+    assert_eq!(panel.list.len(), 2, "첫 배치가 그려지지 않았다");
+    enumerated(&mut panel, EnumOutcome::Ok(batch(&["b.txt"])), &mut icons);
+    assert_eq!(
+        panel.dir(),
+        std::path::Path::new(r"C:\Docs"),
+        "완료 조각이 빈 경로를 커밋했다"
+    );
+    assert_eq!(panel.list.len(), 3, "완료 조각이 앞선 배치를 지웠다");
+}
+
+#[test]
+fn 검색이_아니면_변경_감시가_종전대로_다시_읽는다() {
+    let mut icons = IconCache::new();
+    let mut panel = docs_panel(&mut icons);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let watcher = DirWatcher::start(std::env::temp_dir(), std::sync::mpsc::channel().0, None);
+    panel.watch = Some(DirWatch { watcher, rx });
+    tx.send(()).expect("감시 통지");
+    panel.poll_watch(&crate::ui::repaint::Repaint::noop());
+    assert!(panel.load.is_loading());
+}
+
+#[test]
+fn 고른_것이_있으면_상태_줄에_선택_통계가_선다() {
+    let _guard = crate::i18n::LanguageGuard::lock(crate::app::settings::LanguageSetting::Korean);
+    let mut icons = IconCache::new();
+    let mut panel = docs_panel(&mut icons);
+    let is_item_count = |text: &str| text.starts_with("폴더 ") && text.contains("파일 ");
+    panel.list.toggle_select(1);
+    panel.list.toggle_select(2);
+    assert_eq!(panel.status_summary(), "2개 선택 · 0.00 KB");
+    panel.list.toggle_select(1);
+    panel.list.toggle_select(2);
+    let 풂 = panel.status_summary();
+    assert!(is_item_count(&풂), "선택을 풀었는데 항목 수가 없다: {풂}");
+}
+
+#[test]
+fn 권한이_없으면_그_폴더로_옮기고_목록_자리에_사유를_적는다() {
+    let _guard = crate::i18n::LanguageGuard::lock(crate::app::settings::LanguageSetting::Korean);
+    let mut icons = IconCache::new();
+    let mut panel = PanelState::new(std::path::PathBuf::from(r"C:\Users"));
+    panel.deferred_start = None;
+    commit_dir(&mut panel, r"C:\Users", &mut icons);
+    let denied = std::path::PathBuf::from(r"C:\Documents and Settings");
+    panel.pending_dir = denied.clone();
+    panel.pending_nav = PendingNav::Push;
+    enumerated(&mut panel, EnumOutcome::AccessDenied, &mut icons);
+    assert_eq!(
+        panel.tabs.active().source.local_path(),
+        Some(denied.as_path()),
+        "권한이 막힌 폴더로 옮기지 않았다"
+    );
+    assert!(panel.status.is_empty(), "상태 줄에 사유가 남았다");
+    assert_eq!(panel.list.counts(), (0, 0), "이전 목록이 남았다");
+    assert_eq!(
+        panel.blocked_hint(),
+        Some("이 폴더를 열 권한이 없어 내용을 표시할 수 없습니다")
+    );
+    assert!(panel.watch.is_none(), "읽지 못한 폴더를 감시하고 있다");
+    commit_dir(&mut panel, r"C:\Users", &mut icons);
+    assert!(panel.blocked_hint().is_none(), "안내가 그대로 남았다");
+}
+
+#[test]
+fn 그_밖의_열기_실패도_같은_자리에_사유를_적는다() {
+    let _guard = crate::i18n::LanguageGuard::lock(crate::app::settings::LanguageSetting::Korean);
+    let mut icons = IconCache::new();
+    let (panel, target) = panel_after_failure(EnumOutcome::Error { network: false }, &mut icons);
+    assert_eq!(
+        panel.tabs.active().source.local_path(),
+        Some(target.as_path())
+    );
+    assert!(panel.status.is_empty(), "상태 줄에 사유가 남았다");
+    assert_eq!(
+        panel.blocked_hint(),
+        Some("이 폴더를 여는 중 문제가 생겨 내용을 표시할 수 없습니다")
+    );
+}
+
+#[test]
+fn 네트워크가_끊기면_그_경로로_옮기고_목록_자리에_사유를_적는다() {
+    let _guard = crate::i18n::LanguageGuard::lock(crate::app::settings::LanguageSetting::Korean);
+    let mut icons = IconCache::new();
+    let (panel, target) = panel_after_failure(EnumOutcome::Error { network: true }, &mut icons);
+    assert_eq!(
+        panel.tabs.active().source.local_path(),
+        Some(target.as_path())
+    );
+    assert!(panel.status.is_empty(), "상태 줄에 사유가 남았다");
+    assert_eq!(panel.list.counts(), (0, 0), "이전 목록이 남았다");
+    assert!(panel.watch.is_none(), "읽지 못한 폴더를 감시하고 있다");
+    assert_eq!(
+        panel.blocked_hint(),
+        Some("네트워크 드라이브에 연결할 수 없어 내용을 표시할 수 없습니다")
+    );
+}
+
+#[test]
+fn 찾을_수_없는_폴더는_현_위치를_지킨다() {
+    let _guard = crate::i18n::LanguageGuard::lock(crate::app::settings::LanguageSetting::Korean);
+    let mut icons = IconCache::new();
+    let (panel, _) = panel_after_failure(EnumOutcome::NotFound, &mut icons);
+    assert_eq!(
+        panel.tabs.active().source.local_path(),
+        Some(std::path::Path::new(r"C:\Users")),
+        "없는 폴더로 옮겼다"
+    );
+    assert!(
+        panel.status.contains("찾을 수 없습니다"),
+        "{}",
+        panel.status
+    );
+    assert!(panel.blocked_hint().is_none());
+}
+
+#[test]
+fn 다_읽고_나면_자리표시를_거둔다() {
+    let mut icons = IconCache::new();
+    let mut panel = PanelState::new(std::path::PathBuf::from(r"C:\Users"));
+    enumerated(&mut panel, EnumOutcome::Ok(Vec::new()), &mut icons);
+    assert!(!panel.shows_loading_placeholder());
+}
+
+#[test]
+fn 처음_읽는_중에는_목록_자리에_자리표시를_세운다() {
+    let mut panel = PanelState::new(std::path::PathBuf::from(r"C:\Users"));
+    panel.start_load(
+        std::path::PathBuf::from(r"C:\Users"),
+        PendingNav::None,
+        &crate::ui::repaint::Repaint::noop(),
+    );
+    assert!(panel.shows_loading_placeholder());
+}
+
+#[test]
+fn 목록이_있는_폴더에서_옮기는_중에는_이전_목록을_둔다() {
+    let mut icons = IconCache::new();
+    let mut panel = PanelState::new(std::path::PathBuf::from(r"C:\Users"));
+    panel.pending_dir = std::path::PathBuf::from(r"C:\Users");
+    enumerated(
+        &mut panel,
+        EnumOutcome::Ok(vec![local_entry("Documents", true)]),
+        &mut icons,
+    );
+    assert_eq!(panel.list.len(), 2, "읽은 목록이 서지 않았다");
+    panel.start_load(
+        std::path::PathBuf::from(r"C:\Users\Public"),
+        PendingNav::Push,
+        &crate::ui::repaint::Repaint::noop(),
+    );
+    assert!(!panel.shows_loading_placeholder());
+    assert!(panel.list.len() > 1, "이전 폴더의 목록이 사라졌다");
+}
+
+#[test]
+fn 다른_폴더로_옮기면_폴더_크기를_버린다() {
+    let mut icons = IconCache::new();
+    let mut panel = docs_panel(&mut icons);
+    let repaint = crate::ui::repaint::Repaint::noop();
+    let 사진 = || vec![std::path::PathBuf::from(r"C:\Docs\사진")];
+    panel.sizes.request(사진(), &repaint);
+    assert_eq!(panel.sizes.request(사진(), &repaint), 0);
+    commit_dir(&mut panel, r"C:\Other", &mut icons);
+    assert_eq!(
+        panel.sizes.request(사진(), &repaint),
+        1,
+        "옮긴 뒤에도 옛 폴더의 요청 기록이 남았다"
+    );
+}
+
+#[test]
+fn 같은_폴더를_다시_읽으면_썸네일을_지킨다() {
+    let mut icons = IconCache::new();
+    let mut panel = PanelState::new(std::path::PathBuf::from(r"C:\Users"));
+    commit_dir(&mut panel, r"C:\Users", &mut icons);
+    panel.thumbs.accept_for_test(
+        std::path::PathBuf::from(r"C:\Users\사진.jpg"),
+        Some(sample_thumb()),
+    );
+    commit_dir(&mut panel, r"C:\Users", &mut icons);
+    assert_eq!(panel.thumbs.len(), 1, "같은 폴더인데 썸네일을 버렸다");
+}
+
+#[test]
+fn 폴더를_옮기면_썸네일을_놓는다() {
+    let mut icons = IconCache::new();
+    let mut panel = PanelState::new(std::path::PathBuf::from(r"C:\Users"));
+    commit_dir(&mut panel, r"C:\Users", &mut icons);
+    panel.thumbs.accept_for_test(
+        std::path::PathBuf::from(r"C:\Users\사진.jpg"),
+        Some(sample_thumb()),
+    );
+    assert_eq!(panel.thumbs.len(), 1, "사전 준비 실패");
+    commit_dir(&mut panel, r"C:\Windows", &mut icons);
+    assert_eq!(panel.thumbs.len(), 0);
+}
+
+#[test]
+fn 탭을_바꿔_폴더가_달라져도_썸네일을_놓는다() {
+    let mut icons = IconCache::new();
+    let mut panel = PanelState::new(std::path::PathBuf::from(r"C:\Users"));
+    commit_dir(&mut panel, r"C:\Users", &mut icons);
+    panel.thumbs.accept_for_test(
+        std::path::PathBuf::from(r"C:\Users\사진.jpg"),
+        Some(sample_thumb()),
+    );
+    panel
+        .tabs
+        .add(crate::panel::tabs::TabState::new(std::path::PathBuf::from(
+            r"C:\Windows",
+        )));
+    commit_dir(&mut panel, r"C:\Windows", &mut icons);
+    assert_eq!(panel.thumbs.len(), 0, "이전 폴더의 썸네일이 남았다");
+    panel.thumbs.accept_for_test(
+        std::path::PathBuf::from(r"C:\Windows\그림.png"),
+        Some(sample_thumb()),
+    );
+    assert!(panel.tabs.switch(0), "첫 탭으로 되돌아가지 못했다");
+    commit_dir(&mut panel, r"C:\Users", &mut icons);
+    assert_eq!(panel.thumbs.len(), 0, "되돌아가는 전환에서 남았다");
+}
+
+fn observation_after(
+    outcome: EnumOutcome,
+    icons: &mut IconCache,
+) -> Option<(std::path::PathBuf, bool)> {
+    let mut panel = PanelState::new(std::path::PathBuf::from(r"C:\Users"));
+    panel.deferred_start = None;
+    commit_dir(&mut panel, r"C:\Users", icons);
+    panel.pending_dir = std::path::PathBuf::from(r"Z:\Docs");
+    panel.pending_nav = PendingNav::Push;
+    enumerated(&mut panel, outcome, icons);
+    panel.observed_drive.clone()
+}
+
+#[test]
+fn 열어_본_결과를_닿았는가로_갈라_올린다() {
+    let mut icons = IconCache::new();
+    let 경로 = std::path::PathBuf::from(r"Z:\Docs");
+    for outcome in [EnumOutcome::Ok(Vec::new()), EnumOutcome::AccessDenied] {
+        let 갈래 = format!("{outcome:?}");
+        assert_eq!(
+            observation_after(outcome, &mut icons),
+            Some((경로.clone(), true)),
+            "{갈래}"
+        );
+    }
+    for outcome in [
+        EnumOutcome::Error { network: true },
+        EnumOutcome::Error { network: false },
+        EnumOutcome::NotFound,
+    ] {
+        let 갈래 = format!("{outcome:?}");
+        assert_eq!(
+            observation_after(outcome, &mut icons),
+            Some((경로.clone(), false)),
+            "{갈래}"
+        );
+    }
+}
