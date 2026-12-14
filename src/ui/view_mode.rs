@@ -1,10 +1,6 @@
-//! 파일 목록 보기 모드와 배치 계산 (FR-23).
-//!
-//! Windows 탐색기의 보기 8종을 담고, 각 모드가 **항목을 어디에 그릴지**를 순수 함수로 계산한다.
-//! 그리기·입력은 `ui::list_details`(자세히)와 `ui::list_grid`(나머지)가 맡는다 —
-//! 격자 열 수·셀 위치는 오프바이원이 잦아 UI 없이 검증할 수 있게 여기로 분리했다
-//! (AGENTS: 순수 로직을 UI에서 분리해 테스트).
-use eframe::egui;
+pub mod egui_view;
+#[allow(unused_imports)]
+pub use egui_view::*;
 
 /// 파일 목록을 그리는 방식 (FR-23) — Windows 탐색기의 보기 메뉴와 같은 8종
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -100,20 +96,6 @@ impl ViewMode {
         }
     }
 
-    /// 항목 하나가 차지하는 칸 크기 (plan 시각 속성 표).
-    /// `Rows` 흐름(자세히·내용)의 가로값은 뜻이 없다 — 폭 전체를 쓰므로 높이만 유효하다
-    pub fn cell_size(self) -> egui::Vec2 {
-        match self {
-            ViewMode::ExtraLargeIcons => egui::vec2(280.0, 320.0),
-            ViewMode::LargeIcons => egui::vec2(120.0, 150.0),
-            ViewMode::MediumIcons => egui::vec2(76.0, 100.0),
-            ViewMode::Tiles => egui::vec2(220.0, 64.0),
-            ViewMode::SmallIcons | ViewMode::List => egui::vec2(200.0, 20.0),
-            ViewMode::Content => egui::vec2(0.0, 48.0),
-            ViewMode::Details => egui::vec2(0.0, 20.0),
-        }
-    }
-
     /// 항목이 채워지는 방향
     pub fn flow(self) -> Flow {
         match self {
@@ -141,58 +123,6 @@ impl ViewMode {
     }
 }
 
-/// 격자 배치 결과 — 몇 열 몇 줄인지와 콘텐츠 전체 크기
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct GridMetrics {
-    pub mode: ViewMode,
-    /// 가로로 놓이는 칸 수 (`Vertical` 흐름에서는 열 수)
-    pub columns: usize,
-    /// 세로로 놓이는 칸 수
-    pub rows: usize,
-    pub cell: egui::Vec2,
-}
-
-/// 뷰포트 크기에 맞춰 항목을 어떻게 배치할지 계산한다.
-///
-/// `Horizontal`은 폭에 맞춰 열 수를 정하고 줄이 늘어나며(세로 스크롤),
-/// `Vertical`은 높이에 맞춰 줄 수를 정하고 열이 늘어난다(가로 스크롤).
-/// `Rows`는 한 줄에 하나씩 폭 전체를 쓴다
-pub fn grid_metrics(mode: ViewMode, viewport: egui::Vec2, item_count: usize) -> GridMetrics {
-    let mut cell = mode.cell_size();
-    if mode.flow() == Flow::Rows {
-        // 한 줄에 하나씩 **폭 전체**를 쓰는 모드다 — `cell_size`의 가로값은 뜻이 없으므로
-        // 여기서 뷰포트 폭으로 채운다. 그래야 행 배경·선택 표시가 오른쪽 끝까지 간다
-        cell.x = viewport.x.max(0.0);
-    }
-    if item_count == 0 {
-        // 빈 폴더는 두 축 모두 0이어야 한다 — 한쪽만 0으로 두면 그릴 것이 없는데도
-        // 콘텐츠 크기가 남아 스크롤 막대가 허공을 가리킨다
-        return GridMetrics {
-            mode,
-            columns: 0,
-            rows: 0,
-            cell,
-        };
-    }
-    let (columns, rows) = match mode.flow() {
-        Flow::Rows => (1, item_count),
-        Flow::Horizontal => {
-            let columns = fit_count(viewport.x, cell.x);
-            (columns, item_count.div_ceil(columns))
-        }
-        Flow::Vertical => {
-            let rows = fit_count(viewport.y, cell.y);
-            (item_count.div_ceil(rows), rows)
-        }
-    };
-    GridMetrics {
-        mode,
-        columns,
-        rows,
-        cell,
-    }
-}
-
 /// `available` 안에 `size`짜리 칸이 몇 개 들어가는가 — 칸 사이 간격을 감안한다.
 ///
 /// **최소 1을 보장한다** — 0을 돌려주면 호출부가 그것으로 나누다 죽고, 칸이 뷰포트보다
@@ -210,61 +140,6 @@ fn fit_count(available: f32, size: f32) -> usize {
         count as usize
     } else {
         1
-    }
-}
-
-impl GridMetrics {
-    /// 콘텐츠 전체 크기 — 스크롤 막대의 범위가 이 값에서 나온다
-    pub fn content_size(&self) -> egui::Vec2 {
-        egui::vec2(
-            span(self.columns, self.cell.x),
-            span(self.rows, self.cell.y),
-        )
-    }
-
-    /// `index`번째 항목이 놓일 자리 (원점 기준 상대 좌표).
-    /// 범위를 넘는 인덱스도 계산은 되지만 호출부가 항목 수로 걸러야 한다
-    pub fn item_rect(&self, index: usize) -> egui::Rect {
-        let (column, row) = match self.mode.flow() {
-            // 위→아래로 채운 뒤 오른쪽 열로 넘어간다
-            Flow::Vertical => (index / self.rows.max(1), index % self.rows.max(1)),
-            // 왼→오른쪽으로 채운 뒤 다음 줄로 넘어간다
-            Flow::Horizontal | Flow::Rows => {
-                (index % self.columns.max(1), index / self.columns.max(1))
-            }
-        };
-        let min = egui::pos2(
-            column as f32 * (self.cell.x + GRID_SPACING),
-            row as f32 * (self.cell.y + GRID_SPACING),
-        );
-        egui::Rect::from_min_size(min, self.cell)
-    }
-
-    /// 세로 스크롤 위치로부터 그려야 할 인덱스 범위 (가상 스크롤).
-    ///
-    /// `Vertical` 흐름(목록)은 가로로 늘어나므로 세로 범위로는 거를 것이 없어 전 범위를
-    /// 돌려준다 — **실제 컷은 호출부가 `is_rect_visible`로 한다**(`ui::list_grid`).
-    /// 여기서 가로까지 계산하려면 스크롤 오프셋을 알아야 하는데, 그것은 그리는 쪽만 안다
-    pub fn visible_range(
-        &self,
-        viewport_top: f32,
-        viewport_bottom: f32,
-        item_count: usize,
-    ) -> std::ops::Range<usize> {
-        if item_count == 0 || self.rows == 0 {
-            return 0..0;
-        }
-        match self.mode.flow() {
-            Flow::Vertical => 0..item_count,
-            Flow::Horizontal | Flow::Rows => {
-                let pitch = self.cell.y + GRID_SPACING;
-                let first_row = (viewport_top / pitch).floor().max(0.0) as usize;
-                let last_row = (viewport_bottom / pitch).ceil() as usize + 1;
-                let first = first_row.saturating_mul(self.columns.max(1));
-                let last = last_row.saturating_mul(self.columns.max(1)).min(item_count);
-                first.min(item_count)..last
-            }
-        }
     }
 }
 
@@ -389,137 +264,5 @@ mod tests {
         assert_eq!(ViewMode::SmallIcons.icon_px(), ViewMode::List.icon_px());
     }
 
-    #[test]
-    fn 열_수는_뷰포트_폭에_맞춰_정해진다() {
-        // 큰 아이콘 셀 폭 120 + 간격 8 → 128마다 한 칸, 마지막 칸은 간격이 없다
-        let metrics = grid_metrics(ViewMode::LargeIcons, egui::vec2(400.0, 600.0), 10);
-        assert_eq!(metrics.columns, 3, "120*3 + 8*2 = 376 <= 400");
-        assert_eq!(metrics.rows, 4, "10개를 3열로 놓으면 4줄");
-    }
-
-    #[test]
-    fn 폭이_한_칸보다_좁아도_한_열은_그린다() {
-        // 0열이 되면 나눗셈에서 죽고, 아주 큰 아이콘은 좁은 패널에서 늘 이 경우다
-        let metrics = grid_metrics(ViewMode::ExtraLargeIcons, egui::vec2(50.0, 600.0), 5);
-        assert_eq!(metrics.columns, 1);
-        assert_eq!(metrics.rows, 5);
-    }
-
-    #[test]
-    fn 항목이_없으면_어느_흐름이든_빈_격자다() {
-        // 세로 흐름(목록)은 줄 수를 뷰포트 높이로 정하므로, 0개 처리를 따로 하지 않으면
-        // 그릴 것이 없는데도 콘텐츠 높이가 남아 스크롤 막대가 허공을 가리킨다
-        for mode in [ViewMode::MediumIcons, ViewMode::List, ViewMode::Details] {
-            let metrics = grid_metrics(mode, egui::vec2(800.0, 600.0), 0);
-            assert_eq!(metrics.rows, 0, "{mode:?}: 줄이 남았다");
-            assert_eq!(metrics.columns, 0, "{mode:?}: 열이 남았다");
-            assert_eq!(
-                metrics.content_size(),
-                egui::vec2(0.0, 0.0),
-                "{mode:?}: 콘텐츠 크기가 0이 아니다"
-            );
-            assert_eq!(metrics.visible_range(0.0, 600.0, 0), 0..0, "{mode:?}");
-        }
-    }
-
-    #[test]
-    fn 목록은_세로로_채운_뒤_오른쪽_열로_넘어간다() {
-        // 높이 68 → 20+8=28 간격으로 2줄(20*2+8=48 <= 68, 3줄이면 76 > 68)
-        let metrics = grid_metrics(ViewMode::List, egui::vec2(600.0, 68.0), 5);
-        assert_eq!(metrics.rows, 2);
-        assert_eq!(metrics.columns, 3, "5개를 2줄로 놓으면 3열");
-        // 0,1은 첫 열 위아래 / 2는 둘째 열 맨 위
-        assert_eq!(metrics.item_rect(0).min.x, 0.0);
-        assert_eq!(metrics.item_rect(1).min.x, 0.0);
-        assert!(metrics.item_rect(1).min.y > metrics.item_rect(0).min.y);
-        assert!(metrics.item_rect(2).min.x > metrics.item_rect(0).min.x);
-        assert_eq!(metrics.item_rect(2).min.y, 0.0);
-    }
-
-    #[test]
-    fn 아이콘_격자는_가로로_채운_뒤_다음_줄로_넘어간다() {
-        let metrics = grid_metrics(ViewMode::LargeIcons, egui::vec2(400.0, 600.0), 7);
-        assert_eq!(metrics.columns, 3);
-        // 0,1,2는 첫 줄 / 3은 둘째 줄 맨 왼쪽
-        assert_eq!(metrics.item_rect(0).min.y, metrics.item_rect(2).min.y);
-        assert!(metrics.item_rect(1).min.x > metrics.item_rect(0).min.x);
-        assert_eq!(metrics.item_rect(3).min.x, 0.0);
-        assert!(metrics.item_rect(3).min.y > metrics.item_rect(0).min.y);
-    }
-
-    #[test]
-    fn 칸은_서로_겹치지_않는다() {
-        // 간격 계산이 틀리면 아이콘·이름이 옆 칸을 침범한다
-        let metrics = grid_metrics(ViewMode::MediumIcons, egui::vec2(500.0, 400.0), 12);
-        for index in 0..11 {
-            let a = metrics.item_rect(index);
-            for other in (index + 1)..12 {
-                let b = metrics.item_rect(other);
-                assert!(!a.intersects(b), "{index}번과 {other}번 칸이 겹친다");
-            }
-        }
-    }
-
-    #[test]
-    fn 콘텐츠_크기는_칸과_간격의_합이다() {
-        let metrics = grid_metrics(ViewMode::LargeIcons, egui::vec2(400.0, 600.0), 7);
-        // 3열 3줄 → 120*3 + 8*2 = 376 / 150*3 + 8*2 = 466
-        assert_eq!(metrics.content_size(), egui::vec2(376.0, 466.0));
-    }
-
-    #[test]
-    fn 보이는_범위만_돌려준다() {
-        // 1만 개를 다 그리면 스크롤이 멈춘다 (NFR-3)
-        let metrics = grid_metrics(ViewMode::MediumIcons, egui::vec2(500.0, 400.0), 10_000);
-        let range = metrics.visible_range(0.0, 400.0, 10_000);
-        assert!(range.start == 0);
-        assert!(
-            range.len() < 100,
-            "화면에 보이는 것보다 훨씬 많이 그리려 한다: {}",
-            range.len()
-        );
-    }
-
-    #[test]
-    fn 스크롤을_내리면_범위도_내려간다() {
-        let metrics = grid_metrics(ViewMode::MediumIcons, egui::vec2(500.0, 400.0), 10_000);
-        let top = metrics.visible_range(0.0, 400.0, 10_000);
-        let down = metrics.visible_range(4000.0, 4400.0, 10_000);
-        assert!(down.start > top.end, "스크롤해도 같은 범위를 그린다");
-        assert!(down.end <= 10_000);
-    }
-
-    #[test]
-    fn 범위는_항목_수를_넘지_않는다() {
-        // 마지막 줄이 덜 찬 경우 — 넘으면 인덱싱에서 죽는다
-        let metrics = grid_metrics(ViewMode::LargeIcons, egui::vec2(400.0, 600.0), 7);
-        let range = metrics.visible_range(0.0, 10_000.0, 7);
-        assert!(range.end <= 7);
-    }
-
-    #[test]
-    fn 자세히와_내용은_한_줄에_하나씩이다() {
-        for mode in [ViewMode::Details, ViewMode::Content] {
-            let metrics = grid_metrics(mode, egui::vec2(800.0, 600.0), 5);
-            assert_eq!(metrics.columns, 1, "{mode:?}");
-            assert_eq!(metrics.rows, 5, "{mode:?}");
-        }
-    }
-
-    #[test]
-    fn 한_줄_모드의_칸은_뷰포트_폭을_채운다() {
-        // 셀 가로값이 0인 채로 두면 행 배경·선택 표시가 폭 0이 되어 보이지 않는다
-        for mode in [ViewMode::Details, ViewMode::Content] {
-            let metrics = grid_metrics(mode, egui::vec2(800.0, 600.0), 3);
-            assert_eq!(metrics.cell.x, 800.0, "{mode:?}");
-            assert_eq!(metrics.item_rect(0).width(), 800.0, "{mode:?}");
-        }
-    }
-
-    #[test]
-    fn 한_줄_모드의_행은_세로로만_쌓인다() {
-        let metrics = grid_metrics(ViewMode::Content, egui::vec2(800.0, 600.0), 3);
-        assert_eq!(metrics.item_rect(0).min.x, metrics.item_rect(2).min.x);
-        assert!(metrics.item_rect(1).min.y > metrics.item_rect(0).min.y);
-    }
+    mod egui_view;
 }

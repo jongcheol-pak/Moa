@@ -1,4 +1,4 @@
-use crate::ui::geom::Point;
+use crate::ui::geom::{Modifiers, Point};
 use crate::ui::repaint::Repaint;
 use eframe::egui;
 
@@ -9,6 +9,14 @@ pub fn repaint_of(ctx: &egui::Context) -> Repaint {
         None => ctx.request_repaint(),
         Some(after) => ctx.request_repaint_after(after),
     })
+}
+
+pub fn mods(modifiers: egui::Modifiers) -> Modifiers {
+    Modifiers {
+        ctrl: modifiers.ctrl,
+        shift: modifiers.shift,
+        alt: modifiers.alt,
+    }
 }
 
 pub fn pos2(point: Point) -> egui::Pos2 {

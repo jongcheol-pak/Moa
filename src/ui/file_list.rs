@@ -12,7 +12,6 @@ use crate::ui::icon_tex::{IconTextures, ThumbnailTextures};
 use crate::ui::list_details::{self, ColumnFlags, ColumnKind, Columns, DetailsInput};
 use crate::ui::list_grid::{self, GridInput};
 use crate::ui::view_mode::ViewMode;
-use eframe::egui;
 use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -21,6 +20,10 @@ use std::path::{Path, PathBuf};
 pub use crate::ui::list_common::FileListAction;
 use crate::ui::list_common::{DirSizes, DragItem, RenameEdit, RenameEnd};
 use crate::ui::remote_menu::RemoteTarget;
+
+pub mod egui_view;
+#[allow(unused_imports)]
+pub use egui_view::*;
 
 /// 목록이 담은 항목 — 로컬 폴더의 것이거나 원격 폴더의 것이다 (plan T8).
 ///
@@ -888,7 +891,7 @@ impl FileListView {
     }
 
     /// 클릭 선택 — Ctrl은 토글, Shift는 기준점부터 범위
-    fn select(&mut self, index: usize, modifiers: egui::Modifiers) {
+    fn select(&mut self, index: usize, modifiers: crate::ui::geom::Modifiers) {
         if modifiers.shift
             && let Some(anchor) = self.anchor
         {
@@ -911,104 +914,6 @@ impl FileListView {
         }
         self.anchor = Some(index);
         self.cursor = Some(index);
-    }
-
-    /// 목록을 그리고 이번 프레임의 조작을 반영한다.
-    /// `icons`·`textures`는 앱 전역에서 공유하므로 인자로 받는다(패널마다 캐시를 두면 낭비)
-    pub fn show(
-        &mut self,
-        ui: &mut egui::Ui,
-        icons: &mut IconCache,
-        textures: &mut IconTextures,
-        thumbnails: &ThumbnailTextures,
-        visible: &mut Vec<(PathBuf, FileStamp)>,
-        sizes: &mut DirSizes<'_>,
-    ) -> ListInteraction {
-        // 필드를 미리 풀어 둔다 — 모델을 빌리는 동안 나머지 필드도 함께 빌려야 한다
-        let FileListView {
-            dir,
-            model,
-            type_names,
-            icon_indices,
-            selection,
-            sort_key,
-            ascending,
-            columns,
-            column_flags,
-            view_mode,
-            rename,
-            cut_marks,
-            scroll_to,
-            compare_rows,
-            ..
-        } = self;
-        let request = RenderRequest {
-            dir,
-            type_names,
-            icon_indices,
-            selection,
-            rename: rename.as_mut(),
-            cut_marks,
-            sort_key: *sort_key,
-            ascending: *ascending,
-            columns,
-            // 검색 결과면 `경로` 열을 세운다 — 사용자가 켜고 끄는 깃발이 아니라 그릴 때 정한다
-            column_flags: ColumnFlags {
-                location: self.searching,
-                ..*column_flags
-            },
-            view_mode: *view_mode,
-            scroll_to: scroll_to.take(),
-            thumbnails,
-            visible,
-            local_paths: model.is_local(),
-            is_remote: matches!(model, ListModel::Remote(_)),
-            compare: compare_rows,
-            show_extensions: self.show_extensions,
-        };
-        let outcome = match model {
-            ListModel::Local(rows) | ListModel::Zip(rows) => {
-                render_rows(ui, rows, request, icons, textures, sizes)
-            }
-            ListModel::Remote(rows) => render_rows(ui, rows, request, icons, textures, sizes),
-        };
-
-        // 상태 변경은 그리기가 끝난 뒤에 한다 — 그리는 동안에는 목록이 빌려진 상태다
-        self.step = outcome.step;
-        if let Some(kind) = outcome.column_toggle {
-            self.column_flags.toggle(kind);
-        }
-        if let Some(key) = outcome.sort_click {
-            self.apply_sort(key);
-        } else if let Some((index, modifiers)) = outcome.select_request {
-            // 정렬이 일어나면 인덱스가 통째로 바뀌므로 같은 프레임의 선택은 버린다
-            self.select(index, modifiers);
-        }
-        if outcome.clear_selection {
-            self.selection.clear();
-            self.anchor = None;
-            self.cursor = None;
-        }
-        // 편집이 끝났으면 상태를 접고, 확정이면 그것을 이번 프레임의 조작으로 올린다 —
-        // 실제로 이름을 바꾸는 것은 셸에 맡기므로 여기서는 값만 돌려준다
-        let action = match outcome.rename_end {
-            Some(RenameEnd::Commit(new_name)) => match self.rename.take() {
-                Some(edit) => FileListAction::Rename {
-                    index: edit.index,
-                    new_name,
-                },
-                None => outcome.action,
-            },
-            Some(RenameEnd::Cancel) => {
-                self.rename = None;
-                outcome.action
-            }
-            None => outcome.action,
-        };
-        ListInteraction {
-            action,
-            drag_started: outcome.drag_started,
-        }
     }
 
     /// 이 행의 이름 편집을 연다 (FR-64) — 열지 못했으면 거짓.
@@ -1061,7 +966,7 @@ impl FileListView {
     /// 패널 시험이 「갱신 뒤에도 선택이 남는가」를 재려면 목록 밖에서 선택을 세울 창구가 필요하다
     #[cfg(test)]
     pub(crate) fn toggle_select(&mut self, index: usize) {
-        self.select(index, egui::Modifiers::CTRL);
+        self.select(index, crate::ui::geom::Modifiers::CTRL);
     }
 
     /// 편집을 접는다 — 고친 글자는 버린다 (탭·패널 전환 등)
@@ -1434,42 +1339,13 @@ fn merge_by<T: Copy>(
     (merged, old_to_new)
 }
 
-/// 그리기에 필요한 것들 — 모델 종류마다 같은 것을 넘기므로 한 묶음으로 든다
-struct RenderRequest<'a> {
-    dir: &'a std::path::Path,
-    type_names: &'a [String],
-    icon_indices: &'a mut Vec<Option<i32>>,
-    selection: &'a BTreeSet<usize>,
-    /// 이름을 고치는 중인 행 — 그리는 쪽이 입력칸을 얹고 글자를 곧바로 고친다 (FR-64)
-    rename: Option<&'a mut RenameEdit>,
-    /// 잘라내기로 담긴 경로들 — 그 행은 흐리게 그린다 (FR-64)
-    cut_marks: &'a HashSet<PathBuf>,
-    sort_key: SortKey,
-    ascending: bool,
-    columns: &'a mut Columns,
-    column_flags: ColumnFlags,
-    view_mode: ViewMode,
-    /// 이번 그리기에서 이 행으로 스크롤한다 (FR-70·FR-77)
-    scroll_to: Option<usize>,
-    thumbnails: &'a ThumbnailTextures,
-    visible: &'a mut Vec<(PathBuf, FileStamp)>,
-    local_paths: bool,
-    /// 원격 목록인가 — 권한·소유자 열은 여기서만 선다. `local_paths`의 부정이 아니다:
-    /// zip 목록(FR-78)은 로컬 경로가 없지만 원격도 아니다
-    is_remote: bool,
-    /// 보이는 행마다의 비교 표시 (FR-79) — 비교 중이 아니면 비었다
-    compare: &'a [Option<Mark>],
-    /// 이름 뒤 확장자를 보일지 (FR-52)
-    show_extensions: bool,
-}
-
 /// 이번 프레임에 그리고 돌려받은 것 — 상태 반영은 호출부가 한다
 struct RenderOutcome {
     action: FileListAction,
     sort_click: Option<SortKey>,
     /// 열 메뉴에서 고른 열 — 자세히 보기에만 있다
     column_toggle: Option<ColumnKind>,
-    select_request: Option<(usize, egui::Modifiers)>,
+    select_request: Option<(usize, crate::ui::geom::Modifiers)>,
     clear_selection: bool,
     /// 끌기가 시작된 항목 (FR-38)
     drag_started: Option<usize>,
@@ -1477,87 +1353,6 @@ struct RenderOutcome {
     rename_end: Option<RenameEnd>,
     /// 화살표 한 걸음의 칸 수 (FR-77) — 가로로 흐르는 격자의 한 행 칸 수, 그 밖은 1
     step: usize,
-}
-
-/// 보기 모드에 맞는 렌더 모듈에 넘긴다. **모델 종류마다 한 번씩 찍히는 유일한 자리**다
-fn render_rows<R: ListRow>(
-    ui: &mut egui::Ui,
-    rows: &[R],
-    request: RenderRequest<'_>,
-    icons: &mut IconCache,
-    textures: &mut IconTextures,
-    sizes: &mut DirSizes<'_>,
-) -> RenderOutcome {
-    // 자세히 보기만 열·머리글을 갖는다 — 나머지는 격자 렌더가 맡는다 (FR-23)
-    if request.view_mode.is_details() {
-        let outcome = list_details::show(
-            ui,
-            DetailsInput {
-                dir: request.dir,
-                entries: rows,
-                type_names: request.type_names,
-                icon_indices: request.icon_indices,
-                selection: request.selection,
-                rename: request.rename,
-                cut_marks: request.cut_marks,
-                sort_key: request.sort_key,
-                ascending: request.ascending,
-                columns: request.columns,
-                is_remote: request.is_remote,
-                compare: request.compare,
-                column_flags: request.column_flags,
-                local_paths: request.local_paths,
-                show_extensions: request.show_extensions,
-                scroll_to: request.scroll_to,
-            },
-            icons,
-            textures,
-            sizes,
-        );
-        RenderOutcome {
-            action: outcome.action,
-            sort_click: outcome.sort_click,
-            column_toggle: outcome.column_toggle,
-            select_request: outcome.select_request,
-            clear_selection: outcome.clear_selection,
-            drag_started: outcome.drag_started,
-            rename_end: outcome.rename_end,
-            step: 1,
-        }
-    } else {
-        let outcome = list_grid::show(
-            ui,
-            GridInput {
-                dir: request.dir,
-                entries: rows,
-                icon_indices: request.icon_indices,
-                selection: request.selection,
-                rename: request.rename,
-                cut_marks: request.cut_marks,
-                type_names: request.type_names,
-                mode: request.view_mode,
-                thumbnails: request.thumbnails,
-                visible: request.visible,
-                local_paths: request.local_paths,
-                compare: request.compare,
-                show_extensions: request.show_extensions,
-                scroll_to: request.scroll_to,
-            },
-            icons,
-            textures,
-        );
-        RenderOutcome {
-            action: outcome.action,
-            sort_click: None,
-            // 열은 자세히 보기에만 있다 — 격자 보기에는 머리글이 없다
-            column_toggle: None,
-            select_request: outcome.select_request,
-            clear_selection: outcome.clear_selection,
-            drag_started: outcome.drag_started,
-            rename_end: outcome.rename_end,
-            step: outcome.row_step,
-        }
-    }
 }
 
 #[cfg(test)]
@@ -1794,7 +1589,7 @@ mod tests {
         let mut v = FileListView::new();
         v.set_entries(PathBuf::from(r"C:\섞임"), all, &mut icons);
         let zeta = 자리(&v, "zeta.txt");
-        v.select(zeta, egui::Modifiers::NONE);
+        v.select(zeta, crate::ui::geom::Modifiers::NONE);
         assert!(v.begin_rename(자리(&v, "Beta")));
         v.append_entries(rest, &mut icons);
         assert_eq!(
@@ -2434,7 +2229,7 @@ mod tests {
             vec![entry("a.txt", false, 0, 0), entry("c.txt", false, 0, 0)],
             &mut icons,
         );
-        v.select(1, egui::Modifiers::NONE); // c.txt
+        v.select(1, crate::ui::geom::Modifiers::NONE); // c.txt
         v.append_entries(vec![entry("b.txt", false, 0, 0)], &mut icons);
         let picked: Vec<String> = v
             .selected_paths()
@@ -2681,7 +2476,7 @@ mod tests {
     #[test]
     fn move_selection_은_다음_행을_단독으로_고른다() {
         let mut v = files(5);
-        v.select(1, egui::Modifiers::NONE);
+        v.select(1, crate::ui::geom::Modifiers::NONE);
         v.move_selection(true, false);
         assert_eq!(picked(&v), vec![2]);
         assert_eq!(v.cursor, Some(2));
@@ -2694,10 +2489,10 @@ mod tests {
     #[test]
     fn move_selection_은_끝에서_멈춘다() {
         let mut v = files(3);
-        v.select(2, egui::Modifiers::NONE);
+        v.select(2, crate::ui::geom::Modifiers::NONE);
         v.move_selection(true, false);
         assert_eq!(picked(&v), vec![2], "끝에서 감싸 돌았다");
-        v.select(0, egui::Modifiers::NONE);
+        v.select(0, crate::ui::geom::Modifiers::NONE);
         v.move_selection(false, false);
         assert_eq!(picked(&v), vec![0]);
     }
@@ -2712,7 +2507,7 @@ mod tests {
     #[test]
     fn move_selection_shift_는_두_번_누르면_두_칸_넓어진다() {
         let mut v = files(6);
-        v.select(1, egui::Modifiers::NONE);
+        v.select(1, crate::ui::geom::Modifiers::NONE);
         v.move_selection(true, true);
         v.move_selection(true, true);
         assert_eq!(picked(&v), vec![1, 2, 3]);
@@ -2726,7 +2521,7 @@ mod tests {
     #[test]
     fn move_selection_shift_뒤_무수식은_범위_끝_다음으로_간다() {
         let mut v = files(6);
-        v.select(1, egui::Modifiers::NONE);
+        v.select(1, crate::ui::geom::Modifiers::NONE);
         v.move_selection(true, true);
         v.move_selection(true, true);
         v.move_selection(true, false);
@@ -2751,7 +2546,7 @@ mod tests {
         // 가로로 흐르는 격자에서 한 행이 4칸이면 ↓ 는 바로 아래 칸이다
         let mut v = files(10);
         v.step = 4;
-        v.select(1, egui::Modifiers::NONE);
+        v.select(1, crate::ui::geom::Modifiers::NONE);
         v.move_selection(true, false);
         assert_eq!(picked(&v), vec![5]);
         // 마지막 행에 칸이 모자라면 마지막 항목으로 간다
@@ -2760,7 +2555,7 @@ mod tests {
         v.move_selection(true, false);
         assert_eq!(picked(&v), vec![9], "마지막 행에서 더 내려갔다");
         // 첫 행에서 ↑ 는 그대로다
-        v.select(2, egui::Modifiers::NONE);
+        v.select(2, crate::ui::geom::Modifiers::NONE);
         v.move_selection(false, false);
         assert_eq!(picked(&v), vec![2]);
     }
@@ -2768,8 +2563,8 @@ mod tests {
     #[test]
     fn shift_클릭은_기준점을_두고_포커스만_옮긴다() {
         let mut v = files(6);
-        v.select(1, egui::Modifiers::NONE);
-        v.select(3, egui::Modifiers::SHIFT);
+        v.select(1, crate::ui::geom::Modifiers::NONE);
+        v.select(3, crate::ui::geom::Modifiers::SHIFT);
         assert_eq!(v.anchor, Some(1));
         assert_eq!(v.cursor, Some(3));
         v.move_selection(true, true);
@@ -2787,7 +2582,7 @@ mod tests {
             vec![entry("b.txt", false, 0, 0), entry("c.txt", false, 0, 0)],
             &mut icons,
         );
-        v.select(0, egui::Modifiers::NONE);
+        v.select(0, crate::ui::geom::Modifiers::NONE);
         v.move_selection(true, false);
         // 앞에 새 파일이 생겨 c.txt 의 자리가 하나 밀린다
         v.set_entries(
@@ -2825,7 +2620,7 @@ mod tests {
             (entry("b.txt", false, 20, 8), "텍스트"),
         ]);
         v.dir = PathBuf::from(r"C:\문서");
-        v.select(0, egui::Modifiers::NONE);
+        v.select(0, crate::ui::geom::Modifiers::NONE);
         v.move_selection(true, true);
         // 둘을 골라도 포커스 행(b)이 대상이다
         assert_eq!(
@@ -2846,7 +2641,7 @@ mod tests {
             (entry("..", true, 0, 0), "폴더"),
             (entry("사진", true, 0, 0), "폴더"),
         ]);
-        v.select(0, egui::Modifiers::NONE);
+        v.select(0, crate::ui::geom::Modifiers::NONE);
         assert_eq!(v.preview_item(), None);
         v.move_selection(true, false);
         assert_eq!(v.preview_item(), None);
@@ -2859,7 +2654,7 @@ mod tests {
         v.all_entries = ListModel::Remote(vec![remote("a.txt", false, 1)]);
         v.rebuild_order();
         v.rebuild_visible();
-        v.select(0, egui::Modifiers::NONE);
+        v.select(0, crate::ui::geom::Modifiers::NONE);
         assert_eq!(v.preview_item(), None);
     }
 
@@ -2933,7 +2728,7 @@ mod tests {
             .iter()
             .position(|name| name == "b.txt")
             .expect("b");
-        v.select(b, egui::Modifiers::NONE);
+        v.select(b, crate::ui::geom::Modifiers::NONE);
         // 같은 자리를 다시 읽는다 — 앞에 새 항목이 끼어도 고른 것은 이름으로 따라간다
         v.set_zip_entries(
             PathBuf::from(r"C:\받은 파일\자료.zip"),

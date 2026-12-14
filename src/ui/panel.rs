@@ -2302,7 +2302,7 @@ impl PanelState {
                 }
                 // 셸 메뉴는 로컬 전용이다 (D21) — 원격 목록의 우클릭은 자체 메뉴가 받는다
                 let Some(folder) = self.tabs.active().source.local_path() else {
-                    self.remote_menu_at = Some(crate::ui::egui_view::point(pos));
+                    self.remote_menu_at = Some(pos);
                     return None;
                 };
                 let (folder, items, dirs) =
@@ -2311,7 +2311,7 @@ impl PanelState {
                     folder,
                     items,
                     dirs,
-                    pos: crate::ui::egui_view::point(pos),
+                    pos,
                 })
             }
             // 이 갈래는 메뉴가 아니라 이름 바꾸기라 `handle_list_action`이 돌려주는 값에

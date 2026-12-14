@@ -565,7 +565,7 @@ pub(super) fn 원격_탭에서는_셸_메뉴를_요청하지_않는다() {
     let request = panel.handle_list_action(
         FileListAction::Context {
             index: None,
-            pos: egui::pos2(0.0, 0.0),
+            pos: crate::ui::egui_view::point(egui::pos2(0.0, 0.0)),
         },
         &repaint,
     );
@@ -744,7 +744,7 @@ pub(super) fn 우클릭_요청은_폴더_여부를_목록과_같은_차례로_�
         .handle_list_action(
             FileListAction::Context {
                 index: Some(1),
-                pos: egui::pos2(0.0, 0.0),
+                pos: crate::ui::egui_view::point(egui::pos2(0.0, 0.0)),
             },
             &crate::ui::egui_view::repaint_of(&ctx),
         )
@@ -769,7 +769,7 @@ pub(super) fn 우클릭_요청은_폴더_여부를_목록과_같은_차례로_�
         .handle_list_action(
             FileListAction::Context {
                 index: None,
-                pos: egui::pos2(0.0, 0.0),
+                pos: crate::ui::egui_view::point(egui::pos2(0.0, 0.0)),
             },
             &crate::ui::egui_view::repaint_of(&ctx),
         )
@@ -787,7 +787,7 @@ pub(super) fn 원격_목록의_우클릭은_셸_메뉴를_띄우지_않는다() 
     let request = panel.handle_list_action(
         FileListAction::Context {
             index: Some(0),
-            pos,
+            pos: crate::ui::egui_view::point(pos),
         },
         &repaint,
     );
@@ -798,7 +798,7 @@ pub(super) fn 원격_목록의_우클릭은_셸_메뉴를_띄우지_않는다() 
     let request = panel.handle_list_action(
         FileListAction::Context {
             index: Some(0),
-            pos,
+            pos: crate::ui::egui_view::point(pos),
         },
         &repaint,
     );
@@ -3005,7 +3005,7 @@ pub(super) fn zip_탭에서_우클릭은_메뉴를_세우지_않는다() {
         let request = panel.handle_list_action(
             FileListAction::Context {
                 index,
-                pos: egui::pos2(0.0, 0.0),
+                pos: crate::ui::egui_view::point(egui::pos2(0.0, 0.0)),
             },
             &ctx,
         );
