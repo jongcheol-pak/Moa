@@ -299,6 +299,32 @@ pub fn detach_site_from_state(state: &mut WorkspaceState, site: SiteId, local: &
     }
 }
 
+/// 불러온 세션 위에 지금 창·워크스페이스를 얹어 저장본을 만든다 — 이 판에 화면이 없는
+/// 사이트·큐·도크·앱 설정은 불러온 값을 그대로 넘긴다(그 화면이 없어도 지워지지 않게).
+/// 즐겨찾기·최근 경로는 앱이 쥔 값으로 `with_favorites`·`with_recent` 가 덮는다
+pub fn carry_over(
+    loaded: &Session,
+    window: WindowState,
+    sidebar: SidebarSession,
+    active_workspace: usize,
+    workspaces: &[WorkspaceState],
+) -> Session {
+    Session {
+        settings: loaded.settings.clone(),
+        ..to_session(
+            window,
+            sidebar,
+            active_workspace,
+            workspaces,
+            RemoteSnapshot {
+                sites: &loaded.sites,
+                queue: &restore_queue(loaded),
+                dock: loaded.dock.clone(),
+            },
+        )
+    }
+}
+
 pub fn restore_queue(session: &Session) -> TransferQueue {
     let mut queue = TransferQueue::new();
     for saved in &session.queue {
@@ -947,6 +973,45 @@ mod tests {
             );
         }
         assert_eq!(to_queue_session(&queue).len(), QUEUE_SESSION_LIMIT);
+    }
+
+    #[test]
+    fn 세션_통과_화면이_없는_사이트_큐_도크_설정은_그대로_다시_저장된다() {
+        let (mut session, site) = session_with_site();
+        session.sites.set_password(site, "비밀!1234");
+        session.queue = to_queue_session(&{
+            let mut queue = TransferQueue::new();
+            queue.enqueue(
+                site,
+                TransferDirection::Download,
+                PathBuf::from(r"C:\받기\a.bin"),
+                RemotePath::new("/a.bin"),
+                7,
+            );
+            queue
+        });
+        session.dock.filter = "failed".into();
+        session.settings.font_family = Some("맑은 고딕".into());
+
+        let saved = carry_over(
+            &session,
+            session.window.clone(),
+            session.sidebar.clone(),
+            session.active_workspace,
+            &restore(&session),
+        );
+
+        assert_eq!(
+            saved.sites, session.sites,
+            "사이트(봉인 비밀번호 포함)가 바뀌었다"
+        );
+        assert_eq!(saved.queue, session.queue, "큐가 바뀌었다");
+        assert_eq!(saved.dock, session.dock, "도크 상태가 바뀌었다");
+        assert_eq!(saved.settings, session.settings, "앱 설정이 바뀌었다");
+        assert_eq!(
+            saved.workspaces, session.workspaces,
+            "원격 탭이 든 워크스페이스가 바뀌었다"
+        );
     }
 
     #[test]
