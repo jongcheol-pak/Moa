@@ -413,9 +413,68 @@ fn shortcut_table() -> [(crate::ui::geom::Modifiers, crate::ui::geom::Key, Comma
     ]
 }
 
+/// 눌린 키 조합을 명령으로 바꾼다 (FR-12) — 수식 키는 정확히 같아야 한다.
+/// 파일 목록을 대상으로 하는 명령은 파일 목록이 키를 쥔 때만 나간다
+pub fn shortcut_command(
+    modifiers: crate::ui::geom::Modifiers,
+    key: crate::ui::geom::Key,
+    owner: KeyOwner,
+) -> Option<Command> {
+    shortcut_table()
+        .into_iter()
+        .find(|(m, k, command)| {
+            *m == modifiers
+                && *k == key
+                && (!targets_file_list(*command) || owner == KeyOwner::FileList)
+        })
+        .map(|(_, _, command)| command)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::geom::{Key, Modifiers};
+
+    #[test]
+    fn 키_조합은_표의_명령으로_바뀐다() {
+        let ctrl_alt = Modifiers::CTRL | Modifiers::ALT;
+        assert_eq!(
+            shortcut_command(ctrl_alt, Key::ArrowRight, KeyOwner::FileList),
+            Some(Command::Split(SplitTo::Right))
+        );
+        assert_eq!(
+            shortcut_command(Modifiers::CTRL, Key::T, KeyOwner::Sidebar),
+            Some(Command::NewTab)
+        );
+        assert_eq!(
+            shortcut_command(
+                Modifiers::CTRL | Modifiers::SHIFT,
+                Key::Backslash,
+                KeyOwner::FileList
+            ),
+            Some(Command::Split(SplitTo::Down))
+        );
+    }
+
+    #[test]
+    fn 수식_키가_다르거나_파일_목록이_키를_쥐지_않으면_명령이_없다() {
+        assert_eq!(
+            shortcut_command(Modifiers::ALT, Key::T, KeyOwner::FileList),
+            None
+        );
+        assert_eq!(
+            shortcut_command(Modifiers::ALT, Key::Space, KeyOwner::FileList),
+            None
+        );
+        assert_eq!(
+            shortcut_command(Modifiers::NONE, Key::Delete, KeyOwner::Sidebar),
+            None
+        );
+        assert_eq!(
+            shortcut_command(Modifiers::NONE, Key::Delete, KeyOwner::FileList),
+            Some(Command::Delete { permanent: false })
+        );
+    }
 
     #[test]
     fn 네_방향은_축과_배치로_정확히_갈린다() {

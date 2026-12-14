@@ -168,6 +168,33 @@ pub struct WorkspaceView {
 }
 
 impl WorkspaceView {
+    pub(crate) fn layout(&self) -> &LayoutTree {
+        &self.layout
+    }
+
+    /// 스플리터 끌기 (FR-1) — 최소 패널 크기 클램프는 `set_ratio`가 축 길이로 한다
+    pub(crate) fn set_ratio(&mut self, path: crate::app::layout::NodePath, ratio: f32, axis: i32) {
+        let _ = self.layout.set_ratio(path, ratio, axis);
+    }
+
+    pub(crate) fn active(&self) -> PanelId {
+        self.active
+    }
+
+    pub(crate) fn set_active(&mut self, id: PanelId) {
+        if self.panels.contains_key(&id) {
+            self.active = id;
+        }
+    }
+
+    pub(crate) fn panel(&self, id: PanelId) -> Option<&PanelState> {
+        self.panels.get(&id)
+    }
+
+    pub(crate) fn panel_mut(&mut self, id: PanelId) -> Option<&mut PanelState> {
+        self.panels.get_mut(&id)
+    }
+
     /// 그 패널을 활성으로 하고 그 자리의 탭으로 바꾼다 (FR-75 — 팔레트에서 고른 탭).
     /// 그 패널이나 자리가 없으면(닫혔다) 아무것도 하지 않고 거짓이다
     fn focus_tab(
@@ -1028,6 +1055,108 @@ impl ExplorerApp {
     /// 화면 글꼴 이름 (FR-48)
     pub fn font_family(&self) -> String {
         theme::ui_font_family(self.settings.selected_font())
+    }
+
+    pub fn workspace_list(&self) -> &WorkspaceList {
+        &self.workspaces
+    }
+
+    pub(crate) fn view_mut(&mut self) -> &mut WorkspaceView {
+        self.ensure_active_view()
+    }
+
+    pub(crate) fn site_name(&self, id: SiteId) -> Option<&str> {
+        self.sites.get(id).map(|record| record.name.as_str())
+    }
+
+    pub fn key_owner(&self) -> menu::KeyOwner {
+        self.key_owner
+    }
+
+    pub fn set_key_owner(&mut self, owner: menu::KeyOwner) {
+        self.key_owner = owner;
+    }
+
+    /// 사이드바 조작 반영 (FR-16·FR-18·FR-20) — 연결 섹션 조작은 원격 화면(plan 3)이 다시 잇는다
+    pub fn handle_sidebar(&mut self, action: SidebarAction) {
+        match action {
+            SidebarAction::Select(index) => {
+                self.workspaces.set_active(index);
+            }
+            SidebarAction::Add => {
+                self.workspaces.add();
+            }
+            SidebarAction::Rename(index, name) => {
+                self.workspaces.rename(index, &name);
+            }
+            SidebarAction::Remove(index) => {
+                self.pending_remove = self.workspaces.items().get(index).map(|item| item.id);
+            }
+            SidebarAction::Reorder(from, to) => {
+                self.workspaces.reorder(from, to);
+            }
+            SidebarAction::SelectSite(_)
+            | SidebarAction::ConnectSite(_)
+            | SidebarAction::RemoveSite(_)
+            | SidebarAction::RefreshSites
+            | SidebarAction::OpenConnectMenu
+            | SidebarAction::OpenSiteManager => {}
+        }
+    }
+
+    /// 명령 실행 — 분할·패널 닫기·탭·탐색·새로 고침·사이드바 (FR-1·FR-2·FR-12).
+    /// 파일 조작·대화·원격 명령은 그 화면을 다시 짓는 회차(plan 2~4)가 잇는다
+    pub fn apply_command(
+        &mut self,
+        command: Command,
+        target: Option<PanelId>,
+        area: LayoutRect,
+        repaint: &crate::ui::repaint::Repaint,
+    ) {
+        match command {
+            Command::Split(to) => {
+                let (dir, place) = to.to_layout();
+                let view = self.ensure_active_view();
+                let panel = target.unwrap_or(view.active);
+                view.split_panel(panel, dir, place, area);
+            }
+            Command::ClosePanel => {
+                let view = self.ensure_active_view();
+                let panel = target.unwrap_or(view.active);
+                let conns = view
+                    .panels
+                    .get(&panel)
+                    .map(PanelState::conns)
+                    .unwrap_or_default();
+                view.close_panel(panel, area);
+                if !view.panels.contains_key(&panel) {
+                    for conn in conns {
+                        if !self.conn_in_use(conn) {
+                            self.release_conn(conn);
+                        }
+                    }
+                }
+            }
+            Command::ToggleSidebar => self.toggle_sidebar(),
+            Command::Refresh => self.refresh_panel(target, repaint),
+            Command::CloseTab => self.close_tab(target, repaint),
+            Command::NewTab | Command::Back | Command::Forward | Command::Up => {
+                if self.route_to_remote(command, target) {
+                    return;
+                }
+                let Some(panel) = self.command_panel_mut(target) else {
+                    return;
+                };
+                match command {
+                    Command::NewTab => panel.new_tab(repaint),
+                    Command::Back => panel.go_back(repaint),
+                    Command::Forward => panel.go_forward(repaint),
+                    Command::Up => panel.go_up(repaint),
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
     }
 }
 
