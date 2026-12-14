@@ -27,12 +27,14 @@ use crate::remote::url::RemoteUrl;
 use crate::ui::address_bar::{AddressBar, AddressTarget, NavAction};
 use crate::ui::drag_preview;
 use crate::ui::file_list::{FileListAction, FileListView};
+use crate::ui::geom::Point;
 use crate::ui::icon_tex::{IconTextures, ThumbnailTextures};
 use crate::ui::list_common::{DirSizes, DropOutcome, DropTarget, FileDrag};
 use crate::ui::menu::{Command, PanelMenuState, clamp_menu_pos};
 use crate::ui::panel::workers::{CreateOp, DirLoad, FolderSizes, TreeSearch, ZipLoad};
 use crate::ui::remote_menu::{self, RemoteMenuAction, RemoteTarget};
 use crate::ui::remote_states::{self, FailedAction, RemoteView};
+use crate::ui::repaint::Repaint;
 use crate::ui::session::PanelTabs;
 use crate::ui::session::TabSpec;
 use crate::ui::shell_host;
@@ -41,27 +43,16 @@ use crate::ui::tabs::TransferTargets;
 use crate::ui::theme;
 use crate::ui::tree::{FolderTreeView, TREE_WIDTH, TreeChoice, TreeRequest, TreeSource};
 use crate::ui::view_mode::ViewMode;
-use eframe::egui;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
+mod egui_view;
 mod workers;
 
 #[cfg(test)]
 mod tests;
-
-/// 트리 토글 아이콘 — 로컬·원격이 같은 표식을 쓰고, 무엇의 트리인지는 툴팁이 말한다.
-///
-/// 문구(`폴더 트리`·`원격 트리`)를 그대로 두면 좁은 패널에서 상태 줄의 절반을 먹는다
-const TREE_TOGGLE_ICON: &str = egui_phosphor::regular::TREE_VIEW;
-
-/// 보기 버튼 아이콘 — 트리 토글 바로 오른쪽에 서며 누르면 보기 모드 8종이 뜬다 (FR-23).
-///
-/// 모드마다 바꾸지 않고 하나로 둔다(2026-09-29 사용자 선택) — 아이콘 보기 넷은 크기만 달라
-/// 글리프로 갈리지 않고, 지금 모드는 목록 모양과 팝업의 점이 이미 보인다
-const VIEW_MODE_ICON: &str = egui_phosphor::regular::SQUARES_FOUR;
 
 /// 트리와 목록을 가르는 세로 선 두께 — 현행 판 트리의 테두리(`WS_EX_CLIENTEDGE`)를 대신한다
 const TREE_BORDER: f32 = 1.0;
@@ -273,7 +264,7 @@ pub struct MenuRequest {
     /// 그 값을 쥐고 있어 실어 보내면 그만이다
     pub dirs: Vec<bool>,
     /// egui 논리 좌표 — 화면 좌표 변환은 실행 시점에 한다
-    pub pos: egui::Pos2,
+    pub pos: Point,
 }
 
 /// 패널 하나의 탐색 상태
@@ -349,7 +340,7 @@ pub struct PanelState {
     /// 마지막 **패널**을 지키는 것은 앱의 몫이다 (FR-2)
     close_requested: bool,
     /// 원격 목록 우클릭 메뉴가 뜰 자리 — `None`이면 닫혀 있다 (FR-39)
-    remote_menu_at: Option<egui::Pos2>,
+    remote_menu_at: Option<Point>,
     /// 아직 조회를 청하지 않은 "직전에 보고 있던 곳"과 그때의 히스토리 — `move_remote`가
     /// **옮기기 직전에** 세우고 곧이어 `request_remote_list`가 일련번호와 함께 `revert_at`으로 옮긴다.
     ///
@@ -589,31 +580,31 @@ impl PanelState {
     }
 
     /// 프레임마다 호출 — 지연 시작·열거 완료·변경 감시를 처리하고, 열거 중이면 다시 그리게 한다
-    pub fn poll(&mut self, ctx: &egui::Context, icons: &mut IconCache, cache: &mut DirCache) {
+    pub fn poll(&mut self, repaint: &Repaint, icons: &mut IconCache, cache: &mut DirCache) {
         if let Some(path) = self.deferred_start.take() {
             // 시작 경로는 이미 히스토리에 들어 있으므로 다시 쌓지 않는다
-            self.start_load(path, PendingNav::None, ctx);
+            self.start_load(path, PendingNav::None, repaint);
         }
-        self.poll_load(ctx, icons, cache);
+        self.poll_load(repaint, icons, cache);
         self.poll_zip(icons);
         self.poll_search(icons);
         self.sizes.poll();
-        self.poll_watch(ctx);
-        self.poll_create(ctx);
-        if let Some(delay) = self.poll_thumbnails(ctx) {
-            ctx.request_repaint_after(delay);
+        self.poll_watch(repaint);
+        self.poll_create(repaint);
+        if let Some(delay) = self.poll_thumbnails() {
+            repaint.request_after(delay);
         }
         if self.load.is_loading() || self.search.is_running() || self.zip_load.is_loading() {
-            ctx.request_repaint();
+            repaint.request();
         }
     }
 
     /// zip 안 자리를 읽기 시작한다 (FR-78) — 진행 중인 로컬 열거·검색은 버린다(그 답이 오면
     /// zip 화면을 로컬 목록으로 덮는다)
-    fn start_zip(&mut self, archive: PathBuf, inner: String, nav: ZipNav, ctx: &egui::Context) {
+    fn start_zip(&mut self, archive: PathBuf, inner: String, nav: ZipNav, repaint: &Repaint) {
         self.abandon_local_load();
         self.zip_pending = Some((archive.clone(), inner.clone(), nav));
-        self.zip_load.start(archive, inner, ctx);
+        self.zip_load.start(archive, inner, repaint);
     }
 
     /// zip 대기를 버린다 — 다른 곳(로컬·원격)으로 가는 요청이 섰을 때
@@ -670,7 +661,7 @@ impl PanelState {
     }
 
     /// zip 안에서 한 단계 위로 — 뿌리면 zip 이 있는 폴더로 나온다 (FR-78)
-    fn zip_up(&mut self, ctx: &egui::Context) {
+    fn zip_up(&mut self, repaint: &Repaint) {
         let Some((archive, inner)) = self.tabs.active().source.zip_location() else {
             return;
         };
@@ -678,18 +669,20 @@ impl PanelState {
         match inner.rsplit_once('/') {
             Some((parent, _)) => {
                 let parent = parent.to_owned();
-                self.start_zip(archive, parent, ZipNav::Push, ctx);
+                self.start_zip(archive, parent, ZipNav::Push, repaint);
             }
-            None if !inner.is_empty() => self.start_zip(archive, String::new(), ZipNav::Push, ctx),
-            None => self.leave_zip(ctx),
+            None if !inner.is_empty() => {
+                self.start_zip(archive, String::new(), ZipNav::Push, repaint)
+            }
+            None => self.leave_zip(repaint),
         }
     }
 
     /// zip 에서 나와 로컬 히스토리의 현재 칸(= zip 이 있는 폴더)을 다시 읽는다 — 로컬 히스토리는
     /// 그대로다(들어갈 때 쌓지 않았다)
-    fn leave_zip(&mut self, ctx: &egui::Context) {
+    fn leave_zip(&mut self, repaint: &Repaint) {
         let folder = self.tabs.active().history.current().clone();
-        self.start_load(folder, PendingNav::None, ctx);
+        self.start_load(folder, PendingNav::None, repaint);
     }
 
     /// 표시 중인 폴더를 감시한다 (FR-10). 이전 폴더의 감시는 여기서 끝난다 —
@@ -710,7 +703,7 @@ impl PanelState {
 
     /// 감시 통지를 확인해 변경이 있으면 폴더를 다시 읽는다.
     /// 폴더가 열리지 않아 감시가 즉시 끝난 경우에도 통지 1회가 오며, 재열거가 사유를 표시한다
-    fn poll_watch(&mut self, ctx: &egui::Context) {
+    fn poll_watch(&mut self, repaint: &Repaint) {
         // 원격·zip 탭을 보는 동안에는 로컬 감시 통지를 처리하지 않는다 — 이전 폴더의 감시가
         // 아직 살아 있을 수 있는데, 그 통지로 로컬 열거를 걸면 그 화면이 로컬 목록으로 덮인다
         if self.local_dir().is_none() {
@@ -727,17 +720,17 @@ impl PanelState {
         // 검색 결과를 보이는 동안에는 다시 읽지 않는다 (FR-70) — 결과가 예고 없이 폴더 목록으로 바뀐다
         if changed && !self.list.is_searching() {
             let dir = self.dir().to_path_buf();
-            self.start_load(dir, PendingNav::None, ctx);
-            ctx.request_repaint();
+            self.start_load(dir, PendingNav::None, repaint);
+            repaint.request();
         }
     }
 
     /// 폴더 이동 (사용자 조작) — 성공하면 히스토리에 남는다
-    fn navigate(&mut self, path: PathBuf, ctx: &egui::Context) {
-        self.start_load(path, PendingNav::Push, ctx);
+    fn navigate(&mut self, path: PathBuf, repaint: &Repaint) {
+        self.start_load(path, PendingNav::Push, repaint);
     }
 
-    fn start_load(&mut self, path: PathBuf, nav: PendingNav, ctx: &egui::Context) {
+    fn start_load(&mut self, path: PathBuf, nav: PendingNav, repaint: &Repaint) {
         // **다른 폴더로 옮길 때만** 이름 필터를 비운다 (D2·D11). 같은 폴더를 다시 읽는 길
         // (변경 감시(FR-10)·F5·숨김 토글)에서 지우면 사용자가 치던 글자가 예고 없이 사라진다
         if path != self.dir() {
@@ -761,7 +754,7 @@ impl PanelState {
         // 새 요청이 서므로 앞선 낙관적 이동은 되돌릴 대상이 아니다 (FR-68 — 해제 3지점 중 하나)
         self.optimistic = None;
         self.status.clear();
-        self.load.start(path, ctx);
+        self.load.start(path, repaint);
     }
 
     /// 워커가 흘려보낸 조각을 목록에 반영한다.
@@ -772,7 +765,7 @@ impl PanelState {
     /// 앱이 멎는다(10만 항목 ≈ 1초 — 실측). 합쳐 반영하면 **프레임당 정렬이 한 번**으로 준다.
     /// 하나씩만 꺼내면 반대로 배치 수만큼 프레임이 들어 완주가 늦어지므로, 그 절충으로
     /// 「이 프레임에 온 것을 모아 한 번」을 택한다
-    fn poll_load(&mut self, ctx: &egui::Context, icons: &mut IconCache, cache: &mut DirCache) {
+    fn poll_load(&mut self, repaint: &Repaint, icons: &mut IconCache, cache: &mut DirCache) {
         self.try_cache_hit(icons, cache);
         // 첫 배치는 그대로 넣어 두고 둘째부터 이어 붙인다 — 배치가 하나뿐인 흔한 프레임에서는
         // 채널이 준 Vec을 옮겨 담지 않고 그대로 넘긴다(`Vec::new()`에 `extend`하면 그 몫을
@@ -792,7 +785,7 @@ impl PanelState {
                     // 순서가 뒤집히면 `apply_enumerated`의 `streamed` 분기가 어긋난다
                     self.flush_pending_partial(&mut pending, icons);
                     let t_apply = std::time::Instant::now();
-                    self.apply_enumerated(outcome, icons, cache, ctx);
+                    self.apply_enumerated(outcome, icons, cache, repaint);
                     self.log_apply("done", t_apply.elapsed());
                 }
             }
@@ -985,7 +978,7 @@ impl PanelState {
         outcome: EnumOutcome,
         icons: &mut IconCache,
         cache: &mut DirCache,
-        ctx: &egui::Context,
+        repaint: &Repaint,
     ) {
         // **활성 탭이 원격이면 이 결과는 남의 것이다.** 열거를 걸어 둔 사이에 탭이 원격으로
         // 바뀔 수 있고(사이트 연결·탭 전환), 그대로 커밋하면 원격 탭이 로컬 탭으로 둔갑한다
@@ -1089,7 +1082,7 @@ impl PanelState {
                 // **`pending_dir`을 여기서 비우지 않는다** — 되돌리기가 이미 직전 폴더로
                 // 새 열거를 걸었고 그 요청의 대상이 바로 그 값이다. 비우면 그 열거가
                 // 끝났을 때 `mem::take`가 빈 경로를 꺼내 그것으로 커밋한다
-                self.revert_optimistic(cache, icons, ctx);
+                self.revert_optimistic(cache, icons, repaint);
                 self.status = reason;
             }
         }
@@ -1118,7 +1111,7 @@ impl PanelState {
         &mut self,
         cache: &mut DirCache,
         icons: &mut IconCache,
-        ctx: &egui::Context,
+        repaint: &Repaint,
     ) {
         // **대상을 먼저 견주고 꺼낸다** — 먼저 꺼내면 대상이 다를 때 그 상태가 되돌려지지도,
         // 캐시가 무효화되지도 않은 채 조용히 사라진다. 지금은 `start_load`가 매번 이 값을
@@ -1156,7 +1149,7 @@ impl PanelState {
             None => self.list.clear_entries(),
         }
         // 다시 읽는다 — 이 호출이 세대를 올려 떠 있던 요청도 무효화한다
-        self.start_load(optimistic.prev_dir, PendingNav::None, ctx);
+        self.start_load(optimistic.prev_dir, PendingNav::None, repaint);
     }
 
     /// 낙관적으로 옮겨 간 폴더를 읽지 못했다 — **되돌리지는 않고** 그 캐시만 버린다.
@@ -1192,20 +1185,16 @@ impl PanelState {
     ///
     /// `Duration::ZERO`는 **이번 프레임에 올린 것이 있다**는 뜻이고, 짧은 지연은
     /// **워커 결과를 기다린다**는 뜻이며, 요청 대기가 없을 때 최대 2초의 지연은 **내용이 바뀐
-    /// 파일의 안정 대기가 만기되는 시각**이다(`ThumbnailCache::settle_due`). 열거(`DirLoad`)는 워커가 `ctx`를 들고 있어
+    /// 파일의 안정 대기가 만기되는 시각**이다(`ThumbnailCache::settle_due`). 열거(`DirLoad`)는 워커가 `repaint`를 들고 있어
     /// 직접 깨우지만, 썸네일 워커는 `fs` 계층이라 egui를 모른다(AGENTS: 의존 단방향) —
     /// 그래서 화면 쪽이 스스로 깨어나 채널을 확인한다.
     ///
-    /// **판정을 값으로 돌려주는 이유**: 여기서 `ctx`에 직접 요청하면 `load_texture`가
+    /// **판정을 값으로 돌려주는 이유**: 여기서 `repaint`에 직접 요청하면 `load_texture`가
     /// 스스로 일으키는 repaint와 섞여 테스트가 둘을 구분할 수 없다. 이 신호가 빠지면
     /// 워커가 늦게 준 썸네일이 사용자가 마우스를 움직일 때까지 형식 아이콘에 머문다
     /// (F-8 화면 확인에서 실제로 그랬다)
-    fn poll_thumbnails(&mut self, ctx: &egui::Context) -> Option<Duration> {
-        let arrived = self.thumbs.poll();
-        let before = self.thumb_textures.len();
-        self.thumb_textures.sync(ctx, &self.thumbs);
-        // 프레임 상한(`MAX_NEW_THUMBS_PER_FRAME`)에 걸려 남은 것도 이 신호로 이어 올라간다
-        if !arrived.is_empty() || self.thumb_textures.len() != before {
+    fn poll_thumbnails(&mut self) -> Option<Duration> {
+        if !self.thumbs.poll().is_empty() {
             return Some(Duration::ZERO);
         }
         if self.thumbs.is_pending() {
@@ -1220,7 +1209,7 @@ impl PanelState {
     ///
     /// **같은 프레임의 `poll_thumbnails`는 `show_list`보다 먼저 돈다**(logic → ui) — 그 프레임에
     /// 나간 요청(안정 대기의 만기 재요청·처음 보는 경로)을 모르므로 여기서 따로 예약한다.
-    /// ctx 신호가 아니라 값으로 돌려주는 이유는 `poll_thumbnails`와 같다(시험이 가를 수 있게)
+    /// repaint 신호가 아니라 값으로 돌려주는 이유는 `poll_thumbnails`와 같다(시험이 가를 수 있게)
     fn thumb_wakeup(&self) -> Option<Duration> {
         self.thumbs.is_pending().then_some(THUMB_POLL_INTERVAL)
     }
@@ -1235,14 +1224,14 @@ impl PanelState {
 
     /// 메뉴·단축키에서 온 탐색 명령 (FR-12).
     /// 탭 스트립·주소창 클릭과 **같은 경로**를 타므로 동작이 갈리지 않는다
-    pub fn new_tab(&mut self, ctx: &egui::Context) {
+    pub fn new_tab(&mut self, repaint: &Repaint) {
         // 새 탭은 연결을 접을 일이 없다
-        self.handle_tab(TabAction::New, ctx);
+        self.handle_tab(TabAction::New, repaint);
     }
 
     /// 활성 탭을 닫는다. 그 탭이 이 패널의 마지막 원격 탭이었으면 접어야 할 연결을 돌려준다 (FR-32)
-    pub fn close_tab(&mut self, ctx: &egui::Context) -> Option<ConnectionId> {
-        self.handle_tab(TabAction::Close(self.tabs.active_index()), ctx)
+    pub fn close_tab(&mut self, repaint: &Repaint) -> Option<ConnectionId> {
+        self.handle_tab(TabAction::Close(self.tabs.active_index()), repaint)
     }
 
     /// 그 사이트를 가리키는 원격 탭을 모두 닫는다 — 사이드바에서 사이트를 지웠을 때 (FR-29).
@@ -1254,7 +1243,7 @@ impl PanelState {
     /// 닫은 탭이 쓰던 연결은 돌려주지 않는다 — 사이트를 통째로 거두는 길이라 연결도 탭이
     /// 아니라 매니저에서 사이트로 고른다(`close_tab`은 그 반대라 연결을 돌려준다).
     /// `close_requested`도 세우지 않는다: 패널을 닫는 판단이 앱에 있어 여기서 세우면 두 번 닫는다
-    pub fn close_site_tabs(&mut self, site: SiteId, ctx: &egui::Context) -> bool {
+    pub fn close_site_tabs(&mut self, site: SiteId, repaint: &Repaint) -> bool {
         // 닫을 때마다 뒤 탭의 자리가 당겨진다 — **매번 처음부터 다시 찾는다**
         loop {
             let found = self.tabs.sources().iter().position(
@@ -1266,7 +1255,7 @@ impl PanelState {
             let was_active = index == self.tabs.active_index();
             if let CloseOutcome::Removed(_) = self.tabs.close(index) {
                 if was_active {
-                    self.switch_active_tab(ctx);
+                    self.switch_active_tab(repaint);
                 }
             } else {
                 // 이 패널에 남은 탭이 그것 하나다 — 탭 목록은 비울 수 없다
@@ -1275,26 +1264,26 @@ impl PanelState {
         }
     }
 
-    pub fn go_back(&mut self, ctx: &egui::Context) {
-        self.handle_nav(NavAction::Back, ctx);
+    pub fn go_back(&mut self, repaint: &Repaint) {
+        self.handle_nav(NavAction::Back, repaint);
     }
 
-    pub fn go_forward(&mut self, ctx: &egui::Context) {
-        self.handle_nav(NavAction::Forward, ctx);
+    pub fn go_forward(&mut self, repaint: &Repaint) {
+        self.handle_nav(NavAction::Forward, repaint);
     }
 
-    pub fn go_up(&mut self, ctx: &egui::Context) {
-        self.handle_nav(NavAction::Up, ctx);
+    pub fn go_up(&mut self, repaint: &Repaint) {
+        self.handle_nav(NavAction::Up, repaint);
     }
 
     /// 보고 있는 폴더를 다시 읽는다 — 경로도 히스토리도 그대로다.
     ///
     /// **원격 탭에서는 로컬 열거를 걸지 않는다** — 원격 목록은 연결 워커에게 다시 물어야 하고
     /// (`request_remote_list`), 그 배선은 연결 화면과 함께 들어온다(T10)
-    pub fn refresh(&mut self, ctx: &egui::Context) {
+    pub fn refresh(&mut self, repaint: &Repaint) {
         if let Some((archive, inner)) = self.tabs.active().source.zip_location() {
             let (archive, inner) = (archive.to_path_buf(), inner.to_owned());
-            self.start_zip(archive, inner, ZipNav::None, ctx);
+            self.start_zip(archive, inner, ZipNav::None, repaint);
             return;
         }
         let Some(dir) = self.tabs.active().source.local_path() else {
@@ -1303,7 +1292,7 @@ impl PanelState {
         let dir = dir.to_path_buf();
         // `F5`는 크기도 다시 잰다 — 그동안 폴더 안이 바뀌었을 수 있다 (FR-71)
         self.sizes.reset();
-        self.start_load(dir, PendingNav::None, ctx);
+        self.start_load(dir, PendingNav::None, repaint);
     }
 
     /// 읽어 낸 폴더가 새 이동(뒤로·앞으로 포함)이면 「가 본 곳」으로 남긴다 (FR-75).
@@ -1332,13 +1321,13 @@ impl PanelState {
     }
 
     /// 그 자리의 탭으로 바꾼다 (FR-75 — 팔레트에서 고른 탭). 탭 스트립 클릭과 같은 길이다
-    pub fn switch_tab(&mut self, index: usize, ctx: &egui::Context) {
-        self.handle_tab(TabAction::Switch(index), ctx);
+    pub fn switch_tab(&mut self, index: usize, repaint: &Repaint) {
+        self.handle_tab(TabAction::Switch(index), repaint);
     }
 
     /// 활성 탭에서 그 로컬 폴더로 옮긴다 (FR-75) — 주소창 이동과 같아 히스토리에 남는다
-    pub fn navigate_to(&mut self, path: PathBuf, ctx: &egui::Context) {
-        self.navigate(path, ctx);
+    pub fn navigate_to(&mut self, path: PathBuf, repaint: &Repaint) {
+        self.navigate(path, repaint);
     }
 
     /// 활성 탭이 보는 **로컬 폴더** — 원격·zip 탭이면 `None` (FR-78).
@@ -1567,9 +1556,9 @@ impl PanelState {
     ///
     /// `open_remote_tab`의 로컬 짝이며 그쪽처럼 **곧바로 읽지 않는다** — 활성 탭이 바뀌는
     /// 길이라 고치던 이름을 접어야 하고, 그 규칙은 `switch_active_tab` 하나에 있다
-    pub fn open_local_tab(&mut self, path: PathBuf, ctx: &egui::Context) {
+    pub fn open_local_tab(&mut self, path: PathBuf, repaint: &Repaint) {
         self.tabs.add(TabState::new(path));
-        self.switch_active_tab(ctx);
+        self.switch_active_tab(repaint);
     }
 
     /// 위와 같되 **원격 탭 하나만** 남긴다 — 갓 나뉘어 나온 패널에 쓴다.
@@ -1589,7 +1578,7 @@ impl PanelState {
     ///
     /// 로컬 탭에서 필터가 비지 않았을 때만 시작한다. 떠 있던 폴더 열거는 버린다 — 늦게 끝나면
     /// 검색 결과를 폴더 목록으로 덮는다
-    fn start_search(&mut self, ctx: &egui::Context) {
+    fn start_search(&mut self, repaint: &Repaint) {
         let needle = self.list.filter().to_lowercase();
         if needle.is_empty() {
             return;
@@ -1614,16 +1603,16 @@ impl PanelState {
                 show_hidden,
                 show_system,
             },
-            ctx,
+            repaint,
         );
     }
 
     /// 필터란 글자가 바뀌었다 (FR-65). 검색 결과를 보이는 중이면 검색을 접고 이 폴더를 다시
     /// 읽는다 (FR-70) — 같은 폴더라 필터는 남는다(`start_load`)
-    fn change_filter(&mut self, text: &str, ctx: &egui::Context) {
+    fn change_filter(&mut self, text: &str, repaint: &Repaint) {
         if self.list.is_searching() {
             let dir = self.dir().to_path_buf();
-            self.start_load(dir, PendingNav::None, ctx);
+            self.start_load(dir, PendingNav::None, repaint);
         }
         // 폴더를 다시 읽지 않는다 — 목록이 원본에서 그 자리에서 다시 만든다 (D1)
         self.list.set_filter(text);
@@ -1655,7 +1644,7 @@ impl PanelState {
     ///
     /// 필터는 비운다 — 남기면 옮겨 간 폴더가 걸러진 채 보인다. 그 사이 항목이 사라졌어도
     /// 폴더로 옮길 뿐 실행하지 않는다
-    fn open_search_hit(&mut self, index: usize, ctx: &egui::Context) -> Option<()> {
+    fn open_search_hit(&mut self, index: usize, repaint: &Repaint) -> Option<()> {
         let entry = self.list.entry_at(index)?;
         let root = self.list.dir().to_path_buf();
         let folder = match entry.location() {
@@ -1669,7 +1658,7 @@ impl PanelState {
         } else {
             PendingNav::Push
         };
-        self.start_load(folder, nav, ctx);
+        self.start_load(folder, nav, repaint);
         Some(())
     }
 
@@ -1720,7 +1709,7 @@ impl PanelState {
 
     /// 표시 중인 폴더에 새 폴더를 만든다 (FR-25).
     /// **원격 탭에서는 아무것도 하지 않는다** — 원격 폴더 만들기는 원격 파일 작업(T23)이 맡는다
-    pub fn new_folder(&mut self, ctx: &egui::Context) {
+    pub fn new_folder(&mut self, repaint: &Repaint) {
         let Some(dir) = self.local_dir().map(Path::to_path_buf) else {
             return;
         };
@@ -1728,12 +1717,12 @@ impl PanelState {
             dir,
             crate::i18n::panel_kind_folder(),
             create::new_folder,
-            ctx,
+            repaint,
         );
     }
 
     /// 표시 중인 폴더에 빈 텍스트 문서를 만든다 (FR-25). 원격 탭에서는 하지 않는다
-    pub fn new_file(&mut self, ctx: &egui::Context) {
+    pub fn new_file(&mut self, repaint: &Repaint) {
         let Some(dir) = self.local_dir().map(Path::to_path_buf) else {
             return;
         };
@@ -1741,7 +1730,7 @@ impl PanelState {
             dir,
             crate::i18n::panel_kind_file(),
             create::new_text_file,
-            ctx,
+            repaint,
         );
     }
 
@@ -1830,14 +1819,14 @@ impl PanelState {
     ///
     /// **감시 갱신(FR-10)도 이 길로 오지 않는다** — `poll_watch`가 `start_load`를 곧바로
     /// 불러, 폴더가 밖에서 바뀌어도 편집은 유지된다(plan Edge Case 그대로)
-    fn switch_active_tab(&mut self, ctx: &egui::Context) {
+    fn switch_active_tab(&mut self, repaint: &Repaint) {
         self.list.cancel_rename();
         // 보기 모드는 탭마다 따로다 (FR-23) — 옮겨 간 탭의 것을 세운다
         self.sync_tab_view_mode();
         // 탭이 바뀌면 필터를 비운다 (D2) — 옮겨 간 탭의 폴더에 옛 필터가 걸린 채로 보이면
         // 그 폴더가 비어 보이고 사용자는 이유를 알 수 없다
         self.list.set_filter("");
-        self.reload_active_tab(ctx);
+        self.reload_active_tab(repaint);
     }
 
     /// 활성 탭이 보는 곳을 다시 읽는다 (F-7 3라운드 B1).
@@ -1851,17 +1840,17 @@ impl PanelState {
     /// `switch_active_tab`을 거쳐 고치던 이름을 접고, 표시 규칙(숨김·시스템)이 바뀌어
     /// 같은 탭을 다시 읽는 `apply_display_rules`는 이 함수를 곧바로 불러 편집을 그대로 둔다.
     /// **이 함수 자체는 편집을 건드리지 않는다** — 그 판정은 부르는 쪽에 있다
-    fn reload_active_tab(&mut self, ctx: &egui::Context) {
+    fn reload_active_tab(&mut self, repaint: &Repaint) {
         if let Some((archive, inner)) = self.tabs.active().source.zip_location() {
             let (archive, inner) = (archive.to_path_buf(), inner.to_owned());
-            self.start_zip(archive, inner, ZipNav::None, ctx);
+            self.start_zip(archive, inner, ZipNav::None, repaint);
             return;
         }
         self.abandon_zip_load();
         match self.tabs.active().source.local_path() {
             Some(path) => {
                 let path = path.to_path_buf();
-                self.start_load(path, PendingNav::None, ctx);
+                self.start_load(path, PendingNav::None, repaint);
             }
             None => {
                 // 원격은 연결을 아는 앱이 청한다 — 여기서는 깃발만 세운다.
@@ -2042,7 +2031,7 @@ impl PanelState {
     /// 갱신되지만, `DirWatcher`는 폴더 열기에 실패해도 조용히 끝나 그 실패가 밖으로 드러나지
     /// 않는다 — 감시 객체가 있다는 것만으로 통지를 믿으면, 감시가 죽은 위치에서 방금 만든
     /// 항목이 목록에 나타나지 않는다. 재열거 한 번이 그 침묵보다 싸다
-    fn poll_create(&mut self, ctx: &egui::Context) {
+    fn poll_create(&mut self, repaint: &Repaint) {
         let Some((kind, result)) = self.create.poll() else {
             return;
         };
@@ -2053,7 +2042,7 @@ impl PanelState {
                 // 다시 읽으면 빈 경로를 열거하게 된다. 로컬 탭일 때만 다시 읽는다
                 if let Some(dir) = self.tabs.active().source.local_path() {
                     let dir = dir.to_path_buf();
-                    self.start_load(dir, PendingNav::None, ctx);
+                    self.start_load(dir, PendingNav::None, repaint);
                 }
             }
             Err(error) => {
@@ -2066,13 +2055,13 @@ impl PanelState {
     ///
     /// 닫힌 탭이 쓰던 연결을 **이 패널에서 아무도 쓰지 않게 되면** 그 연결 식별자를 돌려준다 —
     /// 실제로 접는 것은 연결을 쥔 앱의 몫이다 (FR-32)
-    fn handle_tab(&mut self, action: TabAction, ctx: &egui::Context) -> Option<ConnectionId> {
+    fn handle_tab(&mut self, action: TabAction, repaint: &Repaint) -> Option<ConnectionId> {
         match action {
             TabAction::Switch(index) => {
                 if self.tabs.switch(index) {
                     // 탭마다 소스가 다르므로 전환하면 그 탭의 것을 다시 읽는다.
                     // 히스토리는 이미 그 탭의 것이라 손대지 않는다
-                    self.switch_active_tab(ctx);
+                    self.switch_active_tab(repaint);
                 }
             }
             TabAction::Close(index) => {
@@ -2089,7 +2078,7 @@ impl PanelState {
                     });
                 if let CloseOutcome::Removed(_) = self.tabs.close(index) {
                     if was_active {
-                        self.switch_active_tab(ctx);
+                        self.switch_active_tab(repaint);
                     }
                     // 이 패널의 마지막 원격 탭이었으면 연결을 접는다 (FR-32·README §3)
                     if let Some(conn) = closing
@@ -2120,14 +2109,14 @@ impl PanelState {
                 self.tabs.add(TabState::new(path));
                 // `start_load`를 곧바로 부르지 않는다 — 새 탭도 **활성 탭이 바뀌는 길**이라
                 // 고치던 이름을 접어야 하고, 그 규칙은 이 함수 하나에 있다
-                self.switch_active_tab(ctx);
+                self.switch_active_tab(repaint);
             }
         }
         None
     }
 
     /// 주소창에서 올라온 탐색 요청 처리
-    fn handle_nav(&mut self, action: NavAction, ctx: &egui::Context) {
+    fn handle_nav(&mut self, action: NavAction, repaint: &Repaint) {
         match action {
             // 뒤로·앞으로는 소스로 갈린다 — 로컬은 열거가 성공한 뒤에 커서를 옮기고(pending-커밋),
             // 원격은 옮기고 나서 조회를 청한다(낙관적). 대상을 고르는 `peek`은 양쪽이 같다
@@ -2136,10 +2125,10 @@ impl PanelState {
                 match (tab.source.zip_location(), tab.zip_history.peek_back()) {
                     (Some((archive, _)), Some(inner)) => {
                         let (archive, inner) = (archive.to_path_buf(), inner.clone());
-                        self.start_zip(archive, inner, ZipNav::Back, ctx);
+                        self.start_zip(archive, inner, ZipNav::Back, repaint);
                     }
                     // zip 히스토리의 맨 앞이면 zip 이 있는 폴더로 나온다 (FR-78)
-                    _ => self.leave_zip(ctx),
+                    _ => self.leave_zip(repaint),
                 }
             }
             NavAction::Forward if self.tabs.active().source.zip_location().is_some() => {
@@ -2148,7 +2137,7 @@ impl PanelState {
                     (tab.source.zip_location(), tab.zip_history.peek_forward())
                 {
                     let (archive, inner) = (archive.to_path_buf(), inner.clone());
-                    self.start_zip(archive, inner, ZipNav::Forward, ctx);
+                    self.start_zip(archive, inner, ZipNav::Forward, repaint);
                 }
             }
             NavAction::Back => {
@@ -2157,7 +2146,7 @@ impl PanelState {
                         self.move_remote(path, RemoteNav::Back);
                     }
                 } else if let Some(path) = self.tabs.active().history.peek_back().cloned() {
-                    self.start_load(path, PendingNav::Back, ctx);
+                    self.start_load(path, PendingNav::Back, repaint);
                 }
             }
             NavAction::Forward => {
@@ -2166,13 +2155,13 @@ impl PanelState {
                         self.move_remote(path, RemoteNav::Forward);
                     }
                 } else if let Some(path) = self.tabs.active().history.peek_forward().cloned() {
-                    self.start_load(path, PendingNav::Forward, ctx);
+                    self.start_load(path, PendingNav::Forward, repaint);
                 }
             }
             NavAction::Up => match &self.tabs.active().source {
                 TabSource::Local(path) => {
                     if let Some(parent) = path.parent().map(PathBuf::from) {
-                        self.navigate(parent, ctx);
+                        self.navigate(parent, repaint);
                     }
                 }
                 // 원격은 원격 경로로 올라간다. **루트에서는 그대로 머문다** — `parent()`가
@@ -2182,9 +2171,9 @@ impl PanelState {
                         self.set_remote_path(parent);
                     }
                 }
-                TabSource::Zip { .. } => self.zip_up(ctx),
+                TabSource::Zip { .. } => self.zip_up(repaint),
             },
-            NavAction::Goto(path) => self.navigate(path, ctx),
+            NavAction::Goto(path) => self.navigate(path, repaint),
             // 주소로 여는 일은 앱이 한다 — 여기서는 값만 받아 둔다
             NavAction::GotoRemote(url) => self.pending_remote_url = Some(url),
             // 같은 서버 안 이동은 폴더를 더블클릭한 것과 같은 길로 간다 —
@@ -2240,7 +2229,7 @@ impl PanelState {
     fn handle_list_action(
         &mut self,
         action: FileListAction,
-        ctx: &egui::Context,
+        repaint: &Repaint,
     ) -> Option<MenuRequest> {
         match action {
             FileListAction::None => None,
@@ -2252,7 +2241,7 @@ impl PanelState {
                     return None;
                 }
                 if self.list.is_searching() {
-                    self.open_search_hit(index, ctx);
+                    self.open_search_hit(index, repaint);
                     return None;
                 }
                 // zip 안 — 폴더면 그 안으로, `..` 면 위로, 파일은 아무것도 하지 않는다(임시로
@@ -2260,7 +2249,7 @@ impl PanelState {
                 if let Some((archive, inner)) = self.tabs.active().source.zip_location() {
                     let entry = self.list.zip_at(index)?;
                     if entry.is_parent() {
-                        self.zip_up(ctx);
+                        self.zip_up(repaint);
                     } else if entry.is_dir {
                         let name = entry.name_string();
                         let target = if inner.is_empty() {
@@ -2269,7 +2258,7 @@ impl PanelState {
                             format!("{inner}/{name}")
                         };
                         let archive = archive.to_path_buf();
-                        self.start_zip(archive, target, ZipNav::Push, ctx);
+                        self.start_zip(archive, target, ZipNav::Push, repaint);
                     }
                     return None;
                 }
@@ -2279,15 +2268,15 @@ impl PanelState {
                 // 그 경로가 정리되지 않은 채 주소창·히스토리에 그대로 남기 때문이다
                 if entry.is_parent() {
                     let parent = dir.parent()?.to_path_buf();
-                    self.navigate(parent, ctx);
+                    self.navigate(parent, repaint);
                     return None;
                 }
                 let target = entry.path_in(dir);
                 if entry.is_dir {
-                    self.navigate(target, ctx);
+                    self.navigate(target, repaint);
                 } else if crate::fs::zip_archive::is_zip_name(&entry.name_string()) {
                     // zip 은 폴더처럼 읽기 전용으로 들어간다 — 연결 프로그램은 우클릭 메뉴에 남는다
-                    self.start_zip(target, String::new(), ZipNav::Enter, ctx);
+                    self.start_zip(target, String::new(), ZipNav::Enter, repaint);
                 } else {
                     shell_host::execute(&target);
                 }
@@ -2313,7 +2302,7 @@ impl PanelState {
                 }
                 // 셸 메뉴는 로컬 전용이다 (D21) — 원격 목록의 우클릭은 자체 메뉴가 받는다
                 let Some(folder) = self.tabs.active().source.local_path() else {
-                    self.remote_menu_at = Some(pos);
+                    self.remote_menu_at = Some(crate::ui::egui_view::point(pos));
                     return None;
                 };
                 let (folder, items, dirs) =
@@ -2322,7 +2311,7 @@ impl PanelState {
                     folder,
                     items,
                     dirs,
-                    pos,
+                    pos: crate::ui::egui_view::point(pos),
                 })
             }
             // 이 갈래는 메뉴가 아니라 이름 바꾸기라 `handle_list_action`이 돌려주는 값에
@@ -2340,7 +2329,7 @@ impl PanelState {
     /// 숨김·시스템 설정이 **바뀐 프레임에는 폴더를 다시 읽는다** — 목록이 원본을 쥐게 된
     /// 지금은 다시 읽지 않고도 되돌릴 수 있으나, 그 경로로 갈아 끼우는 것은 별개 변경이다
     /// (`FileListView::set_hidden_rules` 주석)
-    pub fn apply_display_rules(&mut self, display: DisplayRules, ctx: &egui::Context) {
+    pub fn apply_display_rules(&mut self, display: DisplayRules, repaint: &Repaint) {
         self.list.set_show_extensions(display.show_extensions);
         // 트리도 같은 값을 받는다 — 목록에서만 사라지면 설정이 반만 듣는 것처럼 보인다
         self.tree
@@ -2349,215 +2338,13 @@ impl PanelState {
             .list
             .set_hidden_rules(display.show_hidden, display.show_system)
         {
-            self.reload_active_tab(ctx);
+            self.reload_active_tab(repaint);
         }
     }
 
     /// 이 패널에서 마지막으로 조작이 있었던 시각 (FR-67 · D10) — 자동 재조회가 본다
     pub fn last_input_at(&self) -> f64 {
         self.last_input_at
-    }
-
-    /// 이 패널을 지금 쓰고 있는지 재 둔다 (FR-67 · D10).
-    ///
-    /// **이 패널 위의 누름·스크롤과, 어디서 왔든 글쇠 입력을 함께 센다** — egui는 글쇠가
-    /// 어느 패널의 것인지 알려 주지 않는다. 넉넉히 세는 쪽이 안전하다: 이 값은 재조회를
-    /// **한 주기 미루는** 데만 쓰여 과하게 세면 목록이 조금 늦게 갱신될 뿐이다.
-    ///
-    /// **마우스가 지나가는 것만으로는 세지 않는다** — 읽느라 커서를 올려 둔 것뿐인데
-    /// 갱신이 영영 멎으면 자동 갱신이 있으나 마나가 된다
-    fn note_input(&mut self, ui: &egui::Ui) {
-        let rect = ui.max_rect();
-        let (now, touched) = ui.ctx().input(|input| {
-            let over = input
-                .pointer
-                .interact_pos()
-                .is_some_and(|at| rect.contains(at));
-            let pointer =
-                over && (input.pointer.any_down() || input.smooth_scroll_delta != egui::Vec2::ZERO);
-            let typed = input.events.iter().any(|event| {
-                matches!(
-                    event,
-                    egui::Event::Key { pressed: true, .. } | egui::Event::Text(_)
-                )
-            });
-            (input.time, pointer || typed)
-        });
-        if touched {
-            self.last_input_at = now;
-        }
-    }
-
-    /// 패널 하나를 그리고 이번 프레임의 조작을 처리한다.
-    /// 세로 구성은 탭 스트립 / 주소창 / 상태 줄 / (폴더 트리 | 파일 목록)이며,
-    /// 트리를 숨기면 목록이 그 폭까지 차지한다 (FR-9).
-    ///
-    /// 셸 메뉴 요청과 분할 요청은 실행하지 않고 반환한다 — 셸 메뉴는 모달이라 그리기가 끝난 뒤에
-    /// 띄워야 하고, 분할은 트리를 바꾸므로 이 패널을 그리는 도중에 할 수 없다
-    // 인자가 여덟인 이유는 `show_layout`과 같다 — 그리기에 필요한 자원과 앱이 정한 규칙이
-    // 그만큼이고, 묶어 넘기면 여기서 다시 풀어야 한다
-    #[allow(clippy::too_many_arguments)]
-    pub fn show(
-        &mut self,
-        ui: &mut egui::Ui,
-        ctx: &egui::Context,
-        icons: &mut IconCache,
-        textures: &mut IconTextures,
-        remote: RemoteView<'_>,
-        menu_state: PanelMenuState,
-        targets: TransferTargets,
-        favorites: &[FavoriteEntry],
-        drives: &[DriveRow],
-    ) -> PanelOutcome {
-        self.note_input(ui);
-        let strip = crate::ui::tabs::show_tab_strip(ui, &self.tabs, remote, menu_state, targets);
-        let tab = self.tabs.active();
-        // 주소 스트립은 로컬·원격이 같은 부품이다 (FR-31) — 갈리는 것은 가리키는 곳과
-        // 그 탭의 히스토리뿐이라, 그 둘만 소스에 맞춰 골라 넘긴다
-        let (target, can_back, can_forward) = match &tab.source {
-            TabSource::Local(path) => (
-                AddressTarget::Local(path.as_path()),
-                tab.history.can_back(),
-                tab.history.can_forward(),
-            ),
-            TabSource::Remote { path, .. } => (
-                AddressTarget::Remote(path),
-                tab.remote_history.can_back(),
-                tab.remote_history.can_forward(),
-            ),
-            // zip 뿌리에서도 뒤로 갈 수 있다 — zip 이 있는 폴더로 나온다 (FR-78)
-            TabSource::Zip { archive, inner } => (
-                AddressTarget::Zip { archive, inner },
-                true,
-                tab.zip_history.can_forward(),
-            ),
-        };
-        let address = self
-            .address
-            .show(ui, target, can_back, can_forward, self.list.filter());
-        let nav = address.nav;
-        if let Some(text) = address.filter {
-            self.change_filter(&text, ctx);
-        }
-        if address.filter_submitted {
-            self.start_search(ctx);
-        }
-
-        // 상태 줄은 트리 위까지 걸쳐 **패널 전폭**을 쓴다 — 트리 토글이 자기가 여는 트리
-        // 위쪽에 서야 무엇을 여는 버튼인지 읽힌다 (2026-08-16 사용자 결정).
-        // 연결되지 않은 원격 탭은 항목 수를 모른다 (인벤토리 #95)
-        let connected = !matches!(
-            &self.tabs.active().source,
-            TabSource::Remote { phase, .. } if *phase != TabPhase::Ok
-        );
-        self.show_status_bar(ui, connected);
-        ui.separator();
-
-        // 트리는 상태 줄 아래 좌측 고정폭을 차지한다.
-        // 여기서 나뉘므로 트리와 목록은 저절로 같은 높이에서 시작한다
-        let area = ui.available_rect_before_wrap();
-        let split_x = area.left() + TREE_WIDTH.min(area.width());
-        let mut tree_outcome = None;
-        let content = if self.tree_visible {
-            let tree_rect = egui::Rect::from_min_max(area.min, egui::pos2(split_x, area.bottom()));
-            ui.painter().rect_filled(tree_rect, 0.0, theme::SURFACE_BG);
-            ui.painter().vline(
-                split_x,
-                area.y_range(),
-                egui::Stroke::new(TREE_BORDER, theme::TREE_LINE),
-            );
-            // 원격 탭이면 지금 보는 곳의 최상단을 뿌리로 삼는다 (#94 — 툴팁도 함께 갈린다)
-            let source = match self.remote_tree_root() {
-                Some((conn, root)) => TreeSource::Remote {
-                    conn,
-                    root,
-                    cache: remote.tree,
-                },
-                None => TreeSource::Local,
-            };
-            tree_outcome = ui
-                .scope_builder(
-                    // 이름을 붙이지 않으면 형제 영역과 같은 id를 갖게 되고, 그 안의 위젯 id까지
-                    // 함께 겹친다(egui는 이름 없는 하위 영역에 전부 같은 이름을 준다)
-                    egui::UiBuilder::new()
-                        .id_salt("tree")
-                        .max_rect(tree_rect.shrink(TREE_PAD)),
-                    |ui| {
-                        ui.set_clip_rect(tree_rect);
-                        self.tree
-                            .show(ui, source, favorites, drives, icons, textures)
-                    },
-                )
-                .inner
-                .into();
-            egui::Rect::from_min_max(egui::pos2(split_x + TREE_BORDER, area.top()), area.max)
-        } else {
-            // 트리를 감추면 그 코드가 통째로 건너뛰어져 우클릭 메뉴가 스스로 닫히지 못한다 —
-            // 여기서 비우지 않으면 다시 켤 때 옛 메뉴가 그대로 떠 있다 (FR-56)
-            self.tree.close_menu();
-            area
-        };
-        let (action, remote_action, drop, remote_menu) = ui
-            .scope_builder(
-                egui::UiBuilder::new().id_salt("content").max_rect(content),
-                |ui| {
-                    ui.set_clip_rect(content);
-                    self.show_content(ui, icons, textures, remote, targets)
-                },
-            )
-            .inner;
-
-        // 탭·탐색은 여기서 바로 처리해도 된다(모달이 없다). 셸 메뉴만 호출부로 올려보낸다
-        let mut tree_requests = Vec::new();
-        let mut favorite = None;
-        if let Some(outcome) = tree_outcome {
-            // 즐겨찾기 목록은 앱이 하나만 들고 있으므로 조작은 값으로 올려보낸다
-            favorite = outcome.favorite;
-            match outcome.chosen {
-                // 트리에서 고른 폴더로 목록이 이동한다 (Acceptance ⑤)
-                Some(TreeChoice::Local(path)) => self.navigate(path, ctx),
-                Some(TreeChoice::Remote(path)) => self.navigate_remote(path),
-                None => {}
-            }
-            for request in outcome.requests {
-                match request {
-                    // 로컬 열거는 트리가 직접 워커를 띄운다 — 연결이 필요 없다
-                    TreeRequest::Local(path) => self.tree.start_local_load(path, ctx),
-                    // 원격은 앱이 보낸다 — 연결을 아는 것은 앱이다
-                    remote => tree_requests.push(remote),
-                }
-            }
-        }
-        let closed_conn = strip
-            .tab
-            .and_then(|tab_action| self.handle_tab(tab_action, ctx));
-        if let Some(nav) = nav {
-            self.handle_nav(nav, ctx);
-        }
-        // 확정된 이름은 메뉴 요청과 갈래가 달라 먼저 꺼낸다 — 한 프레임에 둘이 함께
-        // 일어나지 않으므로(편집 중에는 우클릭 메뉴가 열리지 않는다) 순서는 문제되지 않는다
-        let rename = self.take_rename(&action);
-        PanelOutcome {
-            rename,
-            menu: self.handle_list_action(action, ctx),
-            // 드롭다운·드롭존에서 고른 사이트는 명령으로 올려 보낸다 —
-            // 새 탭 생성·연결은 앱이 한다 (T13 착지 규약).
-            // 마지막 탭을 닫은 프레임에는 패널 닫기가 우선이다 — 그 패널은 사라진다
-            command: if std::mem::take(&mut self.close_requested) {
-                Some(Command::ClosePanel)
-            } else {
-                strip.open_site.map(Command::OpenSiteTab).or(strip.command)
-            },
-            remote: remote_action,
-            remote_url: self.pending_remote_url.take(),
-            closed_conn,
-            drop,
-            remote_menu,
-            favorite,
-            tree_requests,
-            drive_observed: self.observed_drive.take(),
-            created: self.created.take(),
-        }
     }
 
     /// 원격 트리의 뿌리 — 활성 탭이 연결된 원격일 때만 있다.
@@ -2591,167 +2378,6 @@ impl PanelState {
         }
     }
 
-    /// 패널 상태 줄 — 트리 토글·보기 버튼·진행 상황과 항목 수를 **패널 전폭**에 둔다.
-    ///
-    /// 트리 위가 아니라 트리를 포함한 폭을 쓰는 이유는, 토글이 여는 것이 왼쪽 트리라서
-    /// 버튼이 그 트리 위쪽에 있어야 무엇을 여는지 읽히기 때문이다 (2026-08-16 사용자 결정)
-    fn show_status_bar(&mut self, ui: &mut egui::Ui, connected: bool) {
-        // 클로저 밖에서 정한다 — `Sides`의 클로저가 `self`를 통째로 빌린다 (인벤토리 #94)
-        let tree_tip = self.tree_toggle_tooltip();
-        let current_view = self.view_mode();
-        // 보기 팝업에서 고른 모드 — `Sides` 클로저가 끝난 뒤 적용한다(아래 토글 주석과 같은 이유)
-        let mut picked_view = None;
-        // 왼쪽에 트리 토글·보기 버튼·진행 상황, 오른쪽 끝에 항목 수를 둔다 (사용자 요청 7).
-        // `Sides`는 오른쪽 것을 먼저 자리잡게 하므로, 오류 문구가 길어져도 항목 수가 밀리지 않는다
-        egui::Sides::new().show(
-            ui,
-            |ui| {
-                if ui
-                    .selectable_label(self.tree_visible, TREE_TOGGLE_ICON)
-                    .on_hover_text(tree_tip)
-                    .clicked()
-                {
-                    // `Sides` 클로저 안이라 `&mut self` 메서드를 부를 수 없어 필드를 직접 뒤집는다.
-                    // 토글 진입점이 이 버튼 하나뿐이라 규칙이 흩어질 여지도 없다
-                    self.tree_visible = !self.tree_visible;
-                }
-                // 보기 모드 전환의 진입점 (FR-23) — 트리 토글 바로 오른쪽에 선다(2026-09-29 사용자 요청)
-                let view_button = ui
-                    .selectable_label(false, VIEW_MODE_ICON)
-                    .on_hover_text(crate::i18n::menu_view());
-                egui::Popup::menu(&view_button).show(|ui| {
-                    theme::menu_style(ui);
-                    crate::ui::menu::view_items(ui, current_view, &mut picked_view);
-                });
-                if self.load.is_loading() || self.zip_load.is_loading() {
-                    ui.spinner();
-                    ui.colored_label(theme::TEXT_MUTED, crate::i18n::tree_loading());
-                }
-                if self.search.is_running() {
-                    ui.spinner();
-                    ui.colored_label(theme::TEXT_MUTED, crate::i18n::search_running());
-                } else if self.list.is_searching() && self.search.truncated() {
-                    ui.colored_label(
-                        theme::TEXT_MUTED,
-                        crate::i18n::dynamic::search_truncated(workers::SEARCH_LIMIT),
-                    );
-                }
-                if !self.status.is_empty() {
-                    ui.colored_label(theme::TEXT_MUTED, &self.status);
-                }
-                // 비교 중이면 그 요약 — 같은 폴더면 칠할 것이 없어 켜졌는지 알 수 없다 (FR-79)
-                if let Some((only, differs)) = self.list.compare_counts() {
-                    ui.colored_label(
-                        theme::TEXT_MUTED,
-                        crate::i18n::dynamic::compare_summary(only, differs),
-                    );
-                }
-            },
-            |ui| {
-                // 오른쪽 경계에 붙지 않게 띄운다 (2026-08-16 사용자 요청) —
-                // 이 클로저는 오른쪽에서 왼쪽으로 쌓이므로 먼저 넣은 공백이 바깥 여백이 된다
-                ui.add_space(COUNT_RIGHT_PAD);
-                if !connected {
-                    // 연결되지 않은 원격 패널은 항목 수를 모른다 — 0으로 보이면
-                    // "빈 폴더"라는 없는 말을 하게 된다 (인벤토리 #95)
-                    ui.colored_label(theme::TEXT_MUTED, remote_states::UNKNOWN_COUNT);
-                } else if !self.load.is_loading() {
-                    // 읽는 중에는 세지 않는다 — 이전 폴더의 수가 남아 새 폴더의 것처럼 보인다.
-                    // 고른 것이 있으면 그 수와 파일 크기 합을 대신 보인다 (FR-72)
-                    let text = match self.list.selection_summary() {
-                        Some((count, bytes)) => crate::i18n::dynamic::selection_summary(
-                            count,
-                            &crate::panel::file_list::format_size(bytes),
-                        ),
-                        None => {
-                            let (dirs, files) = self.list.counts();
-                            crate::i18n::dynamic::item_counts(dirs, files)
-                        }
-                    };
-                    ui.colored_label(theme::TEXT_MUTED, text);
-                }
-            },
-        );
-        if let Some(mode) = picked_view {
-            self.set_view_mode(mode);
-        }
-    }
-
-    /// 상태 줄 아래의 본문 — 트리 오른쪽 자리를 채운다.
-    ///
-    /// 원격 탭의 본문은 **연결 단계에 따라 통째로 달라진다**(README §4·§5) — 아직 연결하지
-    /// 않았으면 안내 문구(또는 `다시 연결`), 연결 중이면 자리 표시 막대, 실패했으면 사유와 조치,
-    /// 연결됐으면 로컬과 같은 파일 목록이다
-    fn show_content(
-        &mut self,
-        ui: &mut egui::Ui,
-        icons: &mut IconCache,
-        textures: &mut IconTextures,
-        remote: RemoteView<'_>,
-        targets: TransferTargets,
-    ) -> ContentOutcome {
-        // 단계를 먼저 떼어 둔다 — 아래에서 목록(`&mut self.list`)을 그리는 동안 탭을 빌릴 수 없다
-        let phase = match &self.tabs.active().source {
-            TabSource::Remote { phase, .. } => Some(phase.clone()),
-            TabSource::Local(_) | TabSource::Zip { .. } => None,
-        };
-        // 붙을 곳을 아는 탭인가 — 세션에서 되살아난 탭은 사이트를 알고 연결만 없다.
-        // 사이트가 지워졌으면 알 수 없으므로 종전 안내를 그대로 보인다
-        let site_known = matches!(
-            &self.tabs.active().source,
-            TabSource::Remote { site, .. } if remote.sites.get(*site).is_some()
-        );
-        match phase {
-            Some(TabPhase::New) => {
-                let action = if site_known {
-                    remote_states::show_reconnect(ui).then_some(RemoteAction::Reconnect)
-                } else {
-                    remote_states::show_empty(ui);
-                    None
-                };
-                (FileListAction::None, action, None, None)
-            }
-            Some(TabPhase::Connecting) => {
-                // 취소는 자리 표시 막대 **위** 오른쪽에 둔다 (원본 `:223-228`의 상태 줄)
-                let cancelled = ui
-                    .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        remote_states::show_cancel(ui)
-                    })
-                    .inner;
-                remote_states::show_skeleton(ui);
-                (
-                    FileListAction::None,
-                    cancelled.then_some(RemoteAction::CancelConnect),
-                    None,
-                    None,
-                )
-            }
-            Some(TabPhase::Error { message, kind }) => {
-                let action =
-                    remote_states::show_failed(ui, &message, kind).map(|chosen| match chosen {
-                        FailedAction::Retry => RemoteAction::Retry,
-                        FailedAction::OpenSettings => RemoteAction::OpenSettings,
-                        FailedAction::ViewLog => RemoteAction::ViewLog,
-                    });
-                (FileListAction::None, action, None, None)
-            }
-            // 아직 아무것도 읽지 못한 채 읽는 중이면 목록 자리에 자리표시를 세운다 —
-            // 빈칸을 보이면 "빈 폴더"라는 없는 말을 하게 되고, 시작 직후에는 그 빈칸이
-            // 목록으로 바뀌는 것이 깜빡임으로 보인다(2026-08-14 사용자 보고)
-            Some(TabPhase::Ok) | None if self.shows_loading_placeholder() => {
-                remote_states::show_skeleton(ui);
-                (FileListAction::None, None, None, None)
-            }
-            // 연결된 원격 탭은 로컬과 **같은 목록 부품**으로 그린다 (T8)
-            Some(TabPhase::Ok) | None => {
-                let (action, drop) = self.show_list(ui, icons, textures);
-                // 메뉴는 목록을 그린 **뒤에** 띄운다 — 먼저 그리면 목록이 그 위를 덮는다
-                let menu = self.show_remote_menu(ui, phase == Some(TabPhase::Ok), targets);
-                (action, None, drop, menu)
-            }
-        }
-    }
-
     /// 지금 보고 있는 곳이 **읽지 못한 그 폴더**면 목록 자리에 적을 말.
     ///
     /// 깃발이 아니라 경로로 견주므로, 탭을 옮기거나 원격을 보는 동안에는 저절로 꺼진다
@@ -2760,157 +2386,6 @@ impl PanelState {
             (Some((blocked, reason)), Some(here)) if blocked == here => Some(reason.hint()),
             _ => None,
         }
-    }
-
-    /// 파일 목록 본문 — 로컬 탭과 연결된 원격 탭이 함께 쓴다.
-    ///
-    /// 목록 위에서 시작한 끌기와 이 목록에 놓인 드롭도 여기서 다룬다 (FR-38) —
-    /// 두 쪽 다 "지금 이 탭이 어디를 보고 있는가"를 알아야 해서 목록 부품이 아니라 패널의 몫이다
-    fn show_list(
-        &mut self,
-        ui: &mut egui::Ui,
-        icons: &mut IconCache,
-        textures: &mut IconTextures,
-    ) -> (FileListAction, Option<DropOutcome>) {
-        // 이번 프레임에 화면에 보인 파일들을 받는다. `request`는 아직 없으면 만들라고
-        // 시키고, 이미 있으면 최근 사용으로 올린다 — 보이는 썸네일이 축출되지 않게 하는
-        // 유일한 지점이다(그리기는 텍스처만 보고 픽셀 캐시를 건드리지 않는다)
-        let mut visible = Vec::new();
-        let list_rect = ui.available_rect_before_wrap();
-        let mut sizes = DirSizes {
-            known: self.sizes.known(),
-            wanted: Vec::new(),
-        };
-        let interaction = self.list.show(
-            ui,
-            icons,
-            textures,
-            &self.thumb_textures,
-            &mut visible,
-            &mut sizes,
-        );
-        // 보이는 폴더 행 중 크기를 모르는 것만 요청한다 (FR-71)
-        let wanted = sizes.wanted;
-        self.sizes.request(wanted, ui.ctx());
-        // 도장이 바뀐 파일(같은 이름의 새 내용)은 `request`가 다시 만든다
-        for (path, stamp) in visible {
-            self.thumbs.request(&path, stamp);
-        }
-        if let Some(delay) = self.thumb_wakeup() {
-            ui.ctx().request_repaint_after(delay);
-        }
-        // 다 읽었는데 아무것도 없으면 그 사실을 적는다 (2026-08-16 검토).
-        // **목록을 대신 그리지 않고 그 위에 얹는다** — 목록 자리가 그대로 있어야
-        // 빈 폴더에 파일을 끌어다 놓을 수 있다.
-        // 세는 것은 `counts()`다 — `..` 줄은 항목이 아니라 거기에 들지 않는다
-        if self.list.counts() == (0, 0) && !self.load.is_loading() {
-            // 비어 있어서인지 읽지 못해서인지, 읽지 못했다면 왜인지를 갈라 적는다
-            // (2026-08-16·2026-08-17 사용자 요청)
-            let hint = self
-                .blocked_hint()
-                .unwrap_or_else(crate::i18n::list_empty_folder);
-            ui.painter().text(
-                egui::pos2(
-                    list_rect.center().x,
-                    list_rect.top() + empty_hint_top(self.list.view_mode()),
-                ),
-                egui::Align2::CENTER_TOP,
-                hint,
-                egui::FontId::proportional(EMPTY_HINT_FONT_PX),
-                theme::TEXT_MUTED,
-            );
-        }
-
-        // 끌기 시작 — 무엇을 싣는지는 지금 보고 있는 곳이 정한다
-        let started = interaction.drag_started.map(|index| {
-            let source = &self.tabs.active().source;
-            let remote_dir = source.remote_path().cloned();
-            let source_site = match source {
-                TabSource::Remote { site, .. } => Some(*site),
-                TabSource::Local(_) | TabSource::Zip { .. } => None,
-            };
-            (
-                self.list.drag_items(index, remote_dir.as_ref()),
-                source_site,
-            )
-        });
-        // 커서를 따라오는 그림의 수명은 `drag_preview::next_item`이 쥔다 (FR-38 — plan D10).
-        // **페이로드를 세우기 전에** 부르므로 시작 프레임의 `has_payload`는 거짓인데,
-        // 그 함수가 시작 신호를 먼저 보므로 이번 프레임의 그림이 버려지지 않는다
-        self.drag_preview = drag_preview::next_item(
-            self.drag_preview.take(),
-            started.as_ref().map(|(items, _)| items.as_slice()),
-            egui::DragAndDrop::has_payload_of_type::<FileDrag>(ui.ctx()),
-        );
-        if let Some((items, source_site)) = started
-            && !items.is_empty()
-        {
-            egui::DragAndDrop::set_payload(ui.ctx(), FileDrag { items, source_site });
-        }
-        if let Some(item) = &self.drag_preview {
-            drag_preview::show(ui.ctx(), icons, textures, &self.thumb_textures, item);
-        }
-
-        // 드롭 — 이 목록 위에서 손을 놓았는가
-        let drop = self.take_drop(ui, list_rect);
-        (interaction.action, drop)
-    }
-
-    /// 원격 목록의 우클릭 메뉴를 그린다 (FR-39).
-    ///
-    /// 고른 것과 **그때의 대상 경로들**을 함께 올린다 — 대화가 뜨는 동안 선택이 바뀔 수 있어,
-    /// 나중에 다시 읽으면 사용자가 고른 것과 다른 항목에 명령이 갈 수 있다
-    fn show_remote_menu(
-        &mut self,
-        ui: &mut egui::Ui,
-        connected: bool,
-        targets: TransferTargets,
-    ) -> Option<RemoteMenuPick> {
-        let at = self.remote_menu_at?;
-        if !self.is_remote() {
-            // 원격 탭이 아니면 열 메뉴가 없다 — 요청도 함께 지운다
-            self.remote_menu_at = None;
-            return None;
-        }
-        // 단축키 라우팅(`ui::app::remote::route_to_remote`)과 **같은 함수**로 대상을 고른다 —
-        // 두 길이 각자 고르면 메뉴와 단축키가 다른 항목에 명령을 걸 수 있다(품질 리뷰 S1)
-        let picked = self.selected_remote();
-        let mut chosen = None;
-        // 창 가장자리에서 눌러도 메뉴가 밖으로 넘어가지 않게 안으로 당긴다 — 셸 메뉴는
-        // OS가 해 주는 일이라(D21) 우리가 그리는 이쪽에서는 직접 해야 한다 (quality 리뷰 m1)
-        let viewport = ui.ctx().input(|input| input.viewport_rect());
-        let at = clamp_menu_pos(viewport, at, remote_menu::menu_size(ui.style()));
-        let response = egui::Area::new(ui.id().with("원격 메뉴"))
-            .order(egui::Order::Foreground)
-            .fixed_pos(at)
-            .show(ui.ctx(), |ui| {
-                // 모서리는 적지 않는다 — `Frame::menu`가 테마의 공통 값을 읽는다
-                // (`theme::MENU_CORNER_RADIUS`)
-                egui::Frame::menu(ui.style())
-                    .fill(theme::SURFACE_BG)
-                    .stroke(egui::Stroke::new(
-                        theme::MENU_FRAME_STROKE,
-                        theme::PANE_BORDER,
-                    ))
-                    .show(ui, |ui| {
-                        chosen =
-                            remote_menu::show_remote_menu(ui, picked.len(), connected, targets);
-                    });
-            })
-            .response;
-        // 바깥을 누르거나 Esc면 닫는다 — 메뉴가 화면에 눌어붙지 않게 한다
-        let outside = ui.input(|input| {
-            input.pointer.any_click()
-                && input
-                    .pointer
-                    .interact_pos()
-                    .is_none_or(|pos| !response.rect.contains(pos))
-        });
-        let escape = ui.input(|input| input.key_pressed(egui::Key::Escape));
-        if chosen.is_some() || outside || escape {
-            self.remote_menu_at = None;
-        }
-        chosen.map(|action| (action, picked))
     }
 
     /// 이 목록 위에 놓인 드롭을 거둔다 (FR-38).
@@ -2927,25 +2402,6 @@ impl PanelState {
             }),
             TabSource::Zip { .. } => None,
         }
-    }
-
-    fn take_drop(&mut self, ui: &egui::Ui, list_rect: egui::Rect) -> Option<DropOutcome> {
-        let released = ui.input(|input| input.pointer.any_released());
-        if !released {
-            return None;
-        }
-        let pointer = ui.input(|input| input.pointer.interact_pos())?;
-        if !list_rect.contains(pointer) {
-            return None;
-        }
-        // 받지 않는 자리(zip 탭)면 페이로드를 가져가지 않는다 — 놓은 것은 아무 데도 가지 않는다
-        let target = self.drop_target()?;
-        let drag = egui::DragAndDrop::take_payload::<FileDrag>(ui.ctx())?;
-        Some(DropOutcome {
-            items: drag.items.clone(),
-            source_site: drag.source_site,
-            target,
-        })
     }
 }
 

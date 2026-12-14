@@ -483,7 +483,7 @@ impl ExplorerApp {
             let mut emptied: Vec<PanelId> = Vec::new();
             for (id, panel) in view.panels.iter_mut() {
                 // 그 사이트 탭만 남아 마지막 하나를 닫지 못한 패널이다
-                if panel.close_site_tabs(site, ctx) {
+                if panel.close_site_tabs(site, &crate::ui::egui_view::repaint_of(ctx)) {
                     emptied.push(*id);
                 }
             }
@@ -492,8 +492,8 @@ impl ExplorerApp {
                 // 마지막 패널은 닫히지 않는다 (FR-2) — 그때는 로컬 시작 폴더 탭을 세우고
                 // 남은 원격 탭을 마저 닫는다(세션 복원이 사이트 잃은 탭을 되돌리는 것과 같다)
                 if let Some(state) = view.panels.get_mut(&panel) {
-                    state.new_tab(ctx);
-                    state.close_site_tabs(site, ctx);
+                    state.new_tab(&crate::ui::egui_view::repaint_of(ctx));
+                    state.close_site_tabs(site, &crate::ui::egui_view::repaint_of(ctx));
                 }
             }
         }

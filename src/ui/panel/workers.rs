@@ -6,7 +6,7 @@
 use crate::fs::enumerate::{EnumChunk, EnumOutcome, FileEntry, enumerate_dir_batched};
 use crate::fs::icons::{ExtInfo, lookup_ext};
 use crate::fs::search::{SearchEvent, SearchRules, search_tree};
-use eframe::egui;
+use crate::ui::repaint::Repaint;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -62,12 +62,12 @@ impl DirLoad {
     /// 조각을 보내기 전에 **그 조각에서 처음 보는 확장자의 종류 문자열·아이콘을 미리 묻는다** —
     /// 확장자마다 첫 조회가 3~60ms라(2026-09-28 실측) UI 스레드가 목록을 반영하며 물으면 프레임이
     /// 멎는다. 대가는 확장자 수만큼 첫 조각이 늦는 것이고, 그동안 창은 멈추지 않는다
-    pub(super) fn start(&mut self, path: PathBuf, ctx: &egui::Context) {
+    pub(super) fn start(&mut self, path: PathBuf, repaint: &Repaint) {
         self.generation += 1;
         let generation = self.generation;
         let (tx, rx) = channel();
         self.pending = Some(rx);
-        let ctx = ctx.clone();
+        let repaint = repaint.clone();
         let known = self.known_exts.clone();
         std::thread::spawn(move || {
             // 셸 조회(`lookup_ext`)는 COM을 쓴다 — `fs::drives` 워커와 같은 이유로 초기화한다.
@@ -99,7 +99,7 @@ impl DirLoad {
                 // 수신부가 이미 버려졌으면(앱 종료·폴더 재이동) 전송 실패다 — 그러면 읽기를 멈춘다
                 let sent = tx.send((generation, chunk, infos)).is_ok();
                 if sent {
-                    ctx.request_repaint();
+                    repaint.request();
                 }
                 sent
             });
@@ -190,7 +190,7 @@ impl TreeSearch {
         root: PathBuf,
         needle_lower: String,
         rules: SearchRules,
-        ctx: &egui::Context,
+        repaint: &Repaint,
     ) {
         self.cancel();
         let generation = self.generation;
@@ -198,7 +198,7 @@ impl TreeSearch {
         let (tx, rx) = channel();
         self.pending = Some(rx);
         self.truncated = false;
-        let ctx = ctx.clone();
+        let repaint = repaint.clone();
         std::thread::spawn(move || {
             // 확장자 선조회(`lookup_ext`)가 COM을 쓴다 — `DirLoad`와 같은 이유로 초기화한다.
             // 안전성: 이 스레드에서 열고 검색이 끝난 뒤 짝을 맞춰 닫는다
@@ -217,7 +217,7 @@ impl TreeSearch {
                     };
                     let sent = tx.send((generation, event, infos)).is_ok();
                     if sent {
-                        ctx.request_repaint();
+                        repaint.request();
                     }
                     sent
                 },
@@ -339,7 +339,7 @@ impl FolderSizes {
     }
 
     /// 아직 요청하지 않은 폴더만 워커에 넘긴다. 새로 넘긴 수를 돌려준다
-    pub(super) fn request(&mut self, paths: Vec<PathBuf>, ctx: &egui::Context) -> usize {
+    pub(super) fn request(&mut self, paths: Vec<PathBuf>, repaint: &Repaint) -> usize {
         let mut sent = 0;
         for path in paths {
             if !self.requested.insert(path.clone()) {
@@ -349,7 +349,7 @@ impl FolderSizes {
             let tx = self.requests.get_or_insert_with(|| {
                 let (tx, rx) = channel();
                 let (done_tx, done_rx) = channel();
-                spawn_size_worker(rx, done_tx, Arc::clone(&self.generation), ctx.clone());
+                spawn_size_worker(rx, done_tx, Arc::clone(&self.generation), repaint.clone());
                 self.results = Some(done_rx);
                 tx
             });
@@ -416,7 +416,7 @@ fn spawn_size_worker(
     requests: Receiver<(u64, PathBuf)>,
     results: Sender<(u64, PathBuf, Option<u64>)>,
     generation: Arc<AtomicU64>,
-    ctx: egui::Context,
+    repaint: Repaint,
 ) {
     std::thread::spawn(move || {
         while let Ok((asked, path)) = requests.recv() {
@@ -433,7 +433,7 @@ fn spawn_size_worker(
             if results.send((asked, path, size)).is_err() {
                 return;
             }
-            ctx.request_repaint();
+            repaint.request();
         }
     });
 }
@@ -470,12 +470,12 @@ impl ZipLoad {
     }
 
     /// 워커 스레드에서 `archive` 의 `inner` 바로 아래를 읽는다. 앞선 요청의 답은 세대로 버려진다
-    pub(super) fn start(&mut self, archive: PathBuf, inner: String, ctx: &egui::Context) {
+    pub(super) fn start(&mut self, archive: PathBuf, inner: String, repaint: &Repaint) {
         self.generation += 1;
         let generation = self.generation;
         let (tx, rx) = channel();
         self.pending = Some(rx);
-        let ctx = ctx.clone();
+        let repaint = repaint.clone();
         let mut seen = self.known_exts.clone();
         std::thread::spawn(move || {
             let listed = crate::fs::zip_archive::list(&archive, &inner).map_err(|e| e.to_string());
@@ -494,7 +494,7 @@ impl ZipLoad {
                 Err(_) => Vec::new(),
             };
             if tx.send((generation, listed, infos)).is_ok() {
-                ctx.request_repaint();
+                repaint.request();
             }
         });
     }
@@ -567,14 +567,14 @@ impl CreateOp {
         dir: PathBuf,
         kind: &'static str,
         make: fn(&Path) -> std::io::Result<PathBuf>,
-        ctx: &egui::Context,
+        repaint: &Repaint,
     ) {
         if self.pending.is_some() {
             return;
         }
         let (tx, rx) = channel();
         self.pending = Some(rx);
-        let ctx = ctx.clone();
+        let repaint = repaint.clone();
         std::thread::spawn(move || {
             // 도장은 여기(워커)서 잰다 — UI 스레드에서 파일시스템을 묻지 않는다
             let made = make(&dir).map(|path| {
@@ -583,7 +583,7 @@ impl CreateOp {
             });
             // 수신부가 이미 버려졌으면(패널 닫힘·앱 종료) 전송 실패는 무해하다
             let _ = tx.send((kind, made));
-            ctx.request_repaint();
+            repaint.request();
         });
     }
 
@@ -617,12 +617,12 @@ mod tests {
 
     #[test]
     fn 같은_폴더는_한_번만_요청한다() {
-        let ctx = egui::Context::default();
+        let repaint = Repaint::noop();
         let mut sizes = FolderSizes::new();
         let dir = std::env::temp_dir();
-        assert_eq!(sizes.request(vec![dir.clone(), dir.clone()], &ctx), 1);
+        assert_eq!(sizes.request(vec![dir.clone(), dir.clone()], &repaint), 1);
         assert_eq!(
-            sizes.request(vec![dir], &ctx),
+            sizes.request(vec![dir], &repaint),
             0,
             "이미 요청한 폴더를 다시 보냈다"
         );
@@ -647,9 +647,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         std::fs::write(dir.join(r"sub\a.bin"), vec![0u8; 7]).unwrap();
-        let ctx = egui::Context::default();
+        let repaint = Repaint::noop();
         let mut sizes = FolderSizes::new();
-        sizes.request(vec![dir.clone()], &ctx);
+        sizes.request(vec![dir.clone()], &repaint);
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         while sizes.is_waiting() && std::time::Instant::now() < deadline {
             std::thread::sleep(std::time::Duration::from_millis(10));
@@ -690,13 +690,17 @@ mod tests {
 
     #[test]
     fn 잊은_폴더는_다시_요청된다() {
-        let ctx = egui::Context::default();
+        let repaint = Repaint::noop();
         let mut sizes = 알려진_크기(&[]);
         let dir = std::env::temp_dir();
         // 계산 중(값 없이 요청만 됨)에 잊으면 옛 답은 받지 않고 다시 요청한다
         sizes.requested.insert(dir.clone());
         sizes.forget(&[dir.join("x.txt")]);
-        assert_eq!(sizes.request(vec![dir.clone()], &ctx), 1, "다시 요청한다");
+        assert_eq!(
+            sizes.request(vec![dir.clone()], &repaint),
+            1,
+            "다시 요청한다"
+        );
         let generation = sizes.generation.load(Ordering::Relaxed);
         sizes.accept(generation, dir.clone(), Some(1));
         assert_eq!(
@@ -742,9 +746,9 @@ mod tests {
     #[test]
     fn zip_목차_워커가_답을_낸다() {
         let (dir, archive) = small_zip("reply");
-        let ctx = egui::Context::default();
+        let repaint = Repaint::noop();
         let mut load = ZipLoad::new();
-        load.start(archive, String::new(), &ctx);
+        load.start(archive, String::new(), &repaint);
         let reply = wait(&mut load).expect("답이 오지 않았다");
         let mut names: Vec<String> = reply
             .expect("목차")
@@ -761,10 +765,10 @@ mod tests {
     fn 옛_zip_요청의_답은_버린다() {
         // 연달아 옮기면 먼저 건 요청의 답이 나중에 올 수 있다 — 마지막 요청의 답만 받는다
         let (dir, archive) = small_zip("stale");
-        let ctx = egui::Context::default();
+        let repaint = Repaint::noop();
         let mut load = ZipLoad::new();
-        load.start(archive.clone(), String::new(), &ctx);
-        load.start(archive, "sub".to_owned(), &ctx);
+        load.start(archive.clone(), String::new(), &repaint);
+        load.start(archive, "sub".to_owned(), &repaint);
         let reply = wait(&mut load).expect("답이 오지 않았다").expect("목차");
         let names: Vec<String> = reply.iter().map(FileEntry::name_string).collect();
         assert_eq!(names, ["b.txt"]);

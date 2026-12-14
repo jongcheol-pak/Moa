@@ -1700,7 +1700,7 @@ mod tests {
                 .replace('\\', "/");
             let source = std::fs::read_to_string(&path).expect("소스를 읽지 못했다");
             // 인라인 시험 모듈부터는 화면이 아니다. `*/tests.rs`는 파일 전체가 시험이다
-            if rel.ends_with("/tests.rs") {
+            if rel.ends_with("/tests.rs") || rel.contains("/tests/") {
                 continue;
             }
             let body = match source.find("\nmod tests {") {

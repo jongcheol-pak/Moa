@@ -231,7 +231,11 @@ mod tests {
             let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
             loop {
                 for panel in self.view.panels.values_mut() {
-                    panel.poll(&self.ctx, &mut self.icons, &mut self.cache);
+                    panel.poll(
+                        &crate::ui::egui_view::repaint_of(&self.ctx),
+                        &mut self.icons,
+                        &mut self.cache,
+                    );
                 }
                 if self.view.panels.values().all(|panel| !panel.is_loading()) {
                     return;
@@ -291,7 +295,7 @@ mod tests {
             .panels
             .get_mut(&f.right)
             .unwrap()
-            .navigate_to(left_dir, &f.ctx);
+            .navigate_to(left_dir, &crate::ui::egui_view::repaint_of(&f.ctx));
         f.settle_panels();
         f.view.sync_compare(&f.ctx);
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
@@ -360,7 +364,11 @@ mod tests {
         let mut f = Fixture::new("loading");
         f.view.start_compare(f.left, f.right);
         f.sync_until(true);
-        f.view.panels.get_mut(&f.left).unwrap().refresh(&f.ctx);
+        f.view
+            .panels
+            .get_mut(&f.left)
+            .unwrap()
+            .refresh(&crate::ui::egui_view::repaint_of(&f.ctx));
         f.view.sync_compare(&f.ctx);
         assert_eq!(f.counts(f.left), None, "읽는 동안 옛 결과를 칠했다");
     }
@@ -377,7 +385,7 @@ mod tests {
             .panels
             .get_mut(&f.right)
             .unwrap()
-            .navigate_to(left_dir, &f.ctx);
+            .navigate_to(left_dir, &crate::ui::egui_view::repaint_of(&f.ctx));
         f.settle_panels();
         std::thread::sleep(std::time::Duration::from_millis(50));
         // 첫 판의 답(차이 있음)은 버리고, 새 판의 답(차이 없음)만 선다

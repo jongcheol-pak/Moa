@@ -238,7 +238,7 @@ impl WorkspaceView {
             return false;
         }
         self.active = panel;
-        state.switch_tab(index, ctx);
+        state.switch_tab(index, &crate::ui::egui_view::repaint_of(ctx));
         true
     }
 
@@ -249,9 +249,9 @@ impl WorkspaceView {
             return;
         };
         if state.is_remote() {
-            state.open_local_tab(path, ctx);
+            state.open_local_tab(path, &crate::ui::egui_view::repaint_of(ctx));
         } else {
-            state.navigate_to(path, ctx);
+            state.navigate_to(path, &crate::ui::egui_view::repaint_of(ctx));
         }
     }
 
@@ -2220,12 +2220,12 @@ impl ExplorerApp {
                     return;
                 };
                 match command {
-                    Command::NewTab => panel.new_tab(ctx),
-                    Command::Back => panel.go_back(ctx),
-                    Command::Forward => panel.go_forward(ctx),
-                    Command::Up => panel.go_up(ctx),
-                    Command::NewFile => panel.new_file(ctx),
-                    Command::NewFolder => panel.new_folder(ctx),
+                    Command::NewTab => panel.new_tab(&crate::ui::egui_view::repaint_of(ctx)),
+                    Command::Back => panel.go_back(&crate::ui::egui_view::repaint_of(ctx)),
+                    Command::Forward => panel.go_forward(&crate::ui::egui_view::repaint_of(ctx)),
+                    Command::Up => panel.go_up(&crate::ui::egui_view::repaint_of(ctx)),
+                    Command::NewFile => panel.new_file(&crate::ui::egui_view::repaint_of(ctx)),
+                    Command::NewFolder => panel.new_folder(&crate::ui::egui_view::repaint_of(ctx)),
                     // 위 분기에서 걸러진 명령들 — 여기 오지 않는다
                     _ => {}
                 }
@@ -2258,7 +2258,7 @@ impl ExplorerApp {
         if panel.is_remote() {
             panel.request_remote_list(id, panel_id, manager);
         } else {
-            panel.refresh(ctx);
+            panel.refresh(&crate::ui::egui_view::repaint_of(ctx));
         }
     }
 
@@ -2267,7 +2267,7 @@ impl ExplorerApp {
         let Some(panel) = self.command_panel_mut(target) else {
             return;
         };
-        if let Some(conn) = panel.close_tab(ctx) {
+        if let Some(conn) = panel.close_tab(&crate::ui::egui_view::repaint_of(ctx)) {
             // 접기 전에 물어 둔 확인을 거둔다 — `release_conn`과 같은 이유다
             self.abandon_conflict_lists(conn);
             self.manager.close(conn);
@@ -3049,7 +3049,11 @@ impl eframe::App for ExplorerApp {
         if let Some(view) = self.views.get_mut(&id) {
             // 패널은 서로 독립이라 각자 자기 열거 결과만 처리한다
             for panel in view.panels.values_mut() {
-                panel.poll(ctx, &mut self.icons, &mut self.dir_cache);
+                panel.poll(
+                    &crate::ui::egui_view::repaint_of(ctx),
+                    &mut self.icons,
+                    &mut self.dir_cache,
+                );
                 // 옮겨 간 폴더를 최근 경로에 쌓는다 (FR-75). **이 대입은 리뷰가 지키는 자리다** —
                 // `ExplorerApp`은 시험에서 만들 수 없다. 앞뒤 층은 시험이 덮는다: 패널이 세우는
                 // 것(`ui/panel/tests.rs`), 쌓는 규칙(`app::recent`), 저장(`ui::session::with_recent`)
@@ -3912,7 +3916,10 @@ mod tests {
             .split(left, SplitDir::Horizontal, SplitPlace::After, area)
             .unwrap();
         let mut panel = PanelState::new(PathBuf::from(r"D:\"));
-        panel.open_local_tab(PathBuf::from(r"D:\둘째"), &ctx);
+        panel.open_local_tab(
+            PathBuf::from(r"D:\둘째"),
+            &crate::ui::egui_view::repaint_of(&ctx),
+        );
         view.panels.insert(right, panel);
         view.active = left;
 
@@ -3945,14 +3952,19 @@ mod tests {
         let mut icons = crate::fs::icons::IconCache::new();
         let mut cache = crate::panel::dir_cache::DirCache::new();
         // 첫 poll 이 미뤄 둔 시작 폴더 열거를 건다 — 그 뒤에 고른 경로가 그것을 대신한다
-        view.panels
-            .get_mut(&active)
-            .expect("패널")
-            .poll(&ctx, &mut icons, &mut cache);
+        view.panels.get_mut(&active).expect("패널").poll(
+            &crate::ui::egui_view::repaint_of(&ctx),
+            &mut icons,
+            &mut cache,
+        );
         view.open_path(target.clone(), &ctx);
         let panel = view.panels.get_mut(&active).expect("패널");
         for _ in 0..500 {
-            panel.poll(&ctx, &mut icons, &mut cache);
+            panel.poll(
+                &crate::ui::egui_view::repaint_of(&ctx),
+                &mut icons,
+                &mut cache,
+            );
             if panel.dir() == target {
                 break;
             }

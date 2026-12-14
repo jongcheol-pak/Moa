@@ -1081,7 +1081,7 @@ impl ExplorerApp {
                 if let Some(path) = open.new_tab.clone()
                     && let Some(panel) = self.command_panel_mut(None)
                 {
-                    panel.open_local_tab(path, ctx);
+                    panel.open_local_tab(path, &crate::ui::egui_view::repaint_of(ctx));
                 }
             }
         }
@@ -1210,7 +1210,7 @@ impl ExplorerApp {
             icons: shell_context_menu::MenuIcons::build(ctx, &[]),
             submenu: None,
             submenu_top: request.pos.y,
-            pos: request.pos,
+            pos: crate::ui::egui_view::pos2(request.pos),
             folder: request.folder,
             new_tab,
             state: shell_context_menu::MenuState {

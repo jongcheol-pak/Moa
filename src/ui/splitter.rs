@@ -279,7 +279,7 @@ pub fn show_layout(
             .scope_builder(builder, |ui| {
                 ui.set_clip_rect(pane);
                 {
-                    panel.apply_display_rules(display, ctx);
+                    panel.apply_display_rules(display, &crate::ui::egui_view::repaint_of(ctx));
                     panel.show(
                         ui, ctx, icons, textures, remote, menu_state, targets, favorites, drives,
                     )
@@ -565,7 +565,7 @@ mod tests {
                     folder: std::path::PathBuf::from(r"C:\A"),
                     items: Vec::new(),
                     dirs: Vec::new(),
-                    pos: egui::pos2(0.0, 0.0),
+                    pos: crate::ui::egui_view::point(egui::pos2(0.0, 0.0)),
                 }),
                 command: None,
                 remote: None,
@@ -624,7 +624,7 @@ mod tests {
                         folder: std::path::PathBuf::from(folder),
                         items: Vec::new(),
                         dirs: Vec::new(),
-                        pos: egui::pos2(0.0, 0.0),
+                        pos: crate::ui::egui_view::point(egui::pos2(0.0, 0.0)),
                     }),
                     command: Some(Command::NewFolder),
                     remote: None,
