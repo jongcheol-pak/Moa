@@ -4,9 +4,9 @@ use crate::ui::shell_host::ShellHost;
 use crate::ui::window_start::StartRect;
 use gpui::{
     AppContext, Context, IntoElement, ParentElement, Render, Styled, Subscription, Task,
-    WeakEntity, Window, WindowBounds, div,
+    WeakEntity, Window, WindowBounds, div, prelude::FluentBuilder, px,
 };
-use gpui_component::TitleBar;
+use gpui_component::ActiveTheme;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -86,12 +86,38 @@ impl Render for MoaWindow {
             self.apply(request, cx);
         }
         self.app.finish_frame();
+        let collapsed = self.app.sidebar_collapsed();
+        let theme = cx.theme();
+        let body = div()
+            .flex_1()
+            .flex()
+            .flex_row()
+            .when(!collapsed, |body| {
+                body.child(
+                    div()
+                        .w(px(self.app.sidebar_width()))
+                        .h_full()
+                        .bg(theme.sidebar)
+                        .border_r_1()
+                        .border_color(theme.sidebar_border),
+                )
+            })
+            .child(div().flex_1().h_full());
         div()
             .size_full()
             .flex()
             .flex_col()
-            .child(TitleBar::new().child(crate::i18n::app_name()))
-            .child(div().flex_1())
+            .bg(theme.background)
+            .text_color(theme.foreground)
+            .child(crate::ui::view::titlebar::titlebar(
+                self.app.active_workspace_name().to_owned().into(),
+                collapsed,
+                cx.listener(|this, _, _, cx| {
+                    this.app.toggle_sidebar();
+                    cx.notify();
+                }),
+            ))
+            .child(body)
     }
 }
 

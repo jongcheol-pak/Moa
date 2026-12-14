@@ -35,9 +35,35 @@ pub const MENU_ITEM_PAD_X: f32 = 12.0;
 /// 메뉴 한 줄의 hover 하이라이트 모서리 — 프레임(위 6px)보다 덜 둥글다
 pub const MENU_ITEM_CORNER_RADIUS: u8 = 4;
 
+/// 고른 글꼴이 없거나 읽히지 않을 때 쓰는 한글 글꼴 (FR-48)
+pub const FALLBACK_FONT: &str = "Malgun Gothic";
+
+/// 화면 글꼴 이름 — 고른 글꼴이 이 PC에서 읽히면 그것, 아니면 맑은 고딕 (FR-48).
+/// 설정 값은 건드리지 않는다 — 글꼴을 다시 설치하면 되살아나야 한다
+pub fn ui_font_family(selected: Option<&str>) -> String {
+    selected
+        .filter(|name| crate::app::fonts::load_font(name).is_some())
+        .unwrap_or(FALLBACK_FONT)
+        .to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn 고른_글꼴이_없으면_맑은_고딕이다() {
+        assert_eq!(ui_font_family(None), FALLBACK_FONT);
+        assert_eq!(
+            ui_font_family(Some("이 PC에 없는 글꼴 이름")),
+            FALLBACK_FONT
+        );
+    }
+
+    #[test]
+    fn 설치된_글꼴을_고르면_그_글꼴이다() {
+        assert_eq!(ui_font_family(Some("Malgun Gothic")), "Malgun Gothic");
+    }
 
     /// `src/ui` 아래의 `.rs`를 하위 폴더까지 모아 온다.
     ///

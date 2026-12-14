@@ -1006,6 +1006,29 @@ impl ExplorerApp {
     pub fn shell(&self) -> Option<&ShellHost> {
         self.shell.as_ref()
     }
+
+    /// 사이드바를 접거나 편다 (FR-22 타이틀바 토글)
+    pub fn toggle_sidebar(&mut self) {
+        self.sidebar_collapsed = !self.sidebar_collapsed;
+    }
+
+    pub fn sidebar_collapsed(&self) -> bool {
+        self.sidebar_collapsed
+    }
+
+    pub fn sidebar_width(&self) -> f32 {
+        self.sidebar_width
+    }
+
+    /// 활성 워크스페이스 이름 — 타이틀바 가운데에 보인다
+    pub fn active_workspace_name(&self) -> &str {
+        &self.workspaces.active().name
+    }
+
+    /// 화면 글꼴 이름 (FR-48)
+    pub fn font_family(&self) -> String {
+        theme::ui_font_family(self.settings.selected_font())
+    }
 }
 
 impl ExplorerApp {

@@ -45,20 +45,23 @@ fn main() {
     let (repaint, wake) = wake_channel();
     let explorer = ExplorerApp::new(com, session, start_hidden, &repaint);
     let bounds = start_bounds(&explorer);
-    gpui_platform::application().run(move |cx| {
-        gpui_component::init(cx);
-        gpui_component::Theme::change(gpui_component::ThemeMode::Dark, None, cx);
-        let options = WindowOptions {
-            window_bounds: Some(bounds),
-            titlebar: Some(TitleBar::title_bar_options()),
-            ..Default::default()
-        };
-        cx.open_window(options, move |window, cx| {
-            let view = cx.new(|cx| MoaWindow::new(explorer, repaint, wake, window, cx));
-            cx.new(|cx| Root::new(view, window, cx))
-        })
-        .detach();
-    });
+    let font_family = explorer.font_family();
+    gpui_platform::application()
+        .with_assets(gpui_kit_assets::Assets)
+        .run(move |cx| {
+            gpui_component::init(cx);
+            gpui_component::Theme::change(gpui_component::ThemeMode::Dark, None, cx);
+            gpui_component::Theme::global_mut(cx).font_family = font_family.into();
+            let options = WindowOptions {
+                window_bounds: Some(bounds),
+                ..TitleBar::window_options()
+            };
+            cx.open_window(options, move |window, cx| {
+                let view = cx.new(|cx| MoaWindow::new(explorer, repaint, wake, window, cx));
+                cx.new(|cx| Root::new(view, window, cx))
+            })
+            .detach();
+        });
     // 안전성: init_com과 같은 스레드에서 1회 호출한다 (owned일 때만 실제 해제)
     unsafe { uninit_com(com) };
 }
