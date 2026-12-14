@@ -8,8 +8,8 @@
 //! 셸 표시 이름·아이콘)는 수십 ms인데, 끊긴 네트워크 드라이브의 **접근 판정은 첫 시도가
 //! 2.8초**다(실측). 한 함수로 묶으면 드라이브 줄이 화면에 서는 것 자체가 그만큼 늦고,
 //! 시험도 끊긴 드라이브가 있는 PC에서 초 단위로 늘어진다.
+use crate::fs::file_op::Wake;
 use crate::fs::icons::IconCache;
-use eframe::egui;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use windows::Win32::Storage::FileSystem::{
@@ -65,20 +65,19 @@ pub enum DriveScan {
 /// **두 번 보낸다** — 목록(`Listed`)을 먼저, 네트워크 드라이브의 접근 판정(`Reachability`)을
 /// 뒤이어. 한 번에 묶으면 끊긴 드라이브 하나가 화면의 드라이브 줄 전체를 몇 초씩 붙든다.
 ///
-/// 도착할 때마다 `request_repaint`로 화면을 깨운다 — 워커는 프레임 흐름을 모르므로
+/// 도착할 때마다 `wake`로 화면을 깨운다 — 워커는 프레임 흐름을 모르므로
 /// 이 신호가 없으면 사용자가 마우스를 움직일 때까지 결과가 화면에 오르지 않는다
 /// `favorites`는 실재를 함께 확인할 즐겨찾기 경로들이다 (FR-67 · D5) — **스레드를 따로
 /// 띄우지 않으려고** 같은 워커에 얹는다. 둘 다 「이 경로가 아직 있는가」를 묻는 같은 성질의
 /// 일이고, 나누면 스레드가 하나 늘고 주기도 따로 관리해야 한다
-pub fn spawn_scan(ctx: &egui::Context, favorites: Vec<PathBuf>) -> Receiver<DriveScan> {
+pub fn spawn_scan(wake: Wake, favorites: Vec<PathBuf>) -> Receiver<DriveScan> {
     let (tx, rx) = channel();
-    let ctx = ctx.clone();
     std::thread::spawn(move || {
         // 셸 조회(`SHGetFileInfoW`)는 COM을 쓴다 — 스레드마다 초기화가 필요하다
         // (`fs::thumbnail`의 썸네일 워커와 같은 방식). 실패해도 조회만 폴백되고 앱은 계속 돈다
         // 안전성: 이 스레드에서 열고 끝에서 반드시 닫는다
         let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
-        scan_into(&tx, &ctx, &favorites);
+        scan_into(&tx, &wake, &favorites);
         if com {
             // 안전성: 위에서 성공한 초기화와 짝을 맞춘다
             unsafe { CoUninitialize() };
@@ -92,7 +91,7 @@ pub fn spawn_scan(ctx: &egui::Context, favorites: Vec<PathBuf>) -> Receiver<Driv
 /// **보낼 때마다 화면을 깨운다** — 이 앱은 입력이 없으면 프레임을 돌리지 않으므로,
 /// 마지막에 한 번만 깨우면 목록을 먼저 보낸 것이 헛일이 된다(드라이브 줄이 무거운
 /// 접근 판정이 끝날 때까지 화면에 서지 않는다 — 조회를 둘로 나눈 이유가 사라진다)
-fn scan_into(tx: &Sender<DriveScan>, ctx: &egui::Context, favorites: &[PathBuf]) {
+fn scan_into(tx: &Sender<DriveScan>, wake: &Wake, favorites: &[PathBuf]) {
     let mut icons = IconCache::new();
     let rows = list_drives(&mut icons);
     // 판정할 것을 먼저 챈다 — 목록은 곧 소유권을 넘긴다
@@ -105,7 +104,7 @@ fn scan_into(tx: &Sender<DriveScan>, ctx: &egui::Context, favorites: &[PathBuf])
     if tx.send(DriveScan::Listed(rows)).is_err() {
         return;
     }
-    ctx.request_repaint();
+    wake();
     // 드라이브 판정이 먼저다 — 즐겨찾기 확인이 끊긴 경로에서 오래 걸릴 수 있어,
     // 뒤로 미뤄야 트리의 끊김 표식이 그만큼 늦지 않는다
     if !network.is_empty() {
@@ -119,14 +118,14 @@ fn scan_into(tx: &Sender<DriveScan>, ctx: &egui::Context, favorites: &[PathBuf])
         if tx.send(DriveScan::Reachability(judged)).is_err() {
             return;
         }
-        ctx.request_repaint();
+        wake();
     }
     // **비어 있어도 보낸다** — 받는 쪽이 이 소식으로 이번 확인이 끝났음을 안다
     if tx
         .send(DriveScan::Missing(missing_favorites(favorites)))
         .is_ok()
     {
-        ctx.request_repaint();
+        wake();
     }
 }
 
@@ -200,16 +199,15 @@ fn drive_mask() -> u32 {
 /// 즐겨찾기* 순서와 "마지막 소식이 오면 통로를 놓는다"는 종료 규약이 걸려 있어,
 /// 끝나지 않는 이 워커가 쓰면 받는 쪽이 통로를 놓아 버린다.
 ///
-/// **화면은 보낼 때만 깨운다** — 변화가 없는 바퀴에서 `request_repaint`를 부르면 이 앱이
+/// **화면은 보낼 때만 깨운다** — 변화가 없는 바퀴에서 `wake`를 부르면 이 앱이
 /// 유휴에 프레임을 돌리지 않는다는 전제가 무너져, 매초 깨는 것과 같아진다
-pub fn spawn_watch(ctx: &egui::Context) -> Receiver<Vec<DriveRow>> {
+pub fn spawn_watch(wake: Wake) -> Receiver<Vec<DriveRow>> {
     let (tx, rx) = channel();
-    let ctx = ctx.clone();
     std::thread::spawn(move || {
         // 셸 조회(`SHGetFileInfoW`)는 COM을 쓴다 — `spawn_scan`과 같은 이유로 초기화한다.
         // 안전성: 이 스레드에서 열고 루프를 벗어난 뒤 반드시 닫는다
         let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
-        watch_into(&tx, &ctx);
+        watch_into(&tx, &wake);
         if com {
             // 안전성: 위에서 성공한 초기화와 짝을 맞춘다
             unsafe { CoUninitialize() };
@@ -222,7 +220,7 @@ pub fn spawn_watch(ctx: &egui::Context) -> Receiver<Vec<DriveRow>> {
 ///
 /// **아이콘 캐시를 바깥에 두고 재사용한다** — 바퀴마다 새로 만들면 드라이브가 바뀔 때마다
 /// 셸 아이콘을 처음부터 다시 묻는다
-fn watch_into(tx: &Sender<Vec<DriveRow>>, ctx: &egui::Context) {
+fn watch_into(tx: &Sender<Vec<DriveRow>>, wake: &Wake) {
     let mut icons = IconCache::new();
     let mut watch = DriveWatch::new(drive_mask());
     loop {
@@ -233,7 +231,7 @@ fn watch_into(tx: &Sender<Vec<DriveRow>>, ctx: &egui::Context) {
         if tx.send(list_drives(&mut icons)).is_err() {
             return;
         }
-        ctx.request_repaint();
+        wake();
     }
 }
 
@@ -342,12 +340,12 @@ mod tests {
     #[test]
     fn 구성이_그대로면_감시_워커는_아무것도_보내지_않는다() {
         // T2 Acceptance — 매 바퀴 목록을 보내면 트리가 1초마다 갈아 끼워지고,
-        // `request_repaint`가 함께 돌아 유휴에도 프레임이 계속 돈다.
+        // 깨우기가 함께 돌아 유휴에도 프레임이 계속 돈다.
         //
         // **주기의 두 배를 기다린다** — 첫 sleep 시작 시점의 오차와 스레드 스케줄링
         // 지연 때문에 1.5초에서는 워커가 아직 첫 순회를 마치지 않은 채 통과할 수 있다.
         // 시험 도중 드라이브를 꽂지 않는 한 구성은 그대로다
-        let rx = spawn_watch(&egui::Context::default());
+        let rx = spawn_watch(std::sync::Arc::new(|| {}));
         std::thread::sleep(WATCH_PERIOD * 2);
         match rx.try_recv() {
             Err(std::sync::mpsc::TryRecvError::Empty) => {}

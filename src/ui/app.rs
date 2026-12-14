@@ -905,10 +905,10 @@ impl ExplorerApp {
             // 드라이브 줄은 **워커가 만든다** — 끊긴 네트워크 드라이브의 접근 판정이
             // 첫 시도에 2.8초까지 걸려(실측) UI 스레드에서는 할 수 없다 (T4)
             drives: DriveList::default(),
-            drive_scan: Some(crate::fs::drives::spawn_scan(&cc.egui_ctx, first_watched)),
+            drive_scan: Some(crate::fs::drives::spawn_scan(repaint.clone(), first_watched)),
             // 꽂히고 빠지는 것은 따로 지켜본다 — 30초 주기 확인만으로는 USB를 꽂고
             // 그만큼 기다려야 트리에 선다(그 확인이 도는 중이면 더 밀린다)
-            drive_watch: crate::fs::drives::spawn_watch(&cc.egui_ctx),
+            drive_watch: crate::fs::drives::spawn_watch(repaint.clone()),
             // 시작 확인이 곧 첫 확인이다 — 여기서 0으로 두면 그 확인이 끝나자마자
             // 주기가 지난 것으로 보여 한 번을 헛되이 더 띄운다
             last_rescan_at: 0.0,
@@ -2842,7 +2842,7 @@ impl ExplorerApp {
     ///
     /// **기본 틱 위에서 돌고 설정과 무관하다** — 서버에 묻지 않는 로컬 일이라, 원격 자동
     /// 갱신을 꺼도 함께 멎으면 안 된다. 틱 자체는 `pump_auto_refresh`가 건다
-    fn pump_rescan(&mut self, ctx: &egui::Context, now: f64) {
+    fn pump_rescan(&mut self, now: f64) {
         if !should_rescan(Rescan {
             running: self.drive_scan.is_some(),
             period: f64::from(BASE_TICK_SECS),
@@ -2853,7 +2853,7 @@ impl ExplorerApp {
         }
         self.last_rescan_at = now;
         self.drive_scan = Some(crate::fs::drives::spawn_scan(
-            ctx,
+            self.repaint.clone(),
             self.favorites.watched_paths(),
         ));
     }
@@ -3060,7 +3060,7 @@ impl eframe::App for ExplorerApp {
         self.frame_timer.mark("panels_poll");
         self.sync_subtitle();
         self.pump_auto_refresh(ctx, now);
-        self.pump_rescan(ctx, now);
+        self.pump_rescan(now);
         self.pump_autosave(ctx, now);
         self.frame_timer.mark("logic_rest");
     }
