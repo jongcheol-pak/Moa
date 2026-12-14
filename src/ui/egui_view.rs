@@ -1,4 +1,4 @@
-use crate::ui::geom::{Modifiers, Point};
+use crate::ui::geom::{Key, Modifiers, Point};
 use crate::ui::icon::Icon;
 use crate::ui::repaint::Repaint;
 use eframe::egui;
@@ -65,6 +65,39 @@ pub fn glyph(icon: Icon) -> &'static str {
         Icon::UploadSimple => egui_phosphor::regular::UPLOAD_SIMPLE,
         Icon::Wrench => egui_phosphor::regular::WRENCH,
         Icon::X => egui_phosphor::regular::X,
+    }
+}
+
+pub fn egui_mods(modifiers: Modifiers) -> egui::Modifiers {
+    egui::Modifiers {
+        ctrl: modifiers.ctrl,
+        command: modifiers.ctrl,
+        shift: modifiers.shift,
+        alt: modifiers.alt,
+        mac_cmd: false,
+    }
+}
+
+pub fn egui_key(key: Key) -> egui::Key {
+    match key {
+        Key::ArrowDown => egui::Key::ArrowDown,
+        Key::ArrowLeft => egui::Key::ArrowLeft,
+        Key::ArrowRight => egui::Key::ArrowRight,
+        Key::ArrowUp => egui::Key::ArrowUp,
+        Key::B => egui::Key::B,
+        Key::Backslash => egui::Key::Backslash,
+        Key::C => egui::Key::C,
+        Key::Delete => egui::Key::Delete,
+        Key::F2 => egui::Key::F2,
+        Key::F5 => egui::Key::F5,
+        Key::N => egui::Key::N,
+        Key::P => egui::Key::P,
+        Key::Space => egui::Key::Space,
+        Key::T => egui::Key::T,
+        Key::V => egui::Key::V,
+        Key::W => egui::Key::W,
+        Key::X => egui::Key::X,
+        Key::Z => egui::Key::Z,
     }
 }
 
