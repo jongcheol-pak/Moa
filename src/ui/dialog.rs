@@ -13,10 +13,6 @@
 //! **새로 만드는 대화도 이 모듈을 거친다** — `Modal`을 직접 쓰면 아래 시험이 잡는다.
 use crate::ui::theme;
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 /// 프레임 네 모서리 반경 (2026-08-15 사용자 결정)
 pub const CORNER_RADIUS: u8 = 12;
 
@@ -149,6 +145,4 @@ mod tests {
             "이 모듈을 거치지 않고 Modal을 직접 쓴 곳: {발견:?}"
         );
     }
-
-    mod egui_view;
 }

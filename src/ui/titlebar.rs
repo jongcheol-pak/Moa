@@ -9,11 +9,6 @@
 //! 실행은 `ui::app`이 한다(`ui::menu`·`ui::tabs`와 같은 규약).
 use crate::ui::menu::Command;
 use crate::ui::theme;
-use crate::ui::widgets::icon_button;
-
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
 
 // ── 시각 토큰 (plan `## 시각 요소 분해` 1:1, 96DPI 기준 고정 px) ──
 /// 타이틀바 한 줄 높이 — 사이드바 헤더(36px)와 같은 단을 쓴다
@@ -155,6 +150,4 @@ mod tests {
             update_enabled: true,
         }));
     }
-
-    mod egui_view;
 }

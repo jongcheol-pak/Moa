@@ -14,10 +14,6 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use crate::app::bulk_rename::{self, Block, FolderNames, Item, Rule};
 use crate::ui::{dialog, theme, widgets};
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 /// 본문 폭 — 미리보기 표의 두 열이 긴 이름도 반쯤은 보이게 잡았다
 const BODY_WIDTH: f32 = 560.0;
 
@@ -199,6 +195,4 @@ mod tests {
         );
         table
     }
-
-    mod egui_view;
 }

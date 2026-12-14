@@ -28,9 +28,8 @@ use crate::ui::address_bar::{AddressBar, AddressTarget, NavAction};
 use crate::ui::drag_preview;
 use crate::ui::file_list::{FileListAction, FileListView};
 use crate::ui::geom::Point;
-use crate::ui::icon_tex::{IconTextures, ThumbnailTextures};
 use crate::ui::list_common::{DirSizes, DropOutcome, DropTarget, FileDrag};
-use crate::ui::menu::{Command, PanelMenuState, clamp_menu_pos};
+use crate::ui::menu::{Command, PanelMenuState};
 use crate::ui::panel::workers::{CreateOp, DirLoad, FolderSizes, TreeSearch, ZipLoad};
 use crate::ui::remote_menu::{self, RemoteMenuAction, RemoteTarget};
 use crate::ui::remote_states::{self, FailedAction, RemoteView};
@@ -48,43 +47,16 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
-mod egui_view;
 mod workers;
 
 #[cfg(test)]
 mod tests;
-
-/// 트리와 목록을 가르는 세로 선 두께 — 현행 판 트리의 테두리(`WS_EX_CLIENTEDGE`)를 대신한다
-const TREE_BORDER: f32 = 1.0;
-
-/// 트리 영역 안쪽 여백 — 항목이 패널 가장자리에 붙지 않게 한다
-const TREE_PAD: f32 = 4.0;
-
-/// 항목 수 표기와 패널 오른쪽 경계 사이 여백 — 경계선에 글자가 붙어 보이지 않게 한다
-const COUNT_RIGHT_PAD: f32 = 6.0;
 
 /// 썸네일 도착을 확인하러 스스로 깨어나는 간격 (FR-24).
 ///
 /// 매 프레임 깨우면 만드는 동안 앱이 쉬지 않고 그려 배터리를 먹고, 너무 길면 사진이
 /// 뒤늦게 뜬다. 20장 남짓이 수백 ms 안에 만들어지므로 그 사이 몇 번 확인하는 값으로 잡았다
 const THUMB_POLL_INTERVAL: Duration = Duration::from_millis(50);
-/// 안내 문구와 목록 첫 줄(`..`) 사이의 틈 — 가운데에 두면 목록이 짧은 창에서 잘리므로
-/// 위쪽에 두되, 첫 줄과 겹치지 않을 만큼만 내린다 (2026-08-16 사용자 보고)
-const EMPTY_HINT_GAP: f32 = 12.0;
-const EMPTY_HINT_FONT_PX: f32 = 13.0;
-
-/// 안내 문구가 목록 영역 위쪽에서 떨어지는 거리 — **첫 줄 아래**다.
-///
-/// 첫 줄 높이는 보기 모드마다 다르다 — 자세히 보기는 머리글과 한 행, 나머지는 격자 한 칸이다
-fn empty_hint_top(mode: ViewMode) -> f32 {
-    let first_row = if mode.is_details() {
-        crate::ui::list_details::HEADER_HEIGHT + crate::ui::list_details::ROW_HEIGHT
-    } else {
-        mode.cell_size().y
-    };
-    first_row + EMPTY_HINT_GAP
-}
-
 /// 열거 성공 시 히스토리에 적용할 동작
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum PendingNav {
@@ -367,9 +339,6 @@ pub struct PanelState {
     /// 아니라 `ListSource::Panel`의 워크스페이스·패널 식별자가 가린다
     remote_seq: u64,
     /// 끄는 동안 커서를 따라오는 그림의 대상 — 이 패널에서 시작한 끌기의 **첫 항목** (FR-38).
-    ///
-    /// 그림을 이 패널이 그리는 이유는 썸네일 텍스처(`thumb_textures`)를 패널이 쥐기 때문이다 —
-    /// 앱에는 썸네일 캐시가 없어 첫 항목의 썸네일에 닿을 길이 없다 (plan D5)
     drag_preview: Option<crate::ui::list_common::DragItem>,
     /// 하위 폴더 이름 검색 (FR-70) — 결과를 보이는 중인지는 목록(`is_searching`)이 든다
     search: TreeSearch,
@@ -387,8 +356,6 @@ pub struct PanelState {
     created: Option<(PathBuf, Option<crate::fs::undo::Stamp>)>,
     /// 썸네일 픽셀 캐시 (FR-24) — 상한이 패널당이라 패널이 소유한다 (NFR-9)
     thumbs: ThumbnailCache,
-    /// 올라간 썸네일 텍스처 — 픽셀 캐시와 함께 비워진다
-    thumb_textures: ThumbnailTextures,
 }
 
 /// 감시자와 그 통지 채널 — 둘의 수명이 같아야 해서 함께 둔다
@@ -454,7 +421,6 @@ impl PanelState {
             pending_select: None,
             created: None,
             thumbs: ThumbnailCache::new(),
-            thumb_textures: ThumbnailTextures::new(),
         }
     }
 
@@ -653,7 +619,6 @@ impl PanelState {
         self.status.clear();
         // 옛 폴더의 썸네일·폴더 크기를 놓는다 — zip 파일 경로를 그 세대의 열쇠로 쓴다
         if self.thumbs.set_folder(&archive) {
-            self.thumb_textures.clear();
             self.sizes.reset();
         }
         self.list
@@ -847,7 +812,6 @@ impl PanelState {
         // 바꾸므로, 여기서 비교하면 한 경로만 빠뜨려도 조용히 새어나간다(F-7 B1·m1).
         // 이 해제는 세대를 올리는 지점이기도 해서, 늦게 도착한 이전 폴더의 결과도 함께 걸러진다
         if self.thumbs.set_folder(dir) {
-            self.thumb_textures.clear();
             // 폴더 크기도 그 폴더의 것이다 — 옛 폴더의 계산은 멈춘다 (FR-71)
             self.sizes.reset();
         }
@@ -1133,9 +1097,7 @@ impl PanelState {
         // `commit_navigation`을 거치지 않는 길이라 **썸네일 폴더도 직접 맞춘다** — 그 함수가
         // 유일한 동기화 지점이라, 빼먹으면 사라진 폴더를 가리킨 채 남아 그 사이에 같은 곳으로
         // 다시 들어가면 「같은 폴더」로 오판해 캐시를 놓지 않는다 (NFR-9)
-        if self.thumbs.set_folder(&optimistic.prev_dir) {
-            self.thumb_textures.clear();
-        }
+        if self.thumbs.set_folder(&optimistic.prev_dir) {}
         // **목록도 함께 되돌린다** — 경로만 되돌리면 되돌아간 폴더 이름 아래 사라진 폴더의
         // 항목이 그대로 남아, 주소창·트리가 가리키는 곳과 목록이 갈린다(이 앱이 결함으로
         // 못 박아 둔 형태다). 직전 폴더가 캐시에 있으면 그것을 세우고, 없으면 비워

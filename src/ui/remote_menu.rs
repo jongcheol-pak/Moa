@@ -12,10 +12,6 @@ use crate::ui::tabs::TransferTargets;
 use crate::ui::theme;
 use crate::ui::widgets;
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 /// 메뉴 폭 — 일반 메뉴와 같은 값 (`FileExplorer-FTP.dc.html:355` 계열)
 const MENU_WIDTH: f32 = 180.0;
 
@@ -555,6 +551,4 @@ mod tests {
         assert!(has_folder(&[item("/a.txt", false), item("/dir", true)]));
         assert!(!has_folder(&[]));
     }
-
-    mod egui_view;
 }

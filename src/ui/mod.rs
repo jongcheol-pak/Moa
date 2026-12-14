@@ -10,7 +10,6 @@ pub mod bulk_rename_dialog;
 pub mod dialog;
 pub mod dock;
 pub mod drag_preview;
-pub mod egui_view;
 pub mod file_list;
 pub mod font_scan;
 pub mod geom;
@@ -22,7 +21,6 @@ pub mod list_details;
 pub mod list_grid;
 pub mod log_panel;
 pub mod menu;
-pub mod paint_guard;
 pub mod palette;
 pub mod panel;
 pub mod preview;
@@ -46,6 +44,7 @@ pub mod tray;
 pub mod tree;
 pub mod view_mode;
 pub mod widgets;
+pub mod window;
 pub mod window_start;
 
 #[cfg(test)]

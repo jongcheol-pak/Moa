@@ -23,12 +23,10 @@ use crate::remote::sites::SiteStore;
 use crate::remote::transfer::TransferRunner;
 use crate::remote::tree_cache::TreeCache;
 use crate::remote::types::{RemotePath, SiteId};
-use crate::ui::about_dialog::AboutDialog;
 use crate::ui::app_icon;
 use crate::ui::dialog;
 use crate::ui::dock::{self, DockAction, DockPanel, DockState, DockView};
 use crate::ui::font_scan::FontScan;
-use crate::ui::icon_tex::IconTextures;
 use crate::ui::license_dialog::LicenseDialog;
 use crate::ui::list_common;
 use crate::ui::log_panel;
@@ -45,7 +43,7 @@ use crate::ui::splitter;
 use crate::ui::status_bar::{self, StatusAction, StatusView};
 use crate::ui::tabs::TransferTargets;
 use crate::ui::theme;
-use crate::ui::titlebar::{self, WindowRequest};
+use crate::ui::titlebar;
 use crate::ui::toast::{self, Toast};
 use crate::ui::tray::{Tray, TrayEvent};
 use crate::ui::tree::TreeRequest;
@@ -54,10 +52,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use windows::Win32::Foundation::RPC_E_CHANGED_MODE;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
-
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
 
 mod autosave;
 mod compare;
@@ -68,12 +62,6 @@ mod update;
 
 use remote::{RelistPending, RemoteOps};
 use transfer_conflict::ConflictCheck;
-
-/// 맑은 고딕 — egui 기본 폰트에는 한글 글리프가 없어 파일명이 두부(□)로 보인다
-const KOREAN_FONT_PATH: &str = r"C:\Windows\Fonts\malgun.ttf";
-/// 타이틀바 앱 아이콘으로 올릴 원본 크기(px) — 20px 자리에 그리므로 고배율 화면에서도
-/// 늘어나지 않게 한 단계 큰 항목을 쓴다
-const APP_ICON_TEXTURE_PX: u32 = 48;
 
 /// 삭제 확인 대화 폭 — 문구 두 줄이 접히지 않을 만큼
 const REMOVE_DIALOG_WIDTH: f32 = 360.0;
@@ -87,11 +75,13 @@ const DEFAULT_WINDOW: WindowState = WindowState {
     maximized: false,
 };
 
-/// 세션의 최대화 상태를 되살릴 때 명령을 다시 걸어 볼 프레임 수.
-///
-/// 보통 한두 프레임이면 걸린다. 그럼에도 세는 것은 명령이 먹지 않는 환경에서 **영영
-/// 창 크기를 저장하지 못하는 상태**로 남지 않기 위함이다 — 다 쓰면 평소 추적으로 돌아간다
-const MAXIMIZE_RETRY_FRAMES: u8 = 30;
+/// 모델이 창에 청하는 일 — 창을 쥔 GPUI 쪽이 받아 실행한다
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowRequest {
+    Hide,
+    Show,
+    Quit,
+}
 
 /// UI 스레드의 COM 아파트먼트 상태.
 /// 셸 컨텍스트 메뉴(`IContextMenu`)는 STA를 요구하므로 셸 연동 가용 여부가 여기서 갈린다
@@ -527,8 +517,6 @@ pub struct ExplorerApp {
     com: ComStatus,
     /// 셸 메뉴용 창 핸들 — HWND를 얻지 못하면 `None`(셸 메뉴 비활성)
     shell: Option<ShellHost>,
-    /// 한글 폰트 적용 여부 — 실패 시 화면에 알린다
-    korean_font: bool,
     /// 아이콘 캐시 — 앱 전역 공유 (패널마다 두면 같은 아이콘을 중복 보관하게 된다)
     icons: IconCache,
     /// 폴더 목록 캐시 — 앱 전역 1벌 (FR-68).
@@ -536,10 +524,6 @@ pub struct ExplorerApp {
     /// 패널마다 두면 메모리가 패널·워크스페이스 수만큼 곱해지고, 탭·패널을 옮겨 다닐 때
     /// 적중하지 않는다. 전달 방식은 `icons`와 같다 — 프레임마다 `poll`에 빌려준다
     dir_cache: DirCache,
-    textures: IconTextures,
-    /// 타이틀바 왼쪽에 그릴 앱 아이콘 — 시작할 때 한 번 올린다.
-    /// 읽지 못하면 `None`(그 자리를 비워 두고 나머지는 그대로 그린다)
-    app_icon: Option<egui_view::AppIconTexture>,
     /// 워크스페이스 목록(이름·부제·활성) — 표시 데이터의 정본 (FR-15)
     workspaces: WorkspaceList,
     /// 워크스페이스별 탐색 상태 — **방문한 것만** 들어 있다 (D1).
@@ -559,16 +543,6 @@ pub struct ExplorerApp {
     /// 마지막으로 관측한 창 위치·크기 (최대화가 아닐 때만 갱신 — 최대화 상태를 저장하면
     /// 다음 실행에서 창을 되돌릴 "일반 크기"가 사라진다)
     window: WindowState,
-    /// 첫 프레임에 화면 안으로 보정할 복원 위치 — 모니터 크기는 창이 뜬 뒤에야 알 수 있다
-    restore_window: Option<WindowState>,
-    /// 세션이 최대화였는데 아직 그 상태로 만들지 못했다면 **남은 시도 프레임 수**.
-    ///
-    /// **최대화는 창을 만들 때가 아니라 첫 프레임을 그린 뒤에 건다** — 창 생성 단계에서 걸면
-    /// winit가 `ShowWindow(SW_MAXIMIZE)`로 아직 그리지 않은 창을 드러내 흰 사각형이 번쩍인다
-    /// (`ui::window_start` 참조). 최대화가 실제로 걸릴 때까지는 관측한 사각형을 저장하지
-    /// 않는다 — 그러지 않으면 되돌릴 "일반 크기"가 작업 영역 크기로 덮인다.
-    /// 세어 두는 이유는 명령이 먹지 않는 환경에서도 **언젠가는 평소 추적으로 돌아가기** 위함이다
-    restoring_maximized: u8,
     /// 삭제 확인을 기다리는 워크스페이스 (FR-18).
     /// 인덱스가 아니라 id로 잡는다 — 확인 대화는 프레임을 넘겨 살아 있는데,
     /// 그 사이 순서가 바뀌면 인덱스는 다른 워크스페이스를 가리킨다 (D12 ①과 같은 이유)
@@ -588,14 +562,10 @@ pub struct ExplorerApp {
     settings_dialog: SettingsDialog,
     /// 오픈소스 라이선스 대화 (FR-57) — 같은 메뉴의 `오픈소스 라이선스`가 연다
     license_dialog: LicenseDialog,
-    /// 정보 대화 (FR-58) — 같은 메뉴의 `정보`가 연다
-    about_dialog: AboutDialog,
     /// 일괄 이름 바꾸기 대화 (FR-73) — 둘 이상 고르고 `F2`·우클릭 메뉴 줄이 연다
     bulk_rename: crate::ui::bulk_rename_dialog::BulkRenameDialog,
     /// 빠른 이동 팔레트 (FR-75) — `Ctrl+P`가 연다
     quick_open: crate::ui::palette::QuickOpen,
-    /// 미리보기 창 (FR-76) — `Space`가 켜고 끈다. 창 전체에 하나다
-    preview: crate::ui::preview::PreviewPane,
     /// 고를 수 있는 글꼴 목록 (FR-48) — 워커가 만든다. 앱이 시작할 때 한 번만 읽는다
     font_scan: FontScan,
     /// 알림 영역 아이콘 (FR-50) — `종료` 토글이 켜져 있을 때만 있다. 없애면 아이콘이 사라진다
@@ -609,11 +579,6 @@ pub struct ExplorerApp {
     hidden: bool,
     /// 트레이 메뉴 `종료`로 끝내는 중인가 — 그때는 닫기를 가로채지 않는다
     quitting: bool,
-    /// 자동 실행으로 시작해 **창 없이 트레이로만** 올라와야 하는가 (FR-49).
-    ///
-    /// 곧바로 숨기지 않고 요청으로 들고 있는 이유: 세션이 최대화 상태였으면 그 복원이
-    /// 여러 프레임에 걸쳐 재시도되는데(`restoring_maximized`), 그 전에 숨기면 프레임이
-    /// 멈춰 복원이 영영 끝나지 않는다. 복원이 끝난 뒤에 숨긴다
     hide_on_start: bool,
     /// 열린 원격 연결 전부 — 워크스페이스가 아니라 앱이 쥔다.
     /// 연결은 탭보다 오래 살고 워크스페이스를 넘나들 수 있다 (FR-45·NFR-11)
@@ -690,8 +655,6 @@ pub struct ExplorerApp {
     /// 받는 곳의 존재 확인 결과가 오는 통로 — `(확인 번호, 겹친 이름들)`
     conflict_tx: std::sync::mpsc::Sender<(u64, Vec<String>)>,
     conflict_rx: std::sync::mpsc::Receiver<(u64, Vec<String>)>,
-    /// 지금 열려 있는 Win11 모양 컨텍스트 메뉴 (FR-8) — 없으면 메뉴가 떠 있지 않다
-    shell_menu: Option<shell_menu::OpenShellMenu>,
     /// 셸 메뉴 워커 (FR-8) — 우리가 그리는 메뉴의 셸 조회를 전부 맡는다. 창 핸들을 얻지
     /// 못했거나 워커를 띄우지 못했으면 `None`이고 그때는 메뉴를 열지 않는다
     menu_worker: Option<crate::fs::shell_menu_worker::ShellMenuWorker>,
@@ -699,10 +662,6 @@ pub struct ExplorerApp {
     menu_ticket: u64,
     /// 이 프레임의 구간 시계 (`crate::perf`) — `logic`에서 시작해 `ui` 끝에서 느린 프레임을 남긴다
     frame_timer: crate::perf::FrameTimer,
-    /// 곧 띄울 **종전 표준 메뉴** (`기본 메뉴`가 여는 것) — 그것은 `TrackPopupMenuEx`가
-    /// 자체 메시지 루프를 돌려 그리기 도중에 부를 수 없고, **우리 메뉴가 없는 화면이 실제로
-    /// 표시된 뒤**에 띄워야 두 메뉴가 겹치지 않는다(`shell_menu::SHOW_MORE_SKIP_FRAMES`)
-    pending_show_more: Option<shell_menu::PendingShowMore>,
     /// 이름 바꾸기·삭제의 결과를 받는 자리 (FR-64) — 복사와 같은 방식이다
     file_op_tx: std::sync::mpsc::Sender<crate::fs::file_op::FileOpOutcome>,
     file_op_rx: std::sync::mpsc::Receiver<crate::fs::file_op::FileOpOutcome>,
@@ -764,6 +723,292 @@ pub struct ExplorerApp {
 }
 
 impl ExplorerApp {
+    /// 창을 만들기 전에 상태를 세운다 — `session`이 있으면 지난 실행의 워크스페이스·사이드바·창 상태를 되살린다 (FR-11·FR-20)
+    pub fn new(
+        com: ComStatus,
+        session: Option<Session>,
+        start_hidden: bool,
+        repaint: &crate::ui::repaint::Repaint,
+    ) -> ExplorerApp {
+        let (expand_tx, expand_rx) = std::sync::mpsc::channel();
+        let (conflict_tx, conflict_rx) = std::sync::mpsc::channel();
+        let (copy_tx, copy_rx) = std::sync::mpsc::channel();
+        let (zip_extract_tx, zip_extract_rx) = std::sync::mpsc::channel();
+        let (file_op_tx, file_op_rx) = std::sync::mpsc::channel();
+        let (undo_tx, undo_rx) = std::sync::mpsc::channel();
+        let (os_drop_tx, os_drop_rx) = std::sync::mpsc::channel();
+        let wake = repaint.wake();
+        let (tray_tx, tray_rx) = std::sync::mpsc::channel();
+        crate::ui::tray::install_channel(tray_tx, wake.clone());
+
+        let mut icons = IconCache::new();
+        let default_favorites = crate::fs::known_folders::default_favorites(&mut icons);
+        let first_watched: Vec<PathBuf> = default_favorites
+            .iter()
+            .map(|(path, _)| path.clone())
+            .collect();
+
+        let mut app = ExplorerApp {
+            auto_refresh_at: HashMap::new(),
+            com,
+            shell: None,
+            icons,
+            dir_cache: DirCache::new(),
+            workspaces: WorkspaceList::new(),
+            views: HashMap::new(),
+            restored: HashMap::new(),
+            sidebar: WorkspaceSidebar::new(),
+            sidebar_width: SIDEBAR_DEFAULT_WIDTH as f32,
+            sidebar_collapsed: false,
+            key_owner: menu::KeyOwner::default(),
+            window: DEFAULT_WINDOW,
+            pending_remove: None,
+            pending_site_remove: None,
+            detached_sites: HashSet::new(),
+            manager: ConnectionManager::new(wake.clone()),
+            sites: SiteStore::new(),
+            favorites: FavoriteStore::with_defaults(default_favorites, []),
+            recent: RecentPaths::new(),
+            drives: DriveList::default(),
+            drive_scan: Some(crate::fs::drives::spawn_scan(wake.clone(), first_watched)),
+            drive_watch: crate::fs::drives::spawn_watch(wake.clone()),
+            last_rescan_at: 0.0,
+            hostkey: HostKeyGate::new(),
+            site_manager: SiteManager::new(),
+            toast: Toast::new(),
+            queue: TransferQueue::new(),
+            runner: TransferRunner::new(),
+            dock: DockState::default(),
+            settings: AppSettings::default(),
+            settings_dialog: SettingsDialog::new(),
+            license_dialog: LicenseDialog::new(),
+            bulk_rename: crate::ui::bulk_rename_dialog::BulkRenameDialog::new(),
+            quick_open: crate::ui::palette::QuickOpen::new(),
+            font_scan: FontScan::new(),
+            tray: None,
+            tray_rx,
+            hidden: false,
+            quitting: false,
+            hide_on_start: start_hidden,
+            pending_clipboard: None,
+            log_menu: log_panel::MenuState::default(),
+            pending_trees: HashMap::new(),
+            next_tree: 0,
+            remote_ops: RemoteOps::default(),
+            relist: RelistPending::default(),
+            notice: None,
+            expanding: 0,
+            tree_cache: TreeCache::new(),
+            pending_tree_lists: HashMap::new(),
+            next_tree_list: 0,
+            expand_tx,
+            expand_rx,
+            pending_conflicts: Vec::new(),
+            next_conflict: 0,
+            menu_worker: None,
+            menu_ticket: 0,
+            frame_timer: crate::perf::FrameTimer::default(),
+            file_op_tx,
+            file_op_rx,
+            undo_log: crate::fs::undo::UndoLog::default(),
+            undo_tx,
+            undo_rx,
+            undo_running: false,
+            copy_tx,
+            copy_rx,
+            zip_extract_tx,
+            zip_extract_rx,
+            os_drop_tx,
+            os_drop_rx,
+            conflict_tx,
+            conflict_rx,
+            conflict_lists: HashMap::new(),
+            conflict_queue: Vec::new(),
+            conflict_dialog: None,
+            repaint: wake,
+            update: crate::app::update::UpdateService::new(
+                crate::app::update::install::is_installed_build(),
+            ),
+            update_asked_by_hand: false,
+            update_confirm: None,
+            autosave: autosave::AutoSave::default(),
+            saver: crate::app::session_saver::SessionSaver::spawn(
+                crate::app::settings::write_session_file,
+            ),
+        };
+        if let Some(session) = session {
+            app.apply_session(session);
+        }
+        crate::app::update::install::clear_update_dir();
+        app.update.start_check(app.repaint.clone());
+        app
+    }
+
+    /// 창이 만들어진 뒤 그 핸들을 넘긴다 — 셸 메뉴 워커·창 전환 효과·창 아이콘이 이 시점에만 가능하다
+    pub fn attach_window(&mut self, shell: Option<ShellHost>) {
+        if let Some(shell) = &shell {
+            crate::app::theme::disable_window_transitions(shell.hwnd());
+            crate::app::theme::paint_unpainted_as_window_bg(shell.hwnd());
+            app_icon::apply_to_window(shell.hwnd());
+        }
+        self.menu_worker = shell.as_ref().and_then(ShellHost::spawn_menu_worker);
+        self.shell = shell;
+    }
+
+    /// 저장된 창 상태 — 창을 띄울 위치·크기·최대화를 정한다
+    pub fn window_state(&self) -> &WindowState {
+        &self.window
+    }
+
+    /// 창이 옮겨지거나 크기가 바뀌었을 때 — 최대화가 아닐 때만 일반 크기를 갱신한다
+    pub fn observe_window(
+        &mut self,
+        rect: Option<crate::ui::window_start::StartRect>,
+        maximized: bool,
+    ) {
+        if self.hidden {
+            return;
+        }
+        self.window.maximized = maximized;
+        if let Some(rect) = rect
+            && !maximized
+        {
+            self.window.x = rect.x;
+            self.window.y = rect.y;
+            self.window.w = rect.w;
+            self.window.h = rect.h;
+        }
+    }
+
+    /// 프레임마다 그리기 전에 돈다 — 워커 결과를 거두고 저장·재조회 주기를 민다
+    pub fn logic(&mut self, now: f64, repaint: &crate::ui::repaint::Repaint) {
+        self.frame_timer = crate::perf::FrameTimer::start();
+        self.queue.set_wall_now(system_time_now());
+        self.runner
+            .set_retry_limit(crate::app::settings::transfer_retry_count(
+                self.settings.transfer_retry_count,
+            ));
+        self.poll_remote(now);
+        self.pump_relist(now);
+        self.poll_drives();
+        self.frame_timer.mark("remote_drives");
+        while let Ok((site, files, skipped)) = self.expand_rx.try_recv() {
+            self.expanding = self.expanding.saturating_sub(1);
+            if self.detached_sites.contains(&site) {
+                continue;
+            }
+            for (local, remote, size) in files {
+                self.queue
+                    .enqueue(site, TransferDirection::Upload, local, remote, size);
+            }
+            if skipped > 0 {
+                self.toast
+                    .show(crate::i18n::dynamic::skipped_folders(skipped), now);
+            }
+        }
+        self.drain_conflict_checks();
+        self.pump_local_copy(now);
+        self.pump_zip_extract(now);
+        self.pump_file_op(now);
+        self.pump_undo(now);
+        self.pump_os_drop_scan();
+        self.runner
+            .start_ready(&mut self.queue, &self.manager, &self.sites, now);
+        self.ensure_active_view();
+        self.frame_timer.mark("pumps");
+        self.icons.pump_path_icons();
+        if self.icons.has_pending_paths() {
+            repaint.request_after(std::time::Duration::from_millis(30));
+        }
+        let id = self.workspaces.active().id;
+        if let Some(view) = self.views.get_mut(&id) {
+            for panel in view.panels.values_mut() {
+                panel.poll(repaint, &mut self.icons, &mut self.dir_cache);
+                if let Some(dir) = panel.take_visited() {
+                    self.recent.visit(&dir);
+                }
+            }
+        }
+        self.frame_timer.mark("panels_poll");
+        self.sync_subtitle();
+        self.pump_auto_refresh(repaint, now);
+        self.pump_rescan(now);
+        self.pump_autosave(repaint, now);
+        self.frame_timer.mark("logic_rest");
+    }
+
+    /// 트레이·자동 실행 숨김 처리 — 창에 청할 일을 돌려준다 (FR-49·FR-50)
+    pub fn window_chores(&mut self, now: f64) -> Vec<WindowRequest> {
+        let mut requests = Vec::new();
+        self.sync_tray(now);
+        while let Ok(event) = self.tray_rx.try_recv() {
+            match event {
+                TrayEvent::Shown => {
+                    if self.hidden {
+                        self.hidden = false;
+                        requests.push(WindowRequest::Show);
+                    }
+                }
+                TrayEvent::Recreated => self.tray = None,
+                TrayEvent::Quit => {
+                    self.quitting = true;
+                    self.hidden = false;
+                    requests.push(WindowRequest::Quit);
+                }
+            }
+        }
+        if self.hide_on_start {
+            self.hide_on_start = false;
+            if self.settings.tray_on_close && self.tray.is_some() {
+                self.persist_session();
+                self.hidden = true;
+                requests.push(WindowRequest::Hide);
+            }
+        }
+        requests
+    }
+
+    /// 닫기 요청 — 트레이로 보낼 상황이면 세션을 저장하고 숨긴 뒤 `false`(닫지 않음)를 준다 (FR-50)
+    pub fn close_requested(&mut self) -> bool {
+        if !should_hide_on_close(
+            self.settings.tray_on_close,
+            self.tray.is_some(),
+            self.quitting,
+        ) {
+            return true;
+        }
+        self.persist_session();
+        self.hidden = true;
+        if let Some(shell) = &self.shell {
+            shell.set_visible(false);
+        }
+        false
+    }
+
+    /// 종료 직전 — 진행 중이던 전송을 대기로 되돌리고 세션을 디스크에 닿을 때까지 저장한다 (FR-11·NFR-7)
+    pub fn shutdown(&mut self) {
+        self.runner.shutdown(&mut self.queue);
+        self.saver.save(&self.collect_session());
+        self.saver.finish();
+    }
+
+    /// 느린 프레임을 구간별로 남긴다 (`crate::perf`)
+    pub fn finish_frame(&mut self) {
+        self.frame_timer.mark("ui_rest");
+        if let Some(line) =
+            crate::perf::slow_frame_line(self.frame_timer.phases(), crate::perf::SLOW_FRAME)
+        {
+            crate::perf::log(|| line);
+        }
+    }
+
+    /// 셸 연동 창 핸들 — 창을 얻지 못했으면 `None`
+    pub fn shell(&self) -> Option<&ShellHost> {
+        self.shell.as_ref()
+    }
+}
+
+impl ExplorerApp {
     /// 불러온 세션을 상태에 반영한다. 워크스페이스 **뷰는 만들지 않는다** —
     /// 활성 워크스페이스도 첫 프레임의 `ensure_active_view`에서 비로소 만들어진다(D1).
     /// 그 확보는 프레임의 **`logic`에서** 한다 — 그리기 때 만들면 폴더 열거를 거는
@@ -804,13 +1049,7 @@ impl ExplorerApp {
         self.settings = session.settings.clone();
         self.sidebar_width = session.sidebar.width as f32;
         self.sidebar_collapsed = session.sidebar.collapsed;
-        self.restoring_maximized = if session.window.maximized {
-            MAXIMIZE_RETRY_FRAMES
-        } else {
-            0
-        };
         self.window = session.window.clone();
-        self.restore_window = Some(session.window);
     }
 
     /// 아직 열지 않은 워크스페이스의 활성 폴더 — 사이드바 부제를 복원 직후에도 채우기 위함
@@ -2537,6 +2776,4 @@ mod tests {
             Some(OsDropTarget::Local(dir)) if dir == Path::new(r"D:\받은 파일")
         ));
     }
-
-    mod egui_view;
 }

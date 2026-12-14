@@ -39,10 +39,6 @@ use crate::ui::tabs::TransferTargets;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 /// 단축키 명령을 원격 기능으로 옮긴다 (FR-12·plan D5) — 대응이 없으면 `None`.
 ///
 /// **`Refresh`는 여기 없다** — `ExplorerApp::refresh_panel`이 이미 원격 탭을 가려
@@ -985,9 +981,6 @@ pub(super) struct RemoteOps {
 ///
 /// **연결 검사를 여기 둔 이유**: 자리는 맞아도 그 사이 다른 사이트로 옮겨 갔을 수 있고,
 /// 그때 답을 받으면 남의 서버 목록을 그린다.
-///
-/// `ExplorerApp`의 메서드가 아니라 자유 함수인 것은 **시험이 부를 수 있게** 하기 위해서다 —
-/// 그 구조체는 `eframe::CreationContext`가 있어야 만들어져 단위 시험에서 세울 수 없다
 pub(super) fn list_target(
     views: &mut HashMap<WorkspaceId, WorkspaceView>,
     workspace: u32,

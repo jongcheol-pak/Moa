@@ -14,10 +14,6 @@ use crate::ui::shell_host::AppNav;
 use crate::ui::theme;
 use crate::ui::view_mode::ViewMode;
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 // ── 열 메뉴 시각 토큰 (원본 `FileExplorer-FTP.dc.html:337-342`) ──
 /// 메뉴 폭
 const COLUMN_MENU_WIDTH: f32 = 186.0;
@@ -860,6 +856,4 @@ mod tests {
         assert!(!targets_file_list(Command::CompareOff));
         assert!(!targets_file_list(Command::SelectCompareOnly));
     }
-
-    mod egui_view;
 }

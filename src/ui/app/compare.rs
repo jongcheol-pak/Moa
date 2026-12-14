@@ -9,10 +9,6 @@ use crate::app::layout::PanelId;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 /// 두 목록의 판 번호 쌍 — 이 값이 같으면 다시 견줄 것이 없다
 type Versions = (u64, u64);
 
@@ -84,6 +80,4 @@ mod tests {
         }
         dir
     }
-
-    mod egui_view;
 }

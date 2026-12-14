@@ -20,14 +20,9 @@ use crate::remote::queue::{QueueFilter, TransferItem, TransferState, UNKNOWN};
 use crate::remote::sites::SiteStore;
 use crate::remote::types::SiteId;
 use crate::ui::dock::{DockState, DockView};
-use crate::ui::list_common::elided_galley_colored;
 use crate::ui::theme;
 use crate::ui::widgets;
 use std::collections::HashSet;
-
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
 
 // ── 시각 토큰 (원본 `:272-292`) ──
 /// 연결별 탭 행 (`:272`)
@@ -1176,10 +1171,6 @@ mod tests {
             ]
         );
         assert_eq!(crate::i18n::queue_filter_all(), "전체");
-        // 방향 표시는 **아이콘 글꼴**에서 온다 (프로젝트 규약 — 원본 화살표는 두부가 된다)
-        assert!(crate::ui::widgets::is_icon_font(widgets::UPLOAD_GLYPH));
-        assert!(crate::ui::widgets::is_icon_font(widgets::DOWNLOAD_GLYPH));
-        assert_ne!(widgets::UPLOAD_GLYPH, widgets::DOWNLOAD_GLYPH);
         assert_eq!(crate::i18n::queue_state_pending(), "대기 중");
         assert_eq!(crate::i18n::queue_state_done(), "완료");
         assert_eq!(crate::i18n::queue_state_active(), "전송 중");
@@ -1547,6 +1538,4 @@ mod tests {
         assert_eq!(crate::i18n::queue_remove(), "삭제");
         assert_eq!(crate::i18n::queue_remove_all(), "전체 삭제");
     }
-
-    mod egui_view;
 }

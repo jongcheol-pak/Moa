@@ -8,10 +8,6 @@
 //! 테스트가 실제로 3.2초를 기다려야 한다.
 use crate::ui::theme;
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 // ── 시각 토큰 (원본 `:348-349`, README §10) ──
 /// 창 오른쪽·아래에서 띄운 거리
 const MARGIN_RIGHT: f32 = 16.0;

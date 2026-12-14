@@ -19,10 +19,6 @@ use crate::ui::dialog;
 use crate::ui::theme;
 use crate::ui::widgets;
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 /// 내보내기·가져오기 흐름 (FR-59) — 이 대화의 자식 모듈.
 ///
 /// **부모의 자식으로 둔 이유**: 그 흐름은 `SiteManager`의 private 필드
@@ -81,11 +77,6 @@ const LIST_ICON: f32 = 16.0;
 const LIST_NAME_PAD_X: f32 = 5.0;
 
 /// 우클릭 메뉴 팝업의 좌우 여백 — 항목 좌우 패딩 두 몫에 숨 쉴 자리 8px.
-///
-/// **폭을 상수로 박지 않고 라벨을 재는 이유**: `egui::Area`는 직전 프레임 크기를 기억해
-/// 다음 프레임의 `max_rect`로 쓰므로, 언어를 바꾸면 기억된 옛 폭 안에서 더 긴 라벨이
-/// 줄바꿈된 채 굳는다(`Popup::width`는 저장된 크기가 있으면 무시된다).
-/// `titlebar::settings_menu_width`가 같은 이유로 같은 셈을 한다
 const MENU_PAD_X: f32 = theme::MENU_ITEM_PAD_X * 2.0 + 8.0;
 /// 라벨이 짧은 언어에서 메뉴가 옹색해지지 않게 하는 하한
 const MENU_MIN_WIDTH: f32 = 140.0;
@@ -499,8 +490,6 @@ pub struct SiteManager {
     pending_file: Option<FileRequest>,
     /// 앱이 알림으로 띄울 결과 문구 — 마찬가지로 한 번만 꺼내 간다
     notice: Option<String>,
-    /// 목록을 끌어 차례를 바꾸는 중인 상태 (FR-27) — 대화가 열려 있는 동안만 산다
-    drag: Option<SiteDrag>,
 }
 
 impl SiteManager {
@@ -559,8 +548,6 @@ impl SiteManager {
         // 그만두겠다는 뜻이라, 닫은 뒤에 파일 창이 뒤늦게 뜨는 편이 오히려 놀랍다
         self.exchange = Exchange::Idle;
         self.pending_file = None;
-        // 끌던 것도 접는다 — 다음에 열 때 끌던 상태로 시작하면 안 된다
-        self.drag = None;
         self.renaming = None;
         self.rename_focus = false;
         self.error = None;
@@ -1665,6 +1652,4 @@ mod tests {
         assert!(draft.encoding_enabled());
         assert_eq!(draft.encoding, "EUC-KR");
     }
-
-    mod egui_view;
 }

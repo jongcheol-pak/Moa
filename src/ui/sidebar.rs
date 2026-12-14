@@ -12,12 +12,7 @@ use crate::app::workspace::WorkspaceList;
 use crate::fs::icons::IconCache;
 use crate::remote::sites::SiteStore;
 use crate::remote::types::{SiteId, SiteRecord};
-use crate::ui::icon_tex::IconTextures;
 use crate::ui::theme;
-
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
 
 // ── 시각 토큰 (plan `## 시각 요소 분해` 1:1, 96DPI 기준 고정 px) ──
 const HEADER_HEIGHT: f32 = 36.0;
@@ -49,8 +44,7 @@ const REFRESH_FONT_PX: f32 = 14.0;
 /// 사이드바의 `+` 글리프 크기 — **탭 스트립의 새 탭 버튼과 같은 값**이다 (사용자 결정).
 ///
 /// 원본은 연결 `+`만 15px였지만(인벤토리 #3, `:61`), 같은 뜻의 버튼이 자리마다 다른 크기·
-/// 다른 글리프로 그려지면 하나의 앱으로 보이지 않는다. 글리프도 `egui_phosphor`의 `PLUS`로
-/// 맞춘다 — ASCII `+`는 본문 글꼴에서 와 획 두께·여백이 아이콘과 다르다
+/// 다른 글리프로 그려지면 하나의 앱으로 보이지 않는다.
 const PLUS_ICON_PX: f32 = 12.0;
 /// 헤더 우측 두 버튼 사이 간격
 const HEADER_BUTTON_GAP: f32 = 2.0;
@@ -123,7 +117,6 @@ pub struct WorkspaceSidebar {
     /// 이 값을 여기 드는 것은 상태를 늘리려는 것이 아니라 **인자 수 때문**이다
     /// (`set_owns_keys` 주석)
     owns_keys: bool,
-    drag: Option<Drag>,
 }
 
 impl Default for WorkspaceSidebar {
@@ -140,7 +133,6 @@ impl WorkspaceSidebar {
             focus_edit: false,
             edit_added: false,
             owns_keys: false,
-            drag: None,
         }
     }
 
@@ -252,6 +244,4 @@ mod tests {
         // 빈 목록은 항상 0
         assert_eq!(insert_index_at(top, top, 0), 0);
     }
-
-    mod egui_view;
 }

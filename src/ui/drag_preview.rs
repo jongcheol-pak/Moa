@@ -1,22 +1,13 @@
 //! 앱 **안**에서 끄는 동안 커서를 따라오는 미리보기 그림 (FR-38·FR-60).
 //!
-//! egui는 페이로드를 세워도 그림을 그리지 않는다 — 커서 아이콘만 `Grabbing`으로 바꾼다
-//! (`egui::DragAndDrop`의 `on_end_pass`). 그래서 끄는 동안 무엇을 끌고 있는지 보이지 않았고,
-//! 이 모듈이 그 그림을 직접 그린다.
-//!
 //! **픽셀을 만들지 않는다** — 목록이 이미 올려 둔 텍스처(`ThumbnailTextures`·`IconTextures`)를
 //! 그대로 읽는다. 없으면 그 프레임은 그리지 않고 다음 프레임에 채워진다.
 //!
 //! 창 **밖**으로 나간 뒤의 그림은 이 모듈이 아니라 셸이 그린다(`fs::drag_image` — FR-61 ⓑ).
 //! 그 경계에서 그림이 둘이 되지 않도록 포인터가 뷰포트를 벗어나면 여기서는 그리지 않는다.
 use crate::fs::icons::{IconCache, IconSize};
-use crate::ui::icon_tex::{IconTextures, ThumbnailTextures};
 use crate::ui::list_common::DragItem;
 use crate::ui::theme;
-
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
 
 /// 그림 한 변의 논리 픽셀.
 ///

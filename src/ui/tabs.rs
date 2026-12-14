@@ -14,10 +14,6 @@ use crate::ui::remote_states::{self, RemoteView};
 use crate::ui::theme;
 use crate::ui::widgets;
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 // ── 시각 토큰 (plan `## 시각 요소 분해` 1:1, 96DPI 기준 고정 px) ──
 /// 탭·버튼의 높이 — 스트립 한 줄의 기준
 const STRIP_HEIGHT: f32 = 28.0;
@@ -171,21 +167,4 @@ mod tests {
         let c = crate::panel::tabs::TabState::new(std::path::PathBuf::from(r"C:\c"));
         (a.id, b.id, c.id)
     }
-
-    #[test]
-    fn 두_방향_아이콘은_서로_다르다() {
-        // 같은 글리프·색이면 받는 곳과 올리는 곳을 구분할 수 없다
-        let down = widgets::direction_mark(TransferDirection::Download);
-        let up = widgets::direction_mark(TransferDirection::Upload);
-        assert_ne!(down.0, up.0);
-        assert_ne!(down.1, up.1);
-        // 폴더 아이콘과도 달라야 대상이 눈에 띈다
-        assert_ne!(down.1, theme::FOLDER_ICON);
-        assert_ne!(up.1, theme::FOLDER_ICON);
-        // 아이콘 글꼴에서 온 글리프여야 두부로 그려지지 않는다 (AGENTS 규약)
-        assert!(widgets::is_icon_font(down.0));
-        assert!(widgets::is_icon_font(up.0));
-    }
-
-    mod egui_view;
 }

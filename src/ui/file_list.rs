@@ -8,9 +8,8 @@ use crate::fs::enumerate::{FileEntry, FileStamp};
 use crate::fs::icons::IconCache;
 use crate::panel::file_list::{ListRow, SortKey, compare_rows_keyed};
 use crate::remote::types::RemoteEntry;
-use crate::ui::icon_tex::{IconTextures, ThumbnailTextures};
 use crate::ui::list_details::{self, ColumnFlags, ColumnKind, Columns, DetailsInput};
-use crate::ui::list_grid::{self, GridInput};
+use crate::ui::list_grid;
 use crate::ui::view_mode::ViewMode;
 use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
@@ -20,10 +19,6 @@ use std::path::{Path, PathBuf};
 pub use crate::ui::list_common::FileListAction;
 use crate::ui::list_common::{DirSizes, DragItem, RenameEdit, RenameEnd};
 use crate::ui::remote_menu::RemoteTarget;
-
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
 
 /// 목록이 담은 항목 — 로컬 폴더의 것이거나 원격 폴더의 것이다 (plan T8).
 ///
@@ -1819,8 +1814,6 @@ mod tests {
         // 붙여넣기가 성공한 뒤 — 집합이 비고 그 행은 다시 정상 색으로 그려진다
         v.clear_cut_marks();
         assert!(!v.is_cut(Path::new(r"C:\일\a.txt")));
-        assert!(crate::ui::list_common::cut_text_color(false).is_none());
-        assert!(crate::ui::list_common::cut_icon_tint(false).is_none());
     }
 
     #[test]

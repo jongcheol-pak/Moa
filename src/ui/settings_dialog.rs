@@ -17,10 +17,6 @@ use crate::ui::dialog;
 use crate::ui::theme;
 use crate::ui::widgets;
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 /// 대화 크기 — 사이트 관리자(1080×680)보다 작지만 **여섯 그룹이 다 들어갈 만큼**은 된다.
 ///
 /// 처음 잡은 420×400은 `언어` 그룹이 잘리고 바닥의 `닫기`와 겹쳤다(2026-08-14 화면 확인).
@@ -255,6 +251,4 @@ mod tests {
         i18n::set_language(LanguageSetting::English);
         assert_eq!(language_names(), ["System default", "Korean", "English"]);
     }
-
-    mod egui_view;
 }

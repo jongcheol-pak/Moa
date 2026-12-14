@@ -12,10 +12,6 @@ use super::ExplorerApp;
 use crate::ui::dialog;
 use crate::ui::titlebar;
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 /// 업데이트 확인 대화 본문 폭 — 두 줄짜리 문장이 들어가 삭제 확인(360)보다 넓다
 const UPDATE_DIALOG_WIDTH: f32 = 420.0;
 

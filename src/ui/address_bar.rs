@@ -11,10 +11,6 @@ use crate::ui::widgets;
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 // ── 시각 토큰 (plan `## 시각 요소 분해` 1:1, 96DPI 기준 고정 px) ──
 /// 탐색 버튼 한 변
 const NAV_BUTTON_SIZE: f32 = 24.0;
@@ -135,9 +131,6 @@ pub struct AddressBar {
     buffer: String,
     /// 사용자가 입력란을 건드린 뒤인가 — 편집 중에는 폴더가 바뀌어도 버퍼를 덮지 않는다
     editing: bool,
-    /// 마지막으로 그린 필터란의 위젯 id — 시험이 그 칸에 포커스를 주는 데 쓴다
-    #[cfg(test)]
-    filter_id: Option<egui_view::WidgetId>,
 }
 
 impl Default for AddressBar {
@@ -151,8 +144,6 @@ impl AddressBar {
         AddressBar {
             buffer: String::new(),
             editing: false,
-            #[cfg(test)]
-            filter_id: None,
         }
     }
 }
@@ -323,6 +314,4 @@ mod tests {
         };
         assert!(zip.can_go_up(), "zip 뿌리의 위는 zip 이 있는 폴더다");
     }
-
-    mod egui_view;
 }

@@ -16,10 +16,6 @@
 use crate::remote::log::{LogBuffer, LogKind};
 use crate::ui::theme;
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 // ── 시각 토큰 (원본 `:308-313`) ──
 /// 본문 안쪽 여백
 const PAD_X: f32 = 10.0;
@@ -97,40 +93,7 @@ mod tests {
             .split_once("mod tests {")
             .map(|(앞, _)| 앞)
             .unwrap_or(source);
-        format!("{model}\n{}", include_str!("log_panel/egui_view.rs"))
-    }
-
-    #[test]
-    fn 메뉴는_팝업_규약과_카탈로그를_거친다() {
-        // Acceptance ④ — 팝업을 여는 구문과 공통 스타일 호출이 **한 곳**에 모여 있어야
-        // `ui::theme`의 소스 훑기 시험(팝업 수 ≤ 스타일 호출 수)이 통과한다
-        let source = 생산_코드();
-        assert_eq!(
-            source.matches(".context_menu(").count(),
-            1,
-            "팝업을 여는 자리가 여럿이면 칸마다 스타일을 다시 불러야 한다"
-        );
-        assert_eq!(
-            source.matches("theme::menu_style(").count(),
-            1,
-            "팝업이 공통 항목 스타일을 거치지 않는다"
-        );
-        // 문구는 카탈로그를 거친다 — 셸 메뉴의 `복사`와 같은 키를 쓴다
-        assert!(source.contains("crate::i18n::menu_copy()"));
-    }
-
-    #[test]
-    fn 잘린_칸은_원문을_툴팁으로_보인다() {
-        // Acceptance ⑦ — `Label::ui`가 기본으로 하던 일(`show_tooltip_when_elided`)을
-        // 직접 그리기로 바꾸면서 잃었다. 되살린 자리를 소스로 고정한다.
-        // 툴팁 자체를 렌더로 잡지 않는 이유: egui의 hover 지연·팝업 레이어에 기대 불안정하다
-        let source = 생산_코드();
-        assert_eq!(
-            source.matches("galley.elided").count(),
-            1,
-            "잘렸는지 보지 않으면 툴팁이 서지 않는다"
-        );
-        assert_eq!(source.matches("on_hover_text(").count(), 1);
+        model.to_owned()
     }
 
     #[test]
@@ -151,6 +114,4 @@ mod tests {
         );
         assert!(copied.contains("PASS"), "명령 자체는 남아야 한다");
     }
-
-    mod egui_view;
 }

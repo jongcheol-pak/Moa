@@ -18,10 +18,6 @@ use crate::ui::dialog;
 use crate::ui::theme;
 use crate::ui::widgets;
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 /// 내보내기·가져오기 대화의 본문 폭 — 같은 이름 확인 대화(`remote_menu`)와 같은 값이다.
 /// 새 폭을 만들지 않는 것은 대화마다 폭이 갈리는 것을 더 늘리지 않기 위함이다
 const EXCHANGE_WIDTH: f32 = 420.0;
@@ -527,6 +523,4 @@ mod tests {
         let (_, filled) = manager_with_two_sites();
         assert!(!filled.is_empty(), "사이트가 있으면 누를 수 있다");
     }
-
-    mod egui_view;
 }

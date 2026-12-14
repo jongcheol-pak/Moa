@@ -19,8 +19,6 @@ use crate::panel::file_list::{ListRow, SortKey, compare_entries};
 use crate::remote::connection::ConnectionId;
 use crate::remote::tree_cache::{TreeCache, TreeNode};
 use crate::remote::types::RemotePath;
-use crate::ui::icon_tex::IconTextures;
-use crate::ui::menu::clamp_menu_pos;
 use crate::ui::theme;
 use crate::ui::widgets;
 use std::collections::HashMap;
@@ -28,10 +26,6 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use windows::Win32::UI::Controls::HIMAGELIST;
-
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
 
 /// 트리 고정 폭.
 /// 폭 조절은 요구에 없다(FR-9는 표시 토글까지)
@@ -153,8 +147,6 @@ pub struct FolderTreeView {
     /// `IconCache`도 경로별로 캐시하지만 그쪽은 프로세스 전체가 함께 쓰는 자리라,
     /// 트리가 매 프레임 다시 묻지 않으려면 이 맵이 먼저 답해야 한다
     icon_indices: HashMap<PathBuf, i32>,
-    /// 즐겨찾기 줄을 끌어 차례를 바꾸는 중인가 (FR-56) — `None`이면 끌고 있지 않다
-    favorite_drag: Option<FavoriteDrag>,
 }
 
 impl Default for FolderTreeView {
@@ -172,7 +164,6 @@ impl FolderTreeView {
             selected: None,
             menu_at: None,
             menu_opened_this_frame: false,
-            favorite_drag: None,
             tx,
             rx,
             show_hidden: true,
@@ -529,6 +520,4 @@ mod tests {
         assert!(!can_expand(MAX_TREE_DEPTH));
         assert!(!can_expand(MAX_TREE_DEPTH + 1));
     }
-
-    mod egui_view;
 }

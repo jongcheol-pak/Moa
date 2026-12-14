@@ -11,10 +11,6 @@ use crate::i18n;
 use crate::ui::dialog;
 use crate::ui::theme;
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 /// 대화 크기 — 사이트 관리자와 같다
 const DIALOG_WIDTH: f32 = 1080.0;
 const DIALOG_HEIGHT: f32 = 680.0;
@@ -156,6 +152,4 @@ mod tests {
         // `text_indices` 차례대로다 — 자산이 담은 순서를 화면이 바꾸지 않는다
         assert_eq!(labels, ["Apache-2.0", "MIT"]);
     }
-
-    mod egui_view;
 }

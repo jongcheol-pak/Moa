@@ -1,7 +1,3 @@
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 /// 팝업 메뉴 프레임의 모서리 반경 — 컨텍스트 메뉴·드롭다운이 모두 이 값을 쓴다.
 ///
 /// **정본을 여기 둔 이유**: 종전에는 메뉴마다 `Frame::menu`에 `.corner_radius(0)`을
@@ -176,6 +172,4 @@ mod tests {
         // 메뉴는 버튼 줄이 없는 얇은 팝업이라 대화(12px)보다 덜 둥글다
         assert_ne!(MENU_CORNER_RADIUS, crate::ui::dialog::CORNER_RADIUS);
     }
-
-    mod egui_view;
 }

@@ -9,7 +9,6 @@ use crate::fs::drives::DriveRow;
 use crate::fs::icons::IconCache;
 use crate::remote::connection::ConnectionId;
 use crate::remote::url::RemoteUrl;
-use crate::ui::icon_tex::IconTextures;
 use crate::ui::list_common::DropOutcome;
 use crate::ui::menu::{Command, CompareMenu, PanelMenuState};
 use crate::ui::panel::{
@@ -22,10 +21,6 @@ use crate::ui::theme;
 use crate::ui::tree::TreeRequest;
 use std::collections::HashMap;
 use std::path::PathBuf;
-
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
 
 /// 스플리터 히트 영역을 좌우(상하)로 넓히는 여유.
 /// 경계선은 얇아야 하고 잡기는 쉬워야 한다 — **조작 영역만** 넓힌다(그리기는 그 두께 그대로)
@@ -88,6 +83,4 @@ mod tests {
         assert_eq!(compare_menu(a, &two, Some((a, b))), CompareMenu::On);
         assert_eq!(compare_menu(b, &two, Some((a, b))), CompareMenu::On);
     }
-
-    mod egui_view;
 }

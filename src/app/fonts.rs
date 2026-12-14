@@ -42,7 +42,6 @@ struct FaceLocation {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoadedFont {
     pub bytes: Vec<u8>,
-    /// `egui::FontData.index`에 그대로 넣는다 — 모음 글꼴은 이 값으로 face를 고른다
     pub index: u32,
 }
 

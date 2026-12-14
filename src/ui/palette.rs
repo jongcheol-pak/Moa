@@ -1,10 +1,6 @@
 use crate::app::palette::{self, Candidate, Source, Target};
 use crate::ui::{dialog, theme, widgets};
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 /// 본문 폭 — 긴 경로도 반쯤은 보이게 잡았다
 const BODY_WIDTH: f32 = 560.0;
 
@@ -81,6 +77,4 @@ mod tests {
             &[(WorkspaceId(1), "기본".to_owned())],
         )
     }
-
-    mod egui_view;
 }

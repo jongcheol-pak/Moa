@@ -12,10 +12,6 @@ use std::sync::Arc;
 use crate::remote::connection::TransferDirection;
 use crate::ui::theme;
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 /// 아이콘 글꼴 기본 크기 — 타이틀바 캡션 버튼이 쓰던 값이 기준이다
 const DEFAULT_ICON_PX: f32 = 16.0;
 
@@ -47,11 +43,7 @@ pub fn reorder_target(from: usize, insert_at: usize) -> Option<usize> {
     })
 }
 
-/// 이 글자가 **아이콘 글꼴(phosphor)의 것**인가 — 사용자 정의 영역(U+E000~U+F8FF)에 있는가.
-///
-/// 이 프로젝트의 아이콘은 전부 `egui_phosphor`에서 가져온다(AGENTS 규약). 원본 디자인의
-/// 유니코드 기호(`⏸`·`✕`·`⧉` 등)를 그대로 쓰면 **이 앱의 글꼴에 없어 두부(`?`)로 그려진다** —
-/// 실제로 도크 아이콘 셋이 그렇게 나갔다(2026-08-05). 시험이 이 함수로 규약을 지킨다
+/// 이 글자가 사용자 정의 영역(U+E000~U+F8FF)에 있는가.
 pub fn is_icon_font(glyph: &str) -> bool {
     let mut chars = glyph.chars();
     let Some(first) = chars.next() else {
@@ -281,6 +273,4 @@ mod tests {
             }
         }
     }
-
-    mod egui_view;
 }

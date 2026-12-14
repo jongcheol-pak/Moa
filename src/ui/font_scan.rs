@@ -12,10 +12,6 @@
 use crate::app::fonts;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 /// 등록 검증에 쓰는 글자 — 한글이 실제로 그려지는지만 보면 되므로 짧을수록 좋다
 const PROBE_TEXT: &str = "한글";
 const PROBE_FONT_PX: f32 = 14.0;
@@ -77,6 +73,4 @@ mod tests {
         assert!(scan.names().is_none());
         assert!(!scan.is_scanning());
     }
-
-    mod egui_view;
 }

@@ -465,17 +465,15 @@ fn bundled_entries(
         bundled: true,
     });
 
-    // Phosphor Icons — egui-phosphor의 res/*.ttf가 exe에 담긴다.
-    // 그 폴더에 라이선스 파일이 없어(크레이트 README가 MIT임을 밝힌다) 표준 전문을 쓴다
-    let (version, _) = find_package(packages, "egui-phosphor")?;
-    let indices = standard_indices(root, "MIT", pool)?;
+    let (version, dir) = find_package(packages, "gpui-kit-assets")?;
+    let body = read_bundled(&dir.join("LICENSE-LUCIDE"))?;
     entries.push(CrateEntry {
-        name: "Phosphor Icons (글꼴)".into(),
+        name: "Lucide Icons (gpui-kit-assets 번들)".into(),
         version,
-        spdx: "MIT".into(),
+        spdx: "ISC".into(),
         authors: Vec::new(),
-        text_indices: indices,
-        standard_text: true,
+        text_indices: vec![pool.intern("ISC", body)],
+        standard_text: false,
         bundled: true,
     });
 

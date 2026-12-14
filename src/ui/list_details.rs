@@ -5,18 +5,10 @@
 //! 그리기 루프가 목록을 빌린 채로는 선택·정렬을 고칠 수 없기 때문이다.
 use crate::fs::icons::IconCache;
 use crate::panel::file_list::{ListRow, SortKey, format_filetime, format_size};
-use crate::ui::icon_tex::IconTextures;
-use crate::ui::list_common::{
-    DirSizes, FileListAction, RenameEdit, RenameEnd, cut_icon_tint, cut_text_color, dim_if_hidden,
-    elided_galley_colored, rename_editor,
-};
+use crate::ui::list_common::{DirSizes, FileListAction, RenameEdit, RenameEnd};
 use crate::ui::theme;
 use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
-
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
 
 /// 행 높이 — 16px 시스템 아이콘이 들어갈 여유를 둔다
 pub const ROW_HEIGHT: f32 = 20.0;
@@ -1000,6 +992,4 @@ mod tests {
             location: None,
         }
     }
-
-    mod egui_view;
 }

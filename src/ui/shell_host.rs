@@ -17,13 +17,9 @@ use windows::Win32::UI::Shell::{
     DefSubclassProc, SHELLEXECUTEINFOW, SetWindowSubclass, ShellExecuteExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, SW_SHOWNORMAL, WM_APPCOMMAND, WM_KEYDOWN,
+    GetCursorPos, SW_HIDE, SW_SHOW, SW_SHOWNORMAL, ShowWindow, WM_APPCOMMAND, WM_KEYDOWN,
 };
 use windows::core::{HSTRING, PCWSTR, w};
-
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
 
 /// 서브클래스 식별자 — 이 바이너리가 붙인 것임을 구분하는 임의의 상수
 const SUBCLASS_ID: usize = 1;
@@ -33,7 +29,38 @@ pub struct ShellHost {
     hwnd: HWND,
 }
 
+static WAKE: std::sync::OnceLock<crate::fs::file_op::Wake> = std::sync::OnceLock::new();
+
 impl ShellHost {
+    /// 창에서 HWND를 얻고 서브클래스를 설치한다.
+    /// HWND를 얻지 못하면(다른 백엔드·headless) `None` — 호출부는 셸 메뉴를 비활성한다
+    pub fn attach(
+        window: &impl HasWindowHandle,
+        wake: crate::fs::file_op::Wake,
+    ) -> Option<ShellHost> {
+        let handle = window.window_handle().ok()?;
+        let RawWindowHandle::Win32(win32) = handle.as_raw() else {
+            return None;
+        };
+        let hwnd = HWND(win32.hwnd.get() as *mut core::ffi::c_void);
+        let _ = WAKE.set(wake);
+        // 안전성: 방금 얻은 유효한 창 핸들에 표준 서브클래스 등록.
+        // 창이 파괴되면 서브클래스도 함께 사라지므로 별도 해제는 필요 없다
+        unsafe {
+            let _ = SetWindowSubclass(hwnd, Some(shell_menu_proc), SUBCLASS_ID, 0);
+        }
+        Some(ShellHost { hwnd })
+    }
+
+    /// 창을 보이거나 숨긴다 — 트레이로 보낼 때와 자동 실행 숨김에 쓴다 (FR-49·FR-50)
+    pub fn set_visible(&self, visible: bool) {
+        let command = if visible { SW_SHOW } else { SW_HIDE };
+        // SAFETY: 이 구조체가 쥔 창 핸들의 표시 상태만 바꾼다
+        unsafe {
+            let _ = ShowWindow(self.hwnd, command);
+        }
+    }
+
     /// 이 앱 창의 핸들 — 창 자체를 다루는 Win32 설정(DWM 속성 등)에 쓴다.
     /// HWND를 잡아 두는 곳이 여기뿐이라, 창 핸들이 필요한 쪽은 이 값을 빌려 간다
     pub fn hwnd(&self) -> HWND {
@@ -145,6 +172,44 @@ fn app_nav_from_lparam(lparam: isize) -> Option<AppNav> {
     }
 }
 
+/// 창 서브클래스 프로시저 — 메뉴 모달 중의 소유자 메시지를 셸에 전달한다.
+/// 메뉴가 떠 있지 않으면 `forward_menu_msg`가 `None`을 주므로 원래 프로시저로 넘긴다
+unsafe extern "system" fn shell_menu_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    _id: usize,
+    _data: usize,
+) -> LRESULT {
+    // 트레이 아이콘 조작이 먼저다 — 셸 메뉴와 메시지 번호가 겹치지 않으므로 순서는
+    // 성능 문제일 뿐이지만, 트레이는 창이 숨은 동안에도 와야 하는 유일한 경로다
+    if unsafe { crate::ui::tray::handle_callback(hwnd, msg, lparam) } {
+        return LRESULT(0);
+    }
+    if let Some(result) = forward_menu_msg(msg, wparam, lparam) {
+        return result;
+    }
+    if msg == WM_APPCOMMAND
+        && let Some(nav) = app_nav_from_lparam(lparam.0)
+    {
+        NAV_PRESSED.set(Some(nav));
+        if let Some(wake) = WAKE.get() {
+            wake();
+        }
+        return LRESULT(1);
+    }
+    if msg == WM_KEYDOWN && wparam.0 as u16 == VK_V.0 {
+        // 안전성: `GetKeyState`는 이 스레드의 키보드 상태를 읽기만 한다
+        let ctrl = unsafe { GetKeyState(VK_CONTROL.0 as i32) } < 0;
+        if ctrl {
+            PASTE_PRESSED.set(true);
+        }
+    }
+    // SAFETY: 받은 메시지를 그대로 원래 창 프로시저에 넘긴다
+    unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -163,6 +228,4 @@ mod tests {
         assert_eq!(app_nav_from_lparam(마우스가_보낸(9)), None);
         assert_eq!(app_nav_from_lparam(0), None);
     }
-
-    mod egui_view;
 }

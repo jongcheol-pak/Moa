@@ -18,10 +18,6 @@ use crate::ui::list_common::{self, ConflictChoice, DragItem, DropOutcome, DropTa
 use crate::ui::remote_menu::{self, DialogOutcome};
 use std::path::PathBuf;
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 impl ExplorerApp {
     /// 전송을 시작한다 — `apply_drop`의 **유일한 앞문**이다 (FR-55).
     ///

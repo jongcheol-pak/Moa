@@ -2,10 +2,6 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 /// 목록이 상위(패널)에 돌려주는 사용자 조작.
 /// 즉시 모드라 콜백을 등록하지 않고 이번 프레임의 조작을 값으로 반환한다
 #[derive(Clone, PartialEq, Debug, Default)]
@@ -604,6 +600,4 @@ mod tests {
         assert_eq!(drop_direction(&zip_item("a.txt"), &local_target()), None);
         assert_eq!(drop_direction(&zip_item("a.txt"), &remote_target()), None);
     }
-
-    mod egui_view;
 }

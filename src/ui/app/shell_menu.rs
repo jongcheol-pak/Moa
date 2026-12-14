@@ -5,10 +5,6 @@ use crate::ui::panel;
 use crate::ui::shell_context_menu;
 use crate::ui::theme;
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 /// **아이콘 줄이 이미 가진 셸 verb들** — 그 줄에 있으므로 아래 목록에서는 뺀다 (FR-8).
 ///
 /// 2026-08-22 사용자 보고: 목록에 `잘라내기(T)`·`복사(C)`·`삭제(D)`가 그대로 남아 아이콘
@@ -556,7 +552,6 @@ enum OpenSubmenu {
     Shell(
         crate::fs::shell_menu::SubmenuHandle,
         Vec<crate::fs::shell_menu::ShellMenuItem>,
-        crate::ui::shell_context_menu::MenuIcons,
     ),
     /// **앱이 모은 묶음** — 어느 것인지는 첫 값이 든다.
     ///
@@ -568,7 +563,6 @@ enum OpenSubmenu {
     Virtual(
         crate::ui::shell_context_menu::VirtualSubmenu,
         Vec<crate::fs::shell_menu::ShellMenuItem>,
-        crate::ui::shell_context_menu::MenuIcons,
     ),
     /// `업로드` — 연결된 원격 탭들 (2026-08-28).
     ///
@@ -581,16 +575,9 @@ enum OpenSubmenu {
 
 impl OpenSubmenu {
     /// 그릴 줄과 아이콘 — 어느 갈래든 그리는 방식은 같다
-    fn rows(
-        &self,
-    ) -> Option<(
-        &[crate::fs::shell_menu::ShellMenuItem],
-        &crate::ui::shell_context_menu::MenuIcons,
-    )> {
+    fn rows(&self) -> Option<&[crate::fs::shell_menu::ShellMenuItem]> {
         match self {
-            OpenSubmenu::Shell(_, rows, icons) | OpenSubmenu::Virtual(_, rows, icons) => {
-                Some((rows, icons))
-            }
+            OpenSubmenu::Shell(_, rows) | OpenSubmenu::Virtual(_, rows) => Some(rows),
             // 셸 항목이 아니다 — 그리는 쪽이 `upload_labels`로 따로 가져간다
             OpenSubmenu::Upload(_) => None,
         }
@@ -829,15 +816,6 @@ fn hidden_verb(verb: &str) -> bool {
         .any(|known| known.eq_ignore_ascii_case(verb))
 }
 
-impl ExplorerApp {
-    /// 메뉴를 닫는다 — 워커에게도 그 판을 놓으라고 알린다(D16 — 놓지 않아도 다음 열기가 놓는다)
-    pub(super) fn close_shell_menu(&mut self) {
-        if let (Some(open), Some(worker)) = (self.shell_menu.take(), self.menu_worker.as_ref()) {
-            worker.close(open.ticket);
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -879,16 +857,8 @@ mod tests {
         use crate::fs::shell_menu::SubmenuHandle;
         let 손잡이 = SubmenuHandle::for_test(7, 2);
         let 다른_손잡이 = SubmenuHandle::for_test(9, 0);
-        let 셸 = OpenSubmenu::Shell(
-            손잡이,
-            Vec::new(),
-            shell_context_menu::MenuIcons::for_test(),
-        );
-        let 확장 = OpenSubmenu::Virtual(
-            shell_context_menu::VirtualSubmenu::Extensions,
-            Vec::new(),
-            shell_context_menu::MenuIcons::for_test(),
-        );
+        let 셸 = OpenSubmenu::Shell(손잡이, Vec::new());
+        let 확장 = OpenSubmenu::Virtual(shell_context_menu::VirtualSubmenu::Extensions, Vec::new());
 
         assert!(
             already_expanded(Some(&셸), ExpandTarget::Shell(손잡이)),
@@ -1267,11 +1237,7 @@ mod tests {
     fn 펼친_압축_묶음은_다시_펼치지_않는다() {
         // 마우스가 얹혀 있는 동안 신호가 매 프레임 오는데, 그때마다 캐시를 다시 올리면
         // 프레임마다 텍스처를 만든다 (D6과 같은 이유)
-        let 압축 = OpenSubmenu::Virtual(
-            shell_context_menu::VirtualSubmenu::Compress,
-            Vec::new(),
-            shell_context_menu::MenuIcons::for_test(),
-        );
+        let 압축 = OpenSubmenu::Virtual(shell_context_menu::VirtualSubmenu::Compress, Vec::new());
         assert!(already_expanded(
             Some(&압축),
             ExpandTarget::Virtual(shell_context_menu::VirtualSubmenu::Compress)
@@ -1281,11 +1247,7 @@ mod tests {
             Some(&압축),
             ExpandTarget::Virtual(shell_context_menu::VirtualSubmenu::Extensions)
         ));
-        let 확장 = OpenSubmenu::Virtual(
-            shell_context_menu::VirtualSubmenu::Extensions,
-            Vec::new(),
-            shell_context_menu::MenuIcons::for_test(),
-        );
+        let 확장 = OpenSubmenu::Virtual(shell_context_menu::VirtualSubmenu::Extensions, Vec::new());
         assert!(!already_expanded(
             Some(&확장),
             ExpandTarget::Virtual(shell_context_menu::VirtualSubmenu::Compress)
@@ -1666,11 +1628,7 @@ mod tests {
 
     #[test]
     fn 펼친_해제_묶음은_다시_펼치지_않는다() {
-        let 해제 = OpenSubmenu::Virtual(
-            shell_context_menu::VirtualSubmenu::Extract,
-            Vec::new(),
-            shell_context_menu::MenuIcons::for_test(),
-        );
+        let 해제 = OpenSubmenu::Virtual(shell_context_menu::VirtualSubmenu::Extract, Vec::new());
         assert!(already_expanded(
             Some(&해제),
             ExpandTarget::Virtual(shell_context_menu::VirtualSubmenu::Extract)
@@ -1680,11 +1638,7 @@ mod tests {
             Some(&해제),
             ExpandTarget::Virtual(shell_context_menu::VirtualSubmenu::Compress)
         ));
-        let 압축 = OpenSubmenu::Virtual(
-            shell_context_menu::VirtualSubmenu::Compress,
-            Vec::new(),
-            shell_context_menu::MenuIcons::for_test(),
-        );
+        let 압축 = OpenSubmenu::Virtual(shell_context_menu::VirtualSubmenu::Compress, Vec::new());
         assert!(!already_expanded(
             Some(&압축),
             ExpandTarget::Virtual(shell_context_menu::VirtualSubmenu::Extract)
@@ -2218,7 +2172,6 @@ mod tests {
         let 압축 = Some(OpenSubmenu::Virtual(
             shell_context_menu::VirtualSubmenu::Compress,
             Vec::new(),
-            shell_context_menu::MenuIcons::for_test(),
         ));
         assert!(settle_submenu(압축).is_none());
         let 업로드 = Some(OpenSubmenu::Upload(vec!["웹서버".into()]));
@@ -2232,18 +2185,10 @@ mod tests {
     fn 채우던_하위_메뉴가_접히면_기다림을_푼다() {
         // 풀지 않으면 늦게 온 응답이 버려진 뒤에도 메뉴가 닫힐 때까지 30ms마다 깨어난다
         let 손잡이 = crate::fs::shell_menu::SubmenuHandle::for_test(7, 3);
-        let 셸 = OpenSubmenu::Shell(
-            손잡이,
-            vec![shell_context_menu::loading_submenu_item()],
-            shell_context_menu::MenuIcons::for_test(),
-        );
+        let 셸 = OpenSubmenu::Shell(손잡이, vec![shell_context_menu::loading_submenu_item()]);
         assert!(submenu_still_loading(true, Some(&셸)));
         assert!(!submenu_still_loading(true, None), "접혔는데 기다린다");
-        let 묶음 = OpenSubmenu::Virtual(
-            shell_context_menu::VirtualSubmenu::Extensions,
-            Vec::new(),
-            shell_context_menu::MenuIcons::for_test(),
-        );
+        let 묶음 = OpenSubmenu::Virtual(shell_context_menu::VirtualSubmenu::Extensions, Vec::new());
         assert!(
             !submenu_still_loading(true, Some(&묶음)),
             "앱 묶음으로 바뀌었는데 기다린다"
@@ -2254,11 +2199,7 @@ mod tests {
     fn 불러오는_중인_하위_메뉴도_이미_펼친_것으로_본다() {
         // 로딩 중에 다시 펼치기를 보내면 워커가 같은 하위 메뉴를 매 프레임 다시 채운다
         let 손잡이 = crate::fs::shell_menu::SubmenuHandle::for_test(7, 3);
-        let 펼침 = OpenSubmenu::Shell(
-            손잡이,
-            vec![shell_context_menu::loading_submenu_item()],
-            shell_context_menu::MenuIcons::for_test(),
-        );
+        let 펼침 = OpenSubmenu::Shell(손잡이, vec![shell_context_menu::loading_submenu_item()]);
         assert!(already_expanded(Some(&펼침), ExpandTarget::Shell(손잡이)));
     }
 
@@ -2290,6 +2231,4 @@ mod tests {
         assert_eq!(bulk_rename_row(1), None);
         assert_eq!(bulk_rename_row(0), None);
     }
-
-    mod egui_view;
 }

@@ -8,10 +8,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::PCWSTR;
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 /// 아이콘 원본 — exe에 정적으로 담긴다(실행 시 파일을 찾지 않는다)
 pub const ICO_BYTES: &[u8] = include_bytes!("../../docs/AppIcon.ico");
 

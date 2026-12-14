@@ -1,7 +1,3 @@
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 /// 파일 목록을 그리는 방식 (FR-23) — Windows 탐색기의 보기 메뉴와 같은 8종
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ViewMode {
@@ -263,6 +259,4 @@ mod tests {
         assert_eq!(ViewMode::List.flow(), Flow::Vertical);
         assert_eq!(ViewMode::SmallIcons.icon_px(), ViewMode::List.icon_px());
     }
-
-    mod egui_view;
 }

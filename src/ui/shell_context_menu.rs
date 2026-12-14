@@ -1,12 +1,6 @@
 use crate::fs::shell_menu::{ShellMenuItem, SubmenuHandle};
-use crate::ui::icon_tex::bgra_to_color_image;
 use crate::ui::theme;
 use crate::ui::widgets;
-use crate::ui::widgets::MenuRowIcon;
-
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
 
 /// 메뉴 **최소** 폭 — 우측 단축키 열이 있어 원격 메뉴(180)보다 넓다.
 ///
@@ -345,8 +339,7 @@ fn menu_height(rows: usize, separators: usize, gap: f32) -> f32 {
         + gap * widgets.saturating_sub(1) as f32
 }
 
-/// 구분선 한 줄이 차지하는 높이 — egui `Separator`의 기본 `spacing`이다
-/// (`egui::widgets::Separator`가 `style().separator_style(..).spacing`을 읽고, 그 기본이 6.0).
+/// 구분선 한 줄이 차지하는 높이.
 /// **위젯 사이 간격은 여기 포함되지 않는다** — 그것은 `menu_height`가 따로 더한다
 const SEPARATOR_HEIGHT: f32 = 6.0;
 
@@ -602,6 +595,4 @@ mod tests {
             );
         }
     }
-
-    mod egui_view;
 }

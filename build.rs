@@ -10,14 +10,33 @@ fn main() {
     embed_version();
 }
 
+const RT_MANIFEST: u16 = 24;
+const MANIFEST_ID: u16 = 1;
+const LANG_NEUTRAL: u16 = 0;
+
 fn embed_manifest(root: &Path) {
-    let manifest = root.join("app.manifest");
-    println!("cargo:rustc-link-arg-bins=/MANIFEST:EMBED");
-    println!(
-        "cargo:rustc-link-arg-bins=/MANIFESTINPUT:{}",
-        manifest.display()
-    );
     println!("cargo:rerun-if-changed=app.manifest");
+    let manifest = std::fs::read(root.join("app.manifest")).expect("app.manifest를 읽지 못했다");
+    let mut res = empty_res();
+    push_resource(&mut res, RT_MANIFEST, MANIFEST_ID, LANG_NEUTRAL, &manifest);
+    let out = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR")).join("app_manifest.res");
+    std::fs::write(&out, res).expect("매니페스트 리소스를 쓰지 못했다");
+    println!("cargo:rustc-link-arg-bins=/MANIFEST:NO");
+    println!("cargo:rustc-link-arg-bins={}", out.display());
+}
+
+fn empty_res() -> Vec<u8> {
+    vec![
+        0, 0, 0, 0, // DataSize
+        32, 0, 0, 0, // HeaderSize
+        0xFF, 0xFF, 0, 0, // 타입: 정수 id 0
+        0xFF, 0xFF, 0, 0, // 이름: 정수 id 0
+        0, 0, 0, 0, // DataVersion
+        0, 0, // MemoryFlags
+        0, 0, // LanguageId
+        0, 0, 0, 0, // Version
+        0, 0, 0, 0, // Characteristics
+    ]
 }
 
 // ── 아이콘 리소스 ──
@@ -58,18 +77,7 @@ fn build_res(ico: &[u8]) -> Option<Vec<u8>> {
     if read_u16(ico, 0)? != 0 || read_u16(ico, 2)? != 1 || count == 0 {
         return None;
     }
-    // RES 파일은 빈 항목 하나로 시작한다 (형식이 정한 표식)
-    let mut res: Vec<u8> = vec![
-        0, 0, 0, 0, // DataSize
-        32, 0, 0, 0, // HeaderSize
-        0xFF, 0xFF, 0, 0, // 타입: 정수 id 0
-        0xFF, 0xFF, 0, 0, // 이름: 정수 id 0
-        0, 0, 0, 0, // DataVersion
-        0, 0, // MemoryFlags
-        0, 0, // LanguageId
-        0, 0, 0, 0, // Version
-        0, 0, 0, 0, // Characteristics
-    ];
+    let mut res = empty_res();
     // 목차 — ICO 항목의 앞 12바이트는 그대로 쓰고, 파일 오프셋 자리만 리소스 id로 바꾼다
     let mut group: Vec<u8> = Vec::new();
     group.extend_from_slice(&0u16.to_le_bytes());
@@ -82,16 +90,16 @@ fn build_res(ico: &[u8]) -> Option<Vec<u8>> {
         let image = ico.get(offset..offset.checked_add(size)?)?;
         // 그림 id는 1부터 — 그룹 id와 번호 공간이 달라 겹쳐도 무방하다
         let icon_id = (index + 1) as u16;
-        push_resource(&mut res, RT_ICON, icon_id, image);
+        push_resource(&mut res, RT_ICON, icon_id, LANG_ID, image);
         group.extend_from_slice(ico.get(entry..entry + 12)?);
         group.extend_from_slice(&icon_id.to_le_bytes());
     }
-    push_resource(&mut res, RT_GROUP_ICON, GROUP_ID, &group);
+    push_resource(&mut res, RT_GROUP_ICON, GROUP_ID, LANG_ID, &group);
     Some(res)
 }
 
 /// 리소스 하나(헤더 + 데이터)를 RES 파일에 이어 붙인다. 데이터는 4바이트 경계로 맞춘다
-fn push_resource(res: &mut Vec<u8>, type_id: u16, name_id: u16, data: &[u8]) {
+fn push_resource(res: &mut Vec<u8>, type_id: u16, name_id: u16, lang: u16, data: &[u8]) {
     res.extend_from_slice(&(data.len() as u32).to_le_bytes());
     res.extend_from_slice(&RES_HEADER_SIZE.to_le_bytes());
     // 0xFFFF는 "뒤따르는 2바이트가 문자열이 아니라 정수 id"라는 표식이다
@@ -101,7 +109,7 @@ fn push_resource(res: &mut Vec<u8>, type_id: u16, name_id: u16, data: &[u8]) {
     res.extend_from_slice(&name_id.to_le_bytes());
     res.extend_from_slice(&0u32.to_le_bytes()); // DataVersion
     res.extend_from_slice(&MEMORY_FLAGS.to_le_bytes());
-    res.extend_from_slice(&LANG_ID.to_le_bytes());
+    res.extend_from_slice(&lang.to_le_bytes());
     res.extend_from_slice(&0u32.to_le_bytes()); // Version
     res.extend_from_slice(&0u32.to_le_bytes()); // Characteristics
     res.extend_from_slice(data);
@@ -151,19 +159,8 @@ fn embed_version() {
 
 /// 버전 리소스 하나만 담은 RES 파일 내용
 fn build_version_res() -> Vec<u8> {
-    // RES 파일은 빈 항목 하나로 시작한다 (형식이 정한 표식 — `build_res`와 같다)
-    let mut res: Vec<u8> = vec![
-        0, 0, 0, 0, // DataSize
-        32, 0, 0, 0, // HeaderSize
-        0xFF, 0xFF, 0, 0, // 타입: 정수 id 0
-        0xFF, 0xFF, 0, 0, // 이름: 정수 id 0
-        0, 0, 0, 0, // DataVersion
-        0, 0, // MemoryFlags
-        0, 0, // LanguageId
-        0, 0, 0, 0, // Version
-        0, 0, 0, 0, // Characteristics
-    ];
-    push_resource(&mut res, RT_VERSION, VERSION_ID, &version_info());
+    let mut res = empty_res();
+    push_resource(&mut res, RT_VERSION, VERSION_ID, LANG_ID, &version_info());
     res
 }
 

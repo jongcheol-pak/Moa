@@ -13,10 +13,6 @@ use crate::ui::theme;
 use crate::ui::widgets;
 use std::collections::HashSet;
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 // ── 시각 토큰 (원본 `:262-270`) ──
 /// 도크 높이 — 원본이 고정으로 정한 값
 pub const DOCK_HEIGHT: f32 = 268.0;
@@ -303,6 +299,4 @@ mod tests {
         state.toggle(DockPanel::Log);
         assert!(!state.is_open());
     }
-
-    mod egui_view;
 }

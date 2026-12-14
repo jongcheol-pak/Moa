@@ -215,11 +215,10 @@ mod tests {
             .filter(|entry| entry.bundled)
             .map(|entry| entry.name.as_str())
             .collect();
-        // 크레이트의 SPDX 필드만 긁으면 빠지는 셋 — 번들 C 소스 둘과 글꼴 하나
         assert_eq!(bundled.len(), 3, "번들 고지가 빠졌다: {bundled:?}");
         assert!(bundled.iter().any(|name| name.starts_with("libssh2")));
         assert!(bundled.iter().any(|name| name.starts_with("zlib")));
-        assert!(bundled.iter().any(|name| name.starts_with("Phosphor")));
+        assert!(bundled.iter().any(|name| name.starts_with("Lucide")));
     }
 
     #[test]

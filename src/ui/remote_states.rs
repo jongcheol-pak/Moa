@@ -18,10 +18,6 @@ use crate::ui::dialog;
 use crate::ui::theme;
 use crate::ui::widgets;
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 // ── 시각 토큰 (plan `## 시각 요소 분해` 1:1, 96DPI 기준 고정 px) ──
 /// 호스트 키 확인 대화의 본문 폭 — SHA256 지문 한 줄이 접히지 않는 너비
 const HOSTKEY_BODY_WIDTH: f32 = 460.0;
@@ -407,6 +403,4 @@ mod tests {
         assert_eq!(SKELETON_BAR_HEIGHT, 12.0);
         assert_eq!(SKELETON_GAP, 6.0);
     }
-
-    mod egui_view;
 }

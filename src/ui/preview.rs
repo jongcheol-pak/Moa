@@ -9,10 +9,6 @@ use crate::fs::enumerate::FileStamp;
 use crate::fs::preview::{PreviewContent, PreviewWorker};
 use crate::ui::theme;
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 /// 창 폭 — 기본과 끌어 바꿀 수 있는 범위
 pub const DEFAULT_WIDTH: f32 = 320.0;
 pub const MIN_WIDTH: f32 = 200.0;
@@ -41,6 +37,4 @@ mod tests {
             stamp: FileStamp { size, modified: 0 },
         }
     }
-
-    mod egui_view;
 }

@@ -12,10 +12,6 @@ use crate::i18n;
 use crate::ui::dialog;
 use crate::ui::theme;
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 /// 아이콘 원본 — 생성기(`examples/gen_app_icon.rs`)가 만든 256×256 PNG
 const ICON_ASSET: &[u8] = include_bytes!("../../assets/app_icon_256.png");
 
@@ -128,6 +124,4 @@ mod tests {
         assert_eq!(physical_icon_px(-1.0), 1);
         assert_eq!(physical_icon_px(f32::NAN), 1);
     }
-
-    mod egui_view;
 }

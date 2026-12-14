@@ -2459,5 +2459,3 @@ fn zip_탭에서_고른_것은_로컬_선택이_아니다() {
     assert!(panel.selected_local().is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
-
-mod egui_view;

@@ -13,10 +13,6 @@ use windows::Win32::Graphics::Gdi::{DeleteObject, HBITMAP};
 use windows::Win32::UI::Controls::{HIMAGELIST, ILD_TRANSPARENT, ImageList_GetIcon};
 use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO};
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 /// 한 프레임에 새로 올릴 썸네일 텍스처 수 상한.
 /// 256×256짜리라 아이콘보다 무겁다 — 한꺼번에 올리면 스크롤이 끊긴다
 const MAX_NEW_THUMBS_PER_FRAME: usize = 4;
@@ -70,6 +66,4 @@ mod tests {
         }
         cache
     }
-
-    mod egui_view;
 }

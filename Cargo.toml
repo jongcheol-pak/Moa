@@ -72,29 +72,18 @@ windows = { version = "0.62.2", features = [
 # 만들 필요가 없다 — `image`를 명시로 올렸을 때와 같은 판단이다
 windows-core = "0.62.2"
 
-# egui UI 계층 (src/ui) — 이식 후 이 앱의 주 렌더링 경로다.
-# default-features를 끄고 glow(OpenGL)만 쓴다: PoC 실측에서 wgpu가 359MB, glow가 131MB로
-# 백엔드가 메모리를 2.7배 갈랐다(NFR-2). wgpu를 빌드에 포함하지 않아 exe도 함께 줄인다.
-eframe = { version = "0.35", default-features = false, features = ["glow"] }
-# 타이틀바·버튼 아이콘 글꼴 (FR-22). 글꼴이 exe에 정적으로 담기므로 시스템 글꼴에
-# 해당 글리프가 없어 두부(□)로 깨지는 일이 없다. 기본 기능(regular)만 쓴다
-egui-phosphor = "0.13"
-# eframe이 재수출하지 않아 직접 의존 — 창 HWND 추출(셸 컨텍스트 메뉴)에 필요
+gpui-component = "0.13.0"
+gpui = { package = "gpui-pre", version = "=0.3.16" }
+gpui_platform = { package = "gpui-pre-platform", version = "=0.3.16" }
+async-channel = "2.5"
 raw-window-handle = "0.6"
-# 메시지 훅(`EventLoopBuilderExtWindows::with_msg_hook`)에 닿으려고 직접 의존 — eframe이
-# 재수출하지 않는다(`ui::paint_guard`). eframe이 이미 같은 버전을 링크하고 기능도 더 켜지 않아
-# 패키지 집합은 그대로다. **버전을 eframe이 쓰는 0.30에 맞춘다** — 어긋나면 훅이 받는
-# 빌더 타입이 달라 컴파일되지 않는다
-winit = { version = "0.30", default-features = false }
 
 # 정보 화면의 앱 아이콘 (FR-58) — `assets/app_icon_256.png`를 읽어 **표시할 물리 크기로
 # CPU에서 줄인 뒤** 텍스처로 올린다. GPU 선형 필터는 인접 네 텍셀만 보므로 크게 줄이면
 # 가장자리가 자글거린다. 생성기(`examples/gen_app_icon.rs`)도 같은 크레이트를 쓴다.
 #
-# eframe·arboard가 이미 이것을 링크하고 `png` feature까지 켜 두지만(2026-08-19 `cargo tree
-# -e features` 실측), 전이 의존에 기대면 상위가 그것을 끊는 순간 조용히 깨진다. 명시로
-# 올려도 패키지·feature 집합이 그대로라 **라이선스 자산 재생성은 불요**하다. 다만 우리가 새로 부르는
-# 디코드·리샘플 경로가 링크되므로 exe는 약 60KB 는다(2026-08-19 실측: 자산 76KB를 더해 +136KB)
+# gpui-pre 가 이것을 링크하지만 전이 의존에 기대면 상위가 그것을 끊는 순간 조용히 깨진다.
+# 그래서 명시로 올린다.
 image = { version = "0.25", default-features = false, features = ["png"] }
 # 일괄 이름 바꾸기의 정규식 방식 (FR-73 — `app::bulk_rename`). suppaftp → lazy-regex 가 이미 같은
 # 판을 링크하고 있어(`cargo tree -i regex`) 패키지 집합은 그대로다 — 전이 의존에 기대지 않으려고
@@ -125,6 +114,10 @@ log = "0.4"
 # SFTP. libssh2가 Windows에서 WinCNG 백엔드로 빌드돼 역시 OpenSSL이 필요 없다.
 # 전송이 std::io::Read/Write 스트림이라 진행률·버퍼 크기·취소를 우리가 직접 통제한다.
 ssh2 = "0.9.6"
+
+[dev-dependencies]
+gpui = { package = "gpui-pre", version = "=0.3.16", features = ["test-support"] }
+gpui-component = { version = "0.13.0", features = ["test-support"] }
 
 [profile.release]
 # 경량 배포 목표(NFR-2) — 크기 최적화·심볼 제거

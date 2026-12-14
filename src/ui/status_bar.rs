@@ -17,10 +17,6 @@ use crate::ui::queue_panel::{format_size, format_speed};
 use crate::ui::theme;
 use crate::ui::widgets;
 
-pub mod egui_view;
-#[allow(unused_imports)]
-pub use egui_view::*;
-
 // ── 시각 토큰 (원본 `:320-332`) ──
 /// 줄 높이·좌우 여백·항목 사이 간격
 pub const HEIGHT: f32 = 30.0;
@@ -174,6 +170,4 @@ mod tests {
         assert_eq!(format_duration(605), "10:05");
         assert_eq!(format_duration(3661), "01:01:01");
     }
-
-    mod egui_view;
 }
