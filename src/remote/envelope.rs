@@ -192,7 +192,7 @@ pub fn from_hex(text: &str) -> Option<Vec<u8>> {
     }
     let digits: Vec<u8> = text.bytes().collect();
     let mut out = Vec::with_capacity(digits.len() / 2);
-    for pair in digits.chunks_exact(2) {
+    for pair in digits.as_chunks::<2>().0.iter() {
         let high = hex_digit(pair[0])?;
         let low = hex_digit(pair[1])?;
         out.push((high << 4) | low);

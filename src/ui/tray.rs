@@ -179,7 +179,7 @@ fn load_icon() -> Option<HICON> {
     // "이 데이터는 top-down"임을 GDI에 명시한다(`ui::icon_tex`가 쓰는 것과 같은 방법).
     // 손으로 뒤집고 방향을 밝히지 않는 API에 넘기면 어느 쪽이 맞는지 코드로 알 수 없다
     let mut bgra = Vec::with_capacity(image.rgba.len());
-    for pixel in image.rgba.chunks_exact(4) {
+    for pixel in image.rgba.as_chunks::<4>().0.iter() {
         bgra.extend_from_slice(&[pixel[2], pixel[1], pixel[0], pixel[3]]);
     }
     // 안전성: 비트맵·아이콘 핸들을 이 함수 안에서 만들고, 아이콘을 만든 뒤 비트맵은 지운다

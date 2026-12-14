@@ -105,7 +105,7 @@ impl DirLoad {
             });
             let d_enum = t_enum.elapsed();
             crate::perf::log(|| {
-                let first = d_first.map_or(d_enum, |d| d);
+                let first = d_first.unwrap_or(d_enum);
                 format!(
                     "enum items={total} batches={batches} | first={:.1} enumerate={:.1} (ms)",
                     first.as_secs_f32() * 1000.0,

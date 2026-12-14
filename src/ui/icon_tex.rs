@@ -484,8 +484,8 @@ pub(crate) fn bgra_to_color_image(
     mut pixels: Vec<u8>,
 ) -> egui::ColorImage {
     // 알파를 쓰지 않는 비트맵인지 **바꾸기 전에** 판정한다 — 되돌린 뒤에는 알 수 없다
-    let opaque_bitmap = pixels.chunks_exact(4).all(|px| px[3] == 0);
-    for px in pixels.chunks_exact_mut(4) {
+    let opaque_bitmap = pixels.as_chunks::<4>().0.iter().all(|px| px[3] == 0);
+    for px in pixels.as_chunks_mut::<4>().0.iter_mut() {
         let (b, g, r, a) = (px[0], px[1], px[2], px[3]);
         if opaque_bitmap {
             // 알파를 안 쓰는 비트맵 — 색만 옮기고 불투명으로 둔다

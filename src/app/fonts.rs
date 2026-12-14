@@ -196,7 +196,11 @@ fn read_face_names(path: &Path) -> Vec<(String, u32)> {
         if file.read_exact(&mut raw).is_err() {
             return Vec::new();
         }
-        raw.chunks_exact(4).map(be_u32).collect()
+        raw.as_chunks::<4>()
+            .0
+            .iter()
+            .map(|chunk| be_u32(chunk))
+            .collect()
     } else {
         // 단일 글꼴 — 파일 처음이 곧 그 face의 시작이다
         vec![0]
@@ -271,7 +275,7 @@ fn find_table(file: &mut std::fs::File, face_offset: u32, tag: [u8; 4]) -> Optio
     }
     let mut directory = vec![0u8; tables * 16];
     file.read_exact(&mut directory).ok()?;
-    directory.chunks_exact(16).find_map(|record| {
+    directory.as_chunks::<16>().0.iter().find_map(|record| {
         (record[..4] == tag).then(|| (be_u32(&record[8..12]), be_u32(&record[12..16])))
     })
 }
@@ -286,7 +290,12 @@ fn be_u32(bytes: &[u8]) -> u32 {
 
 /// 빅엔디언 UTF-16 → 문자열 (글꼴 파일의 이름은 이 형식으로 담긴다)
 fn utf16_be(bytes: &[u8]) -> String {
-    let units: Vec<u16> = bytes.chunks_exact(2).map(be_u16).collect();
+    let units: Vec<u16> = bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|chunk| be_u16(chunk))
+        .collect();
     String::from_utf16_lossy(&units).trim().to_owned()
 }
 

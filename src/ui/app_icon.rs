@@ -202,8 +202,8 @@ fn dib_to_rgba(data: &[u8]) -> Option<IconImage> {
     }
     // 알파가 전부 0이면 32bpp인데 알파 채널을 쓰지 않는 아이콘이다 — 불투명으로 되살린다
     // (`ui::icon_tex`의 시스템 아이콘 변환과 같은 처리)
-    if rgba.chunks_exact(4).all(|px| px[3] == 0) {
-        for px in rgba.chunks_exact_mut(4) {
+    if rgba.as_chunks::<4>().0.iter().all(|px| px[3] == 0) {
+        for px in rgba.as_chunks_mut::<4>().0.iter_mut() {
             px[3] = 255;
         }
     }
@@ -256,7 +256,7 @@ mod tests {
     fn 아이콘에_보이는_픽셀이_있다() {
         // 전부 투명하면 화면에 아무것도 안 나온다 — 알파 처리가 뒤집힌 회귀를 막는다
         let image = decode(ICO_BYTES, 32).expect("아이콘을 읽지 못했다");
-        assert!(image.rgba.chunks_exact(4).any(|px| px[3] > 0));
+        assert!(image.rgba.as_chunks::<4>().0.iter().any(|px| px[3] > 0));
     }
 
     #[test]

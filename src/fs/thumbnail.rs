@@ -473,8 +473,8 @@ fn bitmap_to_rgba(bitmap: HBITMAP) -> Option<ThumbnailImage> {
     // 알파 채널을 **쓰지 않는** 비트맵인지 먼저 판정한다 — 전부 0이면 그렇다.
     // 픽셀마다 판정하면 진짜 투명한 부분(로고 주변 등)까지 불투명으로 메워
     // 검은 테두리가 생긴다. `ui::icon_tex`의 아이콘 변환과 같은 규칙이다
-    let opaque_bitmap = pixels.chunks_exact(4).all(|px| px[3] == 0);
-    for px in pixels.chunks_exact_mut(4) {
+    let opaque_bitmap = pixels.as_chunks::<4>().0.iter().all(|px| px[3] == 0);
+    for px in pixels.as_chunks_mut::<4>().0.iter_mut() {
         let (b, g, r, a) = (px[0], px[1], px[2], px[3]);
         if opaque_bitmap {
             // 알파를 안 쓰는 비트맵 — 색만 옮기고 불투명으로 둔다
@@ -898,7 +898,7 @@ mod tests {
         );
         // 전부 투명하면 화면에 아무것도 안 보인다 — 알파 처리가 잘못된 경우다
         assert!(
-            image.rgba.chunks_exact(4).any(|px| px[3] > 0),
+            image.rgba.as_chunks::<4>().0.iter().any(|px| px[3] > 0),
             "모든 픽셀이 투명하다"
         );
     }

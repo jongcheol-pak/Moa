@@ -109,8 +109,8 @@ unsafe fn new_dib(width: i32, height: i32, pixels: &[u8]) -> Option<HBITMAP> {
 /// 채운다 — 픽셀마다 판정하면 진짜 투명한 자리까지 메워 검은 테두리가 생기므로 **버퍼 전체**로
 /// 판정한다(`fs::thumbnail`·`ui::icon_tex`의 같은 규칙)
 fn unpremultiply(pixels: &mut [u8]) {
-    let opaque_bitmap = pixels.chunks_exact(4).all(|px| px[3] == 0);
-    for px in pixels.chunks_exact_mut(4) {
+    let opaque_bitmap = pixels.as_chunks::<4>().0.iter().all(|px| px[3] == 0);
+    for px in pixels.as_chunks_mut::<4>().0.iter_mut() {
         let (b, g, r, a) = (px[0], px[1], px[2], px[3]);
         if opaque_bitmap {
             // 알파를 안 쓰는 비트맵 — 색은 그대로 두고 불투명으로 만든다
