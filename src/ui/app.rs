@@ -905,7 +905,10 @@ impl ExplorerApp {
             // 드라이브 줄은 **워커가 만든다** — 끊긴 네트워크 드라이브의 접근 판정이
             // 첫 시도에 2.8초까지 걸려(실측) UI 스레드에서는 할 수 없다 (T4)
             drives: DriveList::default(),
-            drive_scan: Some(crate::fs::drives::spawn_scan(repaint.clone(), first_watched)),
+            drive_scan: Some(crate::fs::drives::spawn_scan(
+                repaint.clone(),
+                first_watched,
+            )),
             // 꽂히고 빠지는 것은 따로 지켜본다 — 30초 주기 확인만으로는 USB를 꽂고
             // 그만큼 기다려야 트리에 선다(그 확인이 도는 중이면 더 밀린다)
             drive_watch: crate::fs::drives::spawn_watch(repaint.clone()),
