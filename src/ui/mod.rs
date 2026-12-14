@@ -14,6 +14,7 @@ pub mod egui_view;
 pub mod file_list;
 pub mod font_scan;
 pub mod geom;
+pub mod icon;
 pub mod icon_tex;
 pub mod license_dialog;
 pub mod list_common;

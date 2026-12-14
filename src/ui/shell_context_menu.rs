@@ -214,7 +214,7 @@ pub enum ShellMenuRow {
         ///
         /// **`앱 확장`으로 간 줄은 `None`이다**(2026-08-26 D2) — 서로 다른 확장에 같은
         /// 글리프를 붙이면 아이콘이 구분에 쓸모없어진다
-        glyph: Option<&'static str>,
+        glyph: Option<crate::ui::icon::Icon>,
     },
     /// 앱이 스스로 세운 줄 — 눌리는가를 함께 든다(대응 기능이 없으면 비활성)
     App { item: AppMenuItem, enabled: bool },
@@ -548,11 +548,11 @@ impl MenuIcons {
     /// 셸 비트맵을 앱 글리프로 덮지 않는 이유는 그쪽이 **그 항목의 진짜 아이콘**이기 때문이다
     /// (2026-08-26 D1). 판정을 그리는 자리가 아니라 여기 두는 것은 `draw_row`가 고른 값만
     /// 돌려주어 **어느 아이콘을 그렸는지 시험에서 관측할 수 없기** 때문이다
-    fn row(&self, index: usize, glyph: Option<&'static str>) -> MenuRowIcon<'_> {
+    fn row(&self, index: usize, glyph: Option<crate::ui::icon::Icon>) -> MenuRowIcon<'_> {
         match self.textures.get(index).and_then(|slot| slot.as_ref()) {
             Some(texture) => MenuRowIcon::Texture(texture),
             None => match glyph {
-                Some(glyph) => MenuRowIcon::Glyph(glyph),
+                Some(glyph) => MenuRowIcon::Glyph(crate::ui::egui_view::glyph(glyph)),
                 // 아이콘이 없어도 **열은 남긴다** — 이 메뉴에는 아이콘 있는 줄이 섞여 있다
                 None => MenuRowIcon::Blank,
             },
@@ -1387,7 +1387,7 @@ mod tests {
             줄("그림 없는 줄"),
         ];
         let icons = MenuIcons::build(&ctx, &items);
-        let 글리프 = Some(egui_phosphor::regular::FOLDER_OPEN);
+        let 글리프 = Some(crate::ui::icon::Icon::FolderOpen);
 
         assert!(
             matches!(icons.row(0, 글리프), MenuRowIcon::Texture(_)),

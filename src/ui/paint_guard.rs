@@ -21,25 +21,16 @@ use windows::Win32::UI::Input::{RAWINPUTDEVICE, RIDEV_REMOVE, RegisterRawInputDe
 use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, MSG, WM_MOUSEMOVE, WM_PAINT};
 use winit::platform::windows::EventLoopBuilderExtWindows;
 
+pub mod egui_view;
+#[allow(unused_imports)]
+pub use egui_view::*;
+
 /// 마우스가 움직이는 동안 그리기 시작 사이에 허용하는 가장 긴 간격 — 60Hz 한 프레임쯤이다.
 ///
 /// 평소에는 이동 하나마다 그리기가 1ms 안쪽에 따라와 이 간격에 닿지 않는다. 닿는 것은 그리기가
 /// 입력에 밀렸을 때와 멈췄던 마우스를 처음 움직였을 때뿐이다(2026-10-18 실측 — 25ms로 두면
 /// 입력이 몰리는 동안 프레임 간격 중앙값이 23~32ms였다)
 pub const MAX_PAINT_GAP: Duration = Duration::from_millis(16);
-
-/// eframe 이벤트 루프에 메시지 훅을 건다 — 창을 만들기 전에 불러야 한다
-pub fn install(options: &mut eframe::NativeOptions) {
-    options.event_loop_builder = Some(Box::new(|builder| {
-        let mut state = PaintState::default();
-        builder.with_msg_hook(move |raw| {
-            // 안전성: winit은 `PeekMessageW`로 채운 유효한 `MSG`의 주소를 넘기고,
-            // 그 값은 이 호출 동안 살아 있다
-            let msg = unsafe { &*(raw as *const MSG) };
-            state.on_message(msg)
-        });
-    }));
-}
 
 /// 앱 창의 마지막 그리기 시작 시각
 #[derive(Default)]
@@ -49,35 +40,6 @@ struct PaintState {
     last_paint: Option<Instant>,
     /// raw 마우스 입력 등록을 걷었는가 — winit이 이벤트 루프를 만들며 등록하므로 그 뒤에 걷는다
     raw_mouse_removed: bool,
-}
-
-impl PaintState {
-    /// 메시지 하나를 본다 — 직접 처리했으면 `true`(winit은 그 메시지를 다시 넘기지 않는다)
-    fn on_message(&mut self, msg: &MSG) -> bool {
-        if !self.raw_mouse_removed {
-            self.raw_mouse_removed = true;
-            remove_raw_mouse_input();
-        }
-        let hwnd = msg.hwnd.0 as isize;
-        match msg.message {
-            WM_PAINT if self.window == Some(hwnd) => {
-                self.last_paint = Some(Instant::now());
-                false
-            }
-            WM_MOUSEMOVE => {
-                self.window = Some(hwnd);
-                if !should_force_paint(self.last_paint, Instant::now()) {
-                    return false;
-                }
-                // 시작 시각으로 잰다 — 끝난 시각으로 재면 그리기(수직 동기 대기 포함)에 든
-                // 시간만큼 주기가 늘어난다
-                self.last_paint = Some(Instant::now());
-                dispatch_then_paint(msg);
-                true
-            }
-            _ => false,
-        }
-    }
 }
 
 /// 지금 그리기를 강제해야 하는가 — 아직 한 번도 그리지 않았으면 그런다
@@ -95,23 +57,6 @@ fn dispatch_then_paint(msg: &MSG) {
     unsafe {
         DispatchMessageW(msg);
         let _ = RedrawWindow(Some(msg.hwnd), None, None, RDW_INVALIDATE | RDW_UPDATENOW);
-    }
-}
-
-/// 이 프로세스의 raw 마우스 입력(HID 사용 페이지 1·사용 2) 등록을 걷는다.
-///
-/// 실패하면 그대로 둔다 — `WM_INPUT`이 계속 오는 것뿐이고, 그리기 강제는 따로 돈다
-fn remove_raw_mouse_input() {
-    let device = [RAWINPUTDEVICE {
-        usUsagePage: 1,
-        usUsage: 2,
-        dwFlags: RIDEV_REMOVE,
-        // `RIDEV_REMOVE`에서는 대상 창을 비워야 한다
-        hwndTarget: Default::default(),
-    }];
-    // 안전성: 스택의 배열 하나와 그 원소 크기를 넘긴다 — 호출 동안만 읽힌다
-    unsafe {
-        let _ = RegisterRawInputDevices(&device, std::mem::size_of::<RAWINPUTDEVICE>() as u32);
     }
 }
 

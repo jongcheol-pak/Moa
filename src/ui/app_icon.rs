@@ -1,13 +1,3 @@
-//! 앱 아이콘 — `docs/AppIcon.ico`를 실행 파일에 담아 창 아이콘·타이틀바 아이콘으로 쓴다.
-//!
-//! ICO 안에는 크기별 이미지가 여러 장 들어 있다. 여기서는 **32bpp DIB(BMP) 항목만** 읽어
-//! RGBA로 펼친다 — 256px 항목은 PNG로 담겨 있는데, 그것을 풀려면 PNG 디코더(새 의존성)가
-//! 필요한 반면 타이틀바(20px)·창 아이콘(64px)에는 작은 항목이면 충분하기 때문이다.
-//!
-//! 실행 파일 자체의 아이콘은 `build.rs`가 같은 파일을 리소스로 담아 처리한다.
-//! 이 모듈이 다루는 것은 **창 안에 그릴 픽셀**과, 그 리소스를 **창에 붙이는 일**
-//! (`apply_to_window` — 작업 표시줄·Alt+Tab이 읽는 창 아이콘)이다.
-use eframe::egui;
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow;
@@ -17,6 +7,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SetClassLongPtrW, WM_SETICON,
 };
 use windows::core::PCWSTR;
+
+pub mod egui_view;
+#[allow(unused_imports)]
+pub use egui_view::*;
 
 /// 아이콘 원본 — exe에 정적으로 담긴다(실행 시 파일을 찾지 않는다)
 pub const ICO_BYTES: &[u8] = include_bytes!("../../docs/AppIcon.ico");
@@ -32,16 +26,6 @@ pub struct IconImage {
     pub height: u32,
     /// 스트레이트 알파 RGBA, 위에서 아래로
     pub rgba: Vec<u8>,
-}
-
-/// 창 아이콘(작업 표시줄·Alt+Tab)으로 쓸 이미지. 실패하면 `None` — OS 기본 아이콘이 쓰인다
-pub fn icon_data() -> Option<egui::IconData> {
-    let image = decode(ICO_BYTES, 64)?;
-    Some(egui::IconData {
-        rgba: image.rgba,
-        width: image.width,
-        height: image.height,
-    })
 }
 
 /// exe 리소스의 아이콘 그룹 id — `build.rs`가 이 번호로 담는다(그쪽 `GROUP_ID`와 짝이다)
@@ -113,16 +97,6 @@ pub fn apply_to_window(hwnd: HWND) {
 pub fn window_is_active(hwnd: HWND) -> bool {
     // 안전성: 인자 없는 조회이고 반환값을 비교만 한다
     unsafe { GetActiveWindow() == hwnd }
-}
-
-/// 타이틀바에 그릴 텍스처. 한 번만 만들어 앱이 들고 있는다
-pub fn load_texture(ctx: &egui::Context, size: u32) -> Option<egui::TextureHandle> {
-    let image = decode(ICO_BYTES, size)?;
-    let color = egui::ColorImage::from_rgba_unmultiplied(
-        [image.width as usize, image.height as usize],
-        &image.rgba,
-    );
-    Some(ctx.load_texture("app_icon", color, egui::TextureOptions::LINEAR))
 }
 
 /// ICO에서 `preferred`(px)에 가장 알맞은 32bpp 항목을 골라 RGBA로 펼친다.
