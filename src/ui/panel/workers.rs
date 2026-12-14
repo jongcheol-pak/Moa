@@ -154,6 +154,14 @@ impl DirLoad {
     pub(super) fn take_ext_infos(&mut self) -> Vec<ExtInfo> {
         std::mem::take(&mut self.ext_infos)
     }
+
+    #[cfg(test)]
+    pub(super) fn hold_for_test(&mut self) {
+        let (tx, rx) = channel();
+        std::mem::forget(tx);
+        self.generation += 1;
+        self.pending = Some(rx);
+    }
 }
 
 /// 검색 결과를 이만큼에서 끊는다 (FR-70) — 드라이브 뿌리에서 한 글자로 찾으면 수백만 항목이

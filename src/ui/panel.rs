@@ -114,6 +114,13 @@ struct OptimisticNav {
     visit: bool,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum ListArea {
+    Loading,
+    Hint(&'static str),
+    Items,
+}
+
 /// 목록을 읽지 못한 사유 — 그 자리에 적을 말이 이것으로 갈린다 (2026-08-17 사용자 결정).
 ///
 /// 사유마다 사용자가 할 일이 다르다 — 권한은 관리자에게, 네트워크는 연결을 살피고,
@@ -2448,12 +2455,30 @@ impl PanelState {
     /// 지금 보고 있는 곳이 **읽지 못한 그 폴더**면 목록 자리에 적을 말.
     ///
     /// 깃발이 아니라 경로로 견주므로, 탭을 옮기거나 원격을 보는 동안에는 저절로 꺼진다
-    #[allow(dead_code)]
     fn blocked_hint(&self) -> Option<&'static str> {
         match (&self.blocked, self.tabs.active().source.local_path()) {
             (Some((blocked, reason)), Some(here)) if blocked == here => Some(reason.hint()),
             _ => None,
         }
+    }
+
+    pub(crate) fn list_area(&self) -> ListArea {
+        if self.shows_loading_placeholder() {
+            ListArea::Loading
+        } else if self.list.counts() == (0, 0) && !self.load.is_loading() {
+            ListArea::Hint(
+                self.blocked_hint()
+                    .unwrap_or_else(crate::i18n::list_empty_folder),
+            )
+        } else {
+            ListArea::Items
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn hold_empty_loading_for_test(&mut self) {
+        self.list.clear_entries();
+        self.load.hold_for_test();
     }
 
     /// 이 목록 위에 놓인 드롭을 거둔다 (FR-38).

@@ -2715,6 +2715,47 @@ fn 탭을_바꿔_폴더가_달라져도_썸네일을_놓는다() {
     assert_eq!(panel.thumbs.len(), 0, "되돌아가는 전환에서 남았다");
 }
 
+#[test]
+fn 목록_자리는_읽는_중_자리표시_안내_목록으로_갈린다() {
+    let _guard = crate::i18n::LanguageGuard::lock(crate::app::settings::LanguageSetting::Korean);
+    let mut icons = IconCache::new();
+    let mut panel = docs_panel(&mut icons);
+    assert_eq!(panel.list_area(), ListArea::Items);
+    commit_dir(&mut panel, r"C:\빈폴더", &mut icons);
+    assert_eq!(panel.list_area(), ListArea::Hint("이 폴더는 비어 있습니다"));
+    let (blocked, _) = panel_after_failure(EnumOutcome::AccessDenied, &mut icons);
+    assert_eq!(
+        blocked.list_area(),
+        ListArea::Hint("이 폴더를 열 권한이 없어 내용을 표시할 수 없습니다")
+    );
+    panel.hold_empty_loading_for_test();
+    assert_eq!(panel.list_area(), ListArea::Loading);
+}
+
+#[test]
+fn 숨김_항목만_흐려진다() {
+    let mut icons = IconCache::new();
+    let mut panel = PanelState::new(std::path::PathBuf::from(r"C:\Users"));
+    let mut 숨김 = local_entry("숨김.txt", false);
+    숨김.attributes = windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_HIDDEN.0;
+    panel.pending_dir = std::path::PathBuf::from(r"C:\Users");
+    enumerated(
+        &mut panel,
+        EnumOutcome::Ok(vec![local_entry("보통.txt", false), 숨김]),
+        &mut icons,
+    );
+    let hidden_of = |name: &str| {
+        (0..panel.list.len()).find_map(|index| {
+            let row = panel
+                .list
+                .row_view(index, &[crate::ui::list_details::ColumnKind::Name])?;
+            (row.cells.first().map(String::as_str) == Some(name)).then_some(row.hidden)
+        })
+    };
+    assert_eq!(hidden_of("숨김.txt"), Some(true));
+    assert_eq!(hidden_of("보통.txt"), Some(false));
+}
+
 fn observation_after(
     outcome: EnumOutcome,
     icons: &mut IconCache,

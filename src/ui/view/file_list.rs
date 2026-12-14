@@ -1,4 +1,5 @@
 use crate::panel::file_list::SortKey;
+use crate::ui::list_common::HIDDEN_ALPHA;
 use crate::ui::list_details::ColumnKind;
 use crate::ui::list_grid::{
     CELL_PAD_TOP, CELL_PAD_X, CONTENT_META_WIDTH, ICON_TEXT_GAP, LINE_GAP, ROW_ICON_GAP, ROW_ICON_X,
@@ -13,6 +14,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 pub const ROW_HEIGHT: f32 = 22.0;
+const HEADER_HEIGHT: f32 = ROW_HEIGHT + 4.0;
+const EMPTY_HINT_GAP: f32 = 12.0;
 const ICON_GAP: f32 = 6.0;
 
 /// 목록 한 칸(행 또는 격자 칸)을 그리는 데 필요한 것
@@ -21,6 +24,7 @@ pub struct ItemView {
     pub icon: Option<Arc<RenderImage>>,
     pub is_dir: bool,
     pub selected: bool,
+    pub dimmed: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -101,7 +105,7 @@ pub fn details_header(
             .children(arrow)
     });
     div()
-        .h(px(ROW_HEIGHT + 4.0))
+        .h(px(HEADER_HEIGHT))
         .flex()
         .items_center()
         .text_xs()
@@ -125,6 +129,7 @@ pub fn details_row(
         Some(image) => img(image).size(px(16.0)).into_any_element(),
         None => fallback_icon(item.is_dir, 16.0),
     };
+    let dimmed = item.dimmed;
     let mut cells = item.cells.into_iter().zip(widths.iter().copied());
     let first = cells.next();
     let row = div()
@@ -143,6 +148,7 @@ pub fn details_row(
                 .flex()
                 .items_center()
                 .gap(px(ICON_GAP))
+                .when(dimmed, |cell| cell.opacity(HIDDEN_ALPHA))
                 .child(icon)
                 .child(div().truncate().child(text))
         }))
@@ -152,9 +158,62 @@ pub fn details_row(
                 .px_2()
                 .truncate()
                 .text_color(theme.muted_foreground)
+                .when(dimmed, |cell| cell.opacity(HIDDEN_ALPHA))
                 .child(text)
         }));
     clickable(row, index, on).into_any_element()
+}
+
+/// 읽는 중인데 보여줄 목록이 아직 없을 때 목록 자리에 세우는 막대 (README §4)
+pub fn skeleton(_cx: &App) -> AnyElement {
+    use crate::ui::remote_states::{
+        SKELETON_BAR_HEIGHT, SKELETON_BARS, SKELETON_FILL, SKELETON_GAP, SKELETON_TOP,
+    };
+    let bars = (0..SKELETON_BARS).map(|index| {
+        let ratio = 0.55 + (index % 4) as f32 * 0.12;
+        div()
+            .id(ElementId::Name(format!("skeleton-{index}").into()))
+            .debug_selector(move || format!("skeleton-{index}"))
+            .h(px(SKELETON_BAR_HEIGHT))
+            .w(gpui::relative(ratio))
+            .bg(gpui::rgb(SKELETON_FILL))
+    });
+    div()
+        .flex_1()
+        .flex()
+        .flex_col()
+        .pt(px(SKELETON_TOP))
+        .px_2()
+        .gap(px(SKELETON_GAP))
+        .children(bars)
+        .into_any_element()
+}
+
+/// 안내 문구가 목록 자리 위쪽에서 떨어지는 거리 — 첫 줄(자세히 보기는 머리글 + 한 행) 아래
+pub fn hint_top(mode: crate::ui::view_mode::ViewMode) -> f32 {
+    let first_row = if mode.is_details() {
+        HEADER_HEIGHT + ROW_HEIGHT
+    } else {
+        mode.cell_size().y
+    };
+    first_row + EMPTY_HINT_GAP
+}
+
+/// 항목이 없는 폴더의 목록 자리 안내 — 첫 줄 아래 가운데 (2026-08-16·08-17 사용자 요청)
+pub fn list_hint(text: &'static str, top: f32, cx: &App) -> AnyElement {
+    div()
+        .id("list-hint")
+        .debug_selector(|| "list-hint".to_owned())
+        .absolute()
+        .top(px(top))
+        .left_0()
+        .right_0()
+        .flex()
+        .justify_center()
+        .text_sm()
+        .text_color(cx.theme().muted_foreground)
+        .child(text)
+        .into_any_element()
 }
 
 /// 칸 안 배치 — 아이콘 위·이름 아래, 아이콘 왼쪽 한 줄, 아이콘 왼쪽 여러 줄(타일) (FR-23)
@@ -203,6 +262,7 @@ pub fn grid_row(
             .rounded(theme.radius)
             .text_xs()
             .when(item.selected, |c| c.bg(theme.list_active))
+            .when(item.dimmed, |c| c.opacity(HIDDEN_ALPHA))
             .hover(|c| c.bg(theme.list_hover))
             .map(|c| match shape.layout {
                 CellLayout::Inline => c
@@ -295,6 +355,7 @@ pub fn content_row(
         .border_b_1()
         .border_color(theme.border)
         .when(item.selected, |row| row.bg(theme.list_active))
+        .when(item.dimmed, |row| row.opacity(HIDDEN_ALPHA))
         .hover(|row| row.bg(theme.list_hover))
         .child(icon)
         .child(

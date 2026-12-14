@@ -4,6 +4,7 @@ use crate::ui::app::{ExplorerApp, WindowRequest};
 use crate::ui::geom::{Key, Modifiers};
 use crate::ui::icon_tex::IconImages;
 use crate::ui::menu::KeyOwner;
+use crate::ui::panel::ListArea;
 use crate::ui::repaint::Repaint;
 use crate::ui::shell_host::ShellHost;
 use crate::ui::sidebar::SidebarAction;
@@ -491,6 +492,7 @@ impl MoaWindow {
                 cells: row.cells.into_iter().map(SharedString::from).collect(),
                 is_dir: row.is_dir,
                 selected: row.selected,
+                dimmed: row.hidden,
             })
         };
         let mut out = Vec::new();
@@ -556,7 +558,7 @@ impl MoaWindow {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let entity = cx.entity().downgrade();
-        let Some((address, tree_on, tree_tip, mode, sort, columns, len, message, summary)) =
+        let Some((address, tree_on, tree_tip, mode, sort, columns, len, message, summary, area)) =
             self.app.view_mut().panel(id).map(|panel| {
                 (
                     panel.address_view(),
@@ -568,6 +570,7 @@ impl MoaWindow {
                     panel.list().len(),
                     panel.status_message().to_owned(),
                     panel.status_summary(),
+                    panel.list_area(),
                 )
             })
         else {
@@ -660,6 +663,18 @@ impl MoaWindow {
             .flex_1()
             .into_any_element()
         };
+        let (list, hint) = match area {
+            ListArea::Loading => (crate::ui::view::file_list::skeleton(cx), None),
+            ListArea::Hint(text) => (
+                list,
+                Some(crate::ui::view::file_list::list_hint(
+                    text,
+                    crate::ui::view::file_list::hint_top(mode),
+                    cx,
+                )),
+            ),
+            ListArea::Items => (list, None),
+        };
         div()
             .flex_1()
             .flex()
@@ -692,8 +707,10 @@ impl MoaWindow {
                             .flex()
                             .flex_col()
                             .min_w_0()
+                            .relative()
                             .children(header)
-                            .child(list),
+                            .child(list)
+                            .children(hint),
                     ),
             )
             .into_any_element()
@@ -1286,6 +1303,60 @@ mod tests {
             "트레이를 끈 채 닫기는 창을 닫아야 한다"
         );
         assert_eq!(saved_view_mode(&tree.0).as_deref(), Some("list"));
+    }
+
+    #[gpui::test]
+    fn 빈_폴더에서는_목록_자리에_비어_있다는_안내가_첫_줄_아래에_선다(
+        cx: &mut TestAppContext,
+    ) {
+        let tree = TempTree::new("empty-hint", &[]);
+        let (_view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let hint = cx
+            .debug_bounds("list-hint")
+            .expect("안내가 그려지지 않았다");
+        let first = cx.debug_bounds("row-0").expect("`..` 줄이 그려지지 않았다");
+        assert!(
+            hint.origin.y >= first.origin.y + first.size.height,
+            "안내가 `..` 줄과 겹친다 (안내 {:?}, 첫 줄 {:?})",
+            hint.origin,
+            first.origin
+        );
+    }
+
+    #[gpui::test]
+    fn 항목이_있으면_목록_자리에_안내가_서지_않는다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("no-hint", &["a.txt"]);
+        let (_view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        assert!(cx.debug_bounds("row-1").is_some(), "항목 줄이 없다");
+        assert!(
+            cx.debug_bounds("list-hint").is_none(),
+            "항목이 있는데 안내가 섰다"
+        );
+    }
+
+    struct SkeletonProbe;
+
+    impl Render for SkeletonProbe {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .child(crate::ui::view::file_list::skeleton(cx))
+        }
+    }
+
+    #[gpui::test]
+    fn 목록_자리표시는_막대_여덟이다(cx: &mut TestAppContext) {
+        cx.update(gpui_component::init);
+        let (_view, cx) = cx.add_window_view(|_, _| SkeletonProbe);
+        cx.run_until_parked();
+        for index in 0..crate::ui::remote_states::SKELETON_BARS {
+            let selector: &'static str = Box::leak(format!("skeleton-{index}").into_boxed_str());
+            assert!(cx.debug_bounds(selector).is_some(), "{selector} 가 없다");
+        }
+        assert!(
+            cx.debug_bounds("skeleton-8").is_none(),
+            "막대가 여덟을 넘었다"
+        );
     }
 
     #[gpui::test]

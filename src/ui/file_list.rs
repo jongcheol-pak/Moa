@@ -58,6 +58,7 @@ pub struct RowView {
     pub icon: Option<i32>,
     pub is_dir: bool,
     pub selected: bool,
+    pub hidden: bool,
 }
 
 /// 파일 목록 뷰 — 항목·종류 문자열·아이콘 인덱스·선택 상태를 함께 소유한다.
@@ -799,12 +800,13 @@ impl FileListView {
                 .collect()
         }
         let type_name = self.type_names.get(index).map(String::as_str).unwrap_or("");
-        let (cells, is_dir) = match &self.model {
+        let (cells, is_dir, hidden) = match &self.model {
             ListModel::Local(rows) | ListModel::Zip(rows) => {
                 let row = rows.get(index)?;
                 (
                     cells(row, kinds, type_name, self.show_extensions),
                     row.is_dir(),
+                    row.is_hidden(),
                 )
             }
             ListModel::Remote(rows) => {
@@ -812,6 +814,7 @@ impl FileListView {
                 (
                     cells(row, kinds, type_name, self.show_extensions),
                     row.is_dir(),
+                    row.is_hidden(),
                 )
             }
         };
@@ -820,6 +823,7 @@ impl FileListView {
             icon: self.icon_indices.get(index).copied().flatten(),
             is_dir,
             selected: self.selection.contains(&index),
+            hidden,
         })
     }
 

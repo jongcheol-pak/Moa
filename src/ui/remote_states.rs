@@ -35,11 +35,12 @@ const BADGE_DOT: f32 = 5.0;
 /// 연결 중 자리 표시 막대 수 (README §4)
 pub(crate) const SKELETON_BARS: usize = 8;
 /// 막대 하나의 높이
-const SKELETON_BAR_HEIGHT: f32 = 12.0;
+pub(crate) const SKELETON_BAR_HEIGHT: f32 = 12.0;
 /// 막대 사이 간격
-const SKELETON_GAP: f32 = 6.0;
+pub(crate) const SKELETON_GAP: f32 = 6.0;
 /// 막대 묶음 위 여백
-const SKELETON_TOP: f32 = 14.0;
+pub(crate) const SKELETON_TOP: f32 = 14.0;
+pub(crate) const SKELETON_FILL: u32 = 0x26_26_26;
 
 /// 실패 화면의 아이콘 원 지름 (HTML:245)
 const FAIL_ICON_SIZE: f32 = 34.0;
