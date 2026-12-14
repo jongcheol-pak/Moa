@@ -2,7 +2,7 @@
 //!
 //! 개별 연산은 `app::layout`의 단위 테스트가 덮는다. 여기서는 실제 사용 흐름
 //! (분할 → 비율 조절 → 중첩 분할 → 닫기)을 이어서 수행했을 때 배치가 일관적인지 본다.
-//! egui 쪽 `ui::splitter`는 이 결과를 좌표 변환만 해서 그리므로, 이 테스트가 통과하면
+//! 화면 쪽 `ui::view::splitter`는 이 결과를 좌표 변환만 해서 그리므로, 이 테스트가 통과하면
 //! 화면 배치의 근거가 검증된 셈이다(그리기 자체는 HUMAN-VERIFY).
 use moa::app::layout::{LayoutTree, Rect, SplitDir, SplitPlace};
 

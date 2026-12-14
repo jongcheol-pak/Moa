@@ -55,9 +55,6 @@ const SITE_MENU_WIDTH: f32 = 180.0;
 const DELETE_SITE_SHORTCUT: &str = "Del";
 
 /// 사이드바에서 올라온 사용자 조작. 목록을 바꾸는 일은 전부 호출부의 몫이다.
-///
-/// 폭 변경은 조작으로 올리지 않는다 — egui `Panel`이 폭을 스스로 관리하고 범위까지 클램프하므로,
-/// 호출부가 그린 뒤 `response.rect.width()`로 읽으면 된다(왕복시키면 같은 값이 두 곳에 생긴다)
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SidebarAction {
     Select(usize),

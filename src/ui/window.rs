@@ -219,6 +219,20 @@ impl MoaWindow {
         cx.notify();
     }
 
+    fn on_nav(&mut self, back: bool, cx: &mut Context<Self>) {
+        if self.rename.is_some() {
+            return;
+        }
+        let command = if back {
+            crate::ui::menu::Command::Back
+        } else {
+            crate::ui::menu::Command::Forward
+        };
+        let area = self.area();
+        self.app.apply_command(command, None, area, &self.repaint);
+        cx.notify();
+    }
+
     fn on_drag(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
         let Some(splitter) = self.drag else {
             return;
@@ -781,6 +795,9 @@ impl Render for MoaWindow {
             self.apply(request, cx);
         }
         self.icon_images.pump();
+        if let Some(nav) = crate::ui::shell_host::take_app_nav() {
+            self.on_nav(nav == crate::ui::shell_host::AppNav::Back, cx);
+        }
         self.app.finish_frame();
         let collapsed = self.app.sidebar_collapsed();
         let entity = cx.entity().downgrade();
@@ -846,6 +863,14 @@ impl Render for MoaWindow {
             .on_mouse_up(
                 MouseButton::Left,
                 cx.listener(|this, _, _, _| this.drag = None),
+            )
+            .on_mouse_down(
+                MouseButton::Navigate(gpui::NavigationDirection::Back),
+                cx.listener(|this, _, _, cx| this.on_nav(true, cx)),
+            )
+            .on_mouse_down(
+                MouseButton::Navigate(gpui::NavigationDirection::Forward),
+                cx.listener(|this, _, _, cx| this.on_nav(false, cx)),
             )
             .bg(theme.background)
             .text_color(theme.foreground)
@@ -1206,6 +1231,51 @@ mod tests {
             "시험 폴더를 읽지 못했다"
         );
         (view, cx)
+    }
+
+    #[gpui::test]
+    fn 마우스_옆_버튼으로_뒤로_앞으로_간다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("mouse-nav", &["a.txt"]);
+        let inner = tree.0.join("안쪽");
+        std::fs::create_dir_all(&inner).expect("시험 하위 폴더");
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let repaint = view.read_with(cx, |this, _| this.repaint.clone());
+        view.update(cx, |this, _| {
+            let view = this.app.view_mut();
+            let active = view.active();
+            if let Some(panel) = view.panel_mut(active) {
+                panel.navigate_to(inner.clone(), &repaint);
+            }
+        });
+        let inner_text = inner.to_string_lossy().into_owned();
+        assert!(wait_until(&view, cx, |this| active_list_dir(this) == inner_text));
+        let press = |cx: &mut VisualTestContext, direction| {
+            let at = cx.debug_bounds("row-0").expect("첫 줄").center();
+            cx.simulate_event(gpui::MouseDownEvent {
+                button: MouseButton::Navigate(direction),
+                position: at,
+                modifiers: Modifiers::none(),
+                click_count: 1,
+                first_mouse: false,
+            });
+            cx.simulate_event(gpui::MouseUpEvent {
+                button: MouseButton::Navigate(direction),
+                position: at,
+                modifiers: Modifiers::none(),
+                click_count: 1,
+            });
+        };
+        press(cx, gpui::NavigationDirection::Back);
+        let root_text = tree.0.to_string_lossy().into_owned();
+        assert!(
+            wait_until(&view, cx, |this| active_list_dir(this) == root_text),
+            "뒤로 버튼이 이전 폴더로 돌아가지 않았다"
+        );
+        press(cx, gpui::NavigationDirection::Forward);
+        assert!(
+            wait_until(&view, cx, |this| active_list_dir(this) == inner_text),
+            "앞으로 버튼이 다음 폴더로 가지 않았다"
+        );
     }
 
     #[gpui::test]

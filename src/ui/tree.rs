@@ -1,8 +1,7 @@
 //! 폴더 트리 — 계층 표시와 지연 확장 (FR-9).
 //!
 //! 드라이브 루트만 미리 나열하고, 노드를 **처음 펼칠 때** 그 폴더의 하위 1단계만
-//! 워커 스레드로 열거한다 (part2 D5 — UI 무정지). egui `CollapsingHeader`의 본문 클로저는
-//! 접힌 상태에서 호출되지 않으므로, 그 클로저가 곧 "처음 펼쳐진 순간"의 신호가 된다.
+//! 워커 스레드로 열거한다 (part2 D5 — UI 무정지).
 //!
 //! 목록과의 동기화는 단방향이다 — 트리에서 폴더를 고르면 목록이 이동하지만,
 //! 목록이 이동해도 트리를 펼치지 않는다 (D6).
@@ -97,7 +96,7 @@ enum Node {
 
 /// 패널 하나가 소유하는 폴더 트리.
 ///
-/// 확장 상태(열림/닫힘)는 egui가 위젯 id로 보관하고, 이 구조체는 **무엇을 읽었는지**만 갖는다
+/// 확장 상태(열림/닫힘)와 **무엇을 읽었는지**를 갖는다
 pub struct FolderTreeView {
     /// 펼친 적이 있는 폴더의 하위 목록. 한 번 읽으면 다시 읽지 않는다
     nodes: HashMap<PathBuf, Node>,
@@ -257,8 +256,7 @@ fn can_expand(depth: usize) -> bool {
 
 /// 이 폴더의 하위를 서버에 청해야 하는가 — 캐시가 아무것도 모를 때만이다.
 ///
-/// 그리기에서 떼어 둔 이유는 **판정만 따로 시험하기 위해서**다 (egui의 접힘 상태는
-/// 위젯 id에 묶여 있어 시험이 원하는 노드를 펼쳐 둘 수 없다)
+/// 그리기에서 떼어 둔 이유는 **판정만 따로 시험하기 위해서**다
 #[allow(dead_code)]
 fn needs_children(cache: &TreeCache, conn: ConnectionId, path: &RemotePath) -> bool {
     cache.node(conn, path).is_none()
@@ -454,8 +452,6 @@ mod tests {
     fn 형제_노드가_함께_펼쳐지면_각자_조회를_청한다() {
         // quality 리뷰 M1 — 한 프레임에 여럿이 펼쳐지면 요청도 여럿이다. 하나로 압착하면
         // 나머지가 그 프레임에서 버려져 노드마다 프레임이 하나씩 밀린다.
-        // (egui의 접힘 상태는 위젯 id에 묶여 있어 시험이 임의 노드를 펼칠 수 없다 —
-        //  그래서 그리기에서 떼어 둔 판정을 직접 확인한다)
         let mut cache = TreeCache::new();
         let conn = ConnectionId(1);
         let siblings = [RemotePath::new("/var"), RemotePath::new("/etc")];

@@ -79,7 +79,7 @@ pub fn forward_menu_msg(msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRES
 
 /// 셸 메뉴 한 줄 — 우리가 그리는 데 필요한 것만 담는다 (FR-8).
 ///
-/// **egui 타입을 쓰지 않는다** — `fs`는 `ui`를 모른다. 아이콘은 픽셀 바이트로 넘기고
+/// **UI 타입을 쓰지 않는다** — `fs`는 `ui`를 모른다. 아이콘은 픽셀 바이트로 넘기고
 /// 텍스처로 만드는 것은 그리는 쪽의 몫이다
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShellMenuItem {

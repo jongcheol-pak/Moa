@@ -253,8 +253,6 @@ fn targets_file_list(command: Command) -> bool {
 
 /// 단축키 → 명령 대응표.
 ///
-/// **`Ctrl+C`·`Ctrl+X`·`Ctrl+V`는 이 표에 없다** — egui가 그 세 조합을 키 이벤트로 주지
-/// 않기 때문이며, 빠진 것이 아니라 다른 길로 받는다(`poll_clipboard_keys`).
 /// 수식 키가 많은 조합을 앞에 두어 `Ctrl+Shift+\`가 `Ctrl+\`로 오인되지 않게 한다.
 ///
 /// **이 표가 유일한 대응이며 사용자가 바꿀 길을 두지 않는다** — 키 매핑 설정 화면도,
@@ -344,8 +342,6 @@ fn shortcut_table() -> [(crate::ui::geom::Modifiers, crate::ui::geom::Key, Comma
             crate::ui::geom::Key::ArrowUp,
             Command::Up,
         ),
-        // **`Shift+↑/↓`가 `↑/↓`보다 앞이다** — egui 는 여분 Shift·Alt 를 무시하고 맞춘다
-        // (`consume_shortcut`). `Alt+↑`·`Ctrl+Alt+↑/↓`는 이미 위에 있다
         (
             crate::ui::geom::Modifiers::SHIFT,
             crate::ui::geom::Key::ArrowUp,
@@ -611,8 +607,6 @@ mod tests {
 
     #[test]
     fn shift_화살표가_화살표보다_앞이다() {
-        // egui 의 `consume_shortcut` 은 여분 Shift·Alt 를 무시한다 — 무수식 ↑ 가 먼저 오면
-        // `Shift+↑`·`Alt+↑`(상위 폴더)·`Ctrl+Alt+↑`(위로 분할)가 그 줄에 먼저 걸린다
         let table = shortcut_table();
         let 자리 = |modifiers: crate::ui::geom::Modifiers, key| {
             table
@@ -697,8 +691,6 @@ mod tests {
                 Command::Delete { permanent: false },
             ]
         );
-        // 클립보드 셋은 **표에 없다**(egui가 키 이벤트를 주지 않는다 — `poll_clipboard_keys`).
-        // 그래도 파일 대상 분류는 같아야 한다 — 그 판정으로 키 소유를 가리기 때문이다
         for command in [
             Command::ClipboardCopy,
             Command::ClipboardCut,
@@ -761,9 +753,6 @@ mod tests {
             ),
             Some(Command::Delete { permanent: true })
         );
-        // **클립보드 셋은 이 표에 없다** — `egui-winit`이 `Ctrl+C/X/V`를 가로채
-        // `Event::Cut`·`Copy`·`Paste`로 바꾸고 키 이벤트를 만들지 않기 때문이다.
-        // 표에 적어 두면 영영 발동하지 않으므로 `poll_clipboard_keys`가 따로 받는다
         for key in [
             crate::ui::geom::Key::C,
             crate::ui::geom::Key::X,
@@ -869,8 +858,7 @@ mod tests {
     #[test]
     fn 무수식_키는_정해진_것뿐이다() {
         // 수식 키 없이 받는 키는 이 목록뿐이다 (FR-12·FR-77). 글자 키를 여기 더하면
-        // 이름 편집 중 텍스트 입력을 가로챈다 — 화살표·`F2`·`Delete`는 글자가 아니고,
-        // 편집 중에는 `egui_wants_keyboard_input`이 먼저 걸러 낸다
+        // 이름 편집 중 텍스트 입력을 가로챈다 — 화살표·`F2`·`Delete`는 글자가 아니다
         let 무수식: Vec<crate::ui::geom::Key> = shortcut_table()
             .into_iter()
             .filter(|(modifiers, ..)| *modifiers == crate::ui::geom::Modifiers::NONE)

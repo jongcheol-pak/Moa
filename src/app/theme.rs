@@ -1,6 +1,6 @@
 //! 다크 테마 — 창에 거는 Win32·DWM 설정.
 //!
-//! 전환 UI 없는 **고정 다크**다(FR-15·FR-21). egui 화면의 색은 `ui::theme`가 갖고,
+//! 전환 UI 없는 **고정 다크**다(FR-15·FR-21). 화면의 색은 gpui-component 테마가 갖고,
 //! 여기 남은 것은 **창 자체**에 거는 Win32·DWM 설정과 그것이 쓰는 배경색 하나다.
 use windows::Win32::Foundation::{COLORREF, HWND};
 use windows::Win32::Graphics::Dwm::{DWMWA_TRANSITIONS_FORCEDISABLED, DwmSetWindowAttribute};

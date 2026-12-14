@@ -1,4 +1,4 @@
-//! egui 앱 골격 — 창·폰트·팔레트·COM·셸 호스트와 전역 공유 자원을 보유한다.
+//! 앱 모델 — 창 상태·COM·셸 호스트와 전역 공유 자원을 보유한다(그리기는 `ui::window`).
 //!
 //! 실제 탐색은 `ui::panel::PanelState`가 담당하고, 그 패널들을 담은 분할 화면 한 벌이
 //! `WorkspaceView`다. 이 구조체는 워크스페이스 목록(사이드바)과 뷰들을 잇는 그릇이다.
@@ -606,8 +606,6 @@ pub struct ExplorerApp {
     tray_rx: std::sync::mpsc::Receiver<TrayEvent>,
     /// 창을 숨긴 상태인가 (FR-50) — 닫기를 눌렀지만 앱은 살아 있다.
     ///
-    /// **`ctx.input(|i| i.viewport().visible())`로 파생시키지 않는다** — Windows에서 그 값은
-    /// 늘 `None`이라(winit이 `occluded`를 채우지 않는다) 숨김과 표시를 구분하지 못한다
     hidden: bool,
     /// 트레이 메뉴 `종료`로 끝내는 중인가 — 그때는 닫기를 가로채지 않는다
     quitting: bool,
@@ -653,8 +651,7 @@ pub struct ExplorerApp {
     dock: DockState,
     /// 클립보드로 내보낼 것 — 그리기 도중에는 `ctx`를 빌릴 수 없어 프레임 끝에 보낸다
     pending_clipboard: Option<String>,
-    /// 서버 로그의 우클릭 메뉴 상태 (FR-40) — 메뉴가 떠 있는 동안 고른 글자를 지키고,
-    /// `복사`를 누르면 다음 프레임에 egui가 그것을 클립보드로 옮긴다
+    /// 서버 로그의 우클릭 메뉴 상태 (FR-40) — 메뉴가 떠 있는 동안 고른 글자를 지킨다
     log_menu: log_panel::MenuState,
     /// 훑어 달라고 청한 원격 폴더들 — 답이 오면 그 아래 파일을 큐에 넣는다 (FR-38)
     pending_trees: HashMap<u64, (SiteId, RemotePath, PathBuf)>,
@@ -2154,7 +2151,7 @@ impl ExplorerApp {
                 self.saver.save(session);
             }
         }
-        // 아직 적지 못한 변화가 있으면 화면을 깨워 둔다 — egui는 할 일이 없으면 프레임을
+        // 아직 적지 못한 변화가 있으면 화면을 깨워 둔다 — GPUI는 할 일이 없으면 프레임을
         // 그리지 않아, 그러지 않으면 마지막 변화가 다음 조작 때까지 파일에 닿지 못한다
         if self.autosave.pending() {
             repaint.request_after(std::time::Duration::from_secs_f64(autosave::QUIET_SECS));
@@ -2181,7 +2178,7 @@ struct AutoRefresh {
     transferring: bool,
     /// 재조회 주기(초)
     period: f64,
-    /// 지금 (egui가 주는 경과 초)
+    /// 지금 (창을 연 뒤 경과 초)
     now: f64,
     /// 이 패널을 마지막으로 자동 재조회한 시각
     last_refresh: f64,
@@ -2216,7 +2213,7 @@ struct Rescan {
     running: bool,
     /// 재확인 주기(초)
     period: f64,
-    /// 지금 (egui가 주는 경과 초)
+    /// 지금 (창을 연 뒤 경과 초)
     now: f64,
     /// 마지막으로 확인을 띄운 시각
     last: f64,

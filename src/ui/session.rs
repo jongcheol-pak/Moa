@@ -2,7 +2,7 @@
 //!
 //! 저장 스키마(`app::settings::Session`)는 그대로 쓴다 — 현행 판이 쓰던 v2 그대로이며
 //! 이 이식에서 형식을 바꾸지 않는다. 이 모듈은 그 스키마와 앱 상태 사이를 옮기는 **순수 변환**만
-//! 담당해 UI 없이 왕복을 검증할 수 있게 한다. eframe의 `persistence`는 쓰지 않는다(D8) —
+//! 담당해 UI 없이 왕복을 검증할 수 있게 한다. 다른 저장 경로는 쓰지 않는다(D8) —
 //! `settings.json`이 정본이며 저장 경로가 둘이 되면 서로 어긋난다.
 use crate::app::layout::TreeShape;
 use crate::app::settings::{

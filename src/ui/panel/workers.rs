@@ -24,7 +24,7 @@ pub(super) const PARTIAL_BATCH: usize = 2000;
 ///
 /// 동기 열거를 자체 워커로 감싸고 **채널로 조각을 받는다**(`EnumChunk`) — UI 스레드에서
 /// 직접 열거하면 10만 파일 폴더에서 창이 멈춘다(AGENTS: UI 스레드 블로킹 금지).
-/// 완료를 창 메시지로 알리지 않고 채널만 쓰는 것은 egui 경로의 규칙이다(D7)
+/// 완료를 창 메시지로 알리지 않고 채널만 쓰는 것은 GPUI 경로의 규칙이다(D7)
 pub(super) struct DirLoad {
     /// 늦게 도착한 이전 폴더의 결과를 버리기 위한 세대 번호
     generation: u64,

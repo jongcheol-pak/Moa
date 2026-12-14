@@ -38,7 +38,7 @@ pub const THUMB_PX: i32 = 256;
 pub struct ThumbnailImage {
     pub width: usize,
     pub height: usize,
-    /// RGBA 스트레이트 알파 (egui `ColorImage::from_rgba_unmultiplied`가 받는 형식)
+    /// RGBA 스트레이트 알파
     pub rgba: Vec<u8>,
 }
 
@@ -220,7 +220,7 @@ impl ThumbnailCache {
 
     /// 보냈지만 아직 결과가 안 온 요청이 있는가.
     ///
-    /// 워커 결과는 채널로만 오고 이 모듈은 egui를 모르므로(계층 단방향), 화면 쪽이
+    /// 워커 결과는 채널로만 오고 이 모듈은 UI를 모르므로(계층 단방향), 화면 쪽이
     /// **기다리는 동안 스스로 깨어나야** 도착을 알아챈다 — 그 판단에 쓰인다
     pub fn is_pending(&self) -> bool {
         !self.pending.is_empty()

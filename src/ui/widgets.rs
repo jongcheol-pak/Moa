@@ -51,8 +51,7 @@ pub const FORM_GAP: f32 = 10.0;
 const FORM_FIELD_PAD_X: f32 = 8.0;
 /// 라벨·필드 글자 크기
 pub const FORM_FONT_PX: f32 = 13.0;
-/// 비밀번호 마스킹 문자 — **egui 기본값(`•`)이 아니라 디자인의 `●`다** (인벤토리 #75).
-/// 그래서 `TextEdit::password`가 아니라 아래 `layouter`로 직접 가린다
+/// 비밀번호 마스킹 문자 — 디자인의 `●`다 (인벤토리 #75)
 #[allow(dead_code)]
 const MASK_CHAR: char = '●';
 
@@ -223,7 +222,6 @@ mod tests {
 
     #[test]
     fn 마스킹은_글자_수만큼_원문자를_만든다() {
-        // 인벤토리 #75 — egui 기본 마스킹 문자(`•`)가 아니라 `●`다
         assert_eq!(display_text("abc", true), "●●●");
         assert_eq!(
             display_text("비밀", true),

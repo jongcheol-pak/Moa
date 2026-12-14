@@ -1,10 +1,10 @@
 //! Win32 셸 컨텍스트 메뉴 연동 (FR-8)
 //!
 //! 기존 `fs::shell_menu`를 그대로 재사용한다. 필요한 것은 두 가지뿐이다:
-//! ① eframe(winit) 창의 **HWND** ② 그 창의 **창 프로시저에 끼어들 지점**.
+//! ① GPUI 창의 **HWND** ② 그 창의 **창 프로시저에 끼어들 지점**.
 //!
 //! ②가 필요한 이유: 셸 메뉴의 "보내기" 같은 서브메뉴는 `IContextMenu2/3`가
-//! `WM_INITMENUPOPUP` 등을 받아야 채워지는데, winit은 그 메시지를 우리 코드로 넘겨주지 않는다.
+//! `WM_INITMENUPOPUP` 등을 받아야 채워지는데, GPUI는 그 메시지를 우리 코드로 넘겨주지 않는다.
 //! 그래서 창을 서브클래싱해 `forward_menu_msg`로 전달한다(서브클래스가 없으면 서브메뉴가 빈다).
 use crate::fs::shell_menu::{forward_menu_msg, show_context_menu};
 use crate::fs::shell_menu_worker::ShellMenuWorker;
@@ -83,7 +83,7 @@ impl ShellHost {
         ShellMenuWorker::spawn(self.hwnd.0 as isize)
     }
 
-    /// egui가 주는 클라이언트 좌표(물리 픽셀)를 셸 메뉴가 요구하는 화면 좌표로 바꾼다
+    /// 클라이언트 좌표(물리 픽셀)를 셸 메뉴가 요구하는 화면 좌표로 바꾼다
     pub fn to_screen(&self, client_x: i32, client_y: i32) -> (i32, i32) {
         let mut point = POINT {
             x: client_x,
@@ -131,21 +131,9 @@ pub enum AppNav {
 
 thread_local! {
     /// 마우스 옆 버튼(뒤로·앞으로)이 눌렸다 — 다음 프레임이 거둬 간다.
-    ///
-    /// **egui를 거칠 수 없어 창에서 직접 받는다**: 마우스에 따라 옆 버튼이
-    /// `WM_XBUTTONDOWN`(→ egui `PointerButton::Extra1`·`Extra2`)이 아니라
-    /// **`WM_APPCOMMAND`(브라우저 뒤로·앞으로)**로 온다. winit은 그 메시지를 처리하지
-    /// 않고 egui `Key`에도 브라우저 키가 없어, 그런 마우스에서는 아무것도 도달하지
-    /// 않는다(2026-09-03 실측 — 같은 누름에 `WM_KEYDOWN vk=166/167`도 함께 왔지만
-    /// 그 키 역시 egui가 모른다). 탐색기가 옆 버튼을 받는 경로가 이것이다
     static NAV_PRESSED: std::cell::Cell<Option<AppNav>> = const { std::cell::Cell::new(None) };
 
     /// `Ctrl+V`가 눌렸다 — 다음 프레임이 거둬 간다 (FR-12).
-    ///
-    /// **egui를 거칠 수 없어 창에서 직접 받는다**: `egui-winit`은 `Ctrl+V`를 가로채
-    /// `Event::Paste(글자)`로 바꾸는데, 그 글자를 **텍스트 클립보드에서 읽어 비어 있으면
-    /// 아무 이벤트도 만들지 않는다**. 탐색기가 파일을 복사한 클립보드에는 글자가 없어
-    /// 붙여넣기 키가 통째로 사라진다(2026-08-22 사용자 보고).
     ///
     /// UI 스레드 전용이라 `thread_local`로 충분하다 — 창 프로시저도 그 스레드에서 돈다
     static PASTE_PRESSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };

@@ -165,7 +165,6 @@ fn split_width(rest: f32, gap: f32) -> (f32, f32) {
 mod tests {
     use super::*;
 
-    /// egui 기본 가로 간격 — 시험이 그 값에 매이지 않게 한 곳에 적는다
     const GAP: f32 = 8.0;
 
     #[test]
@@ -194,7 +193,6 @@ mod tests {
                 address >= 0.0 && filter >= 0.0,
                 "음수 폭이 나왔다 (rest {rest})"
             );
-            // 두 칸 사이의 간격은 egui가 언제나 끼우므로 그 몫을 빼고 남는 것이 상한이다
             assert!(
                 address + filter <= (rest - GAP).max(0.0) + f32::EPSILON,
                 "두 칸의 합이 남은 폭을 넘었다 (rest {rest}, 주소창 {address}, 필터 {filter})"

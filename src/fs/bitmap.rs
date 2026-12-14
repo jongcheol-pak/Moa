@@ -5,7 +5,7 @@
 //! 아이콘 둘). 2026-08-22에 컨텍스트 메뉴 아이콘이 **네 번째**가 될 참이라 여기로 모았다.
 //!
 //! **후처리는 모으지 않는다** — 셋이 읽은 픽셀로 하는 일이 서로 다르다(썸네일은 RGBA로
-//! 뒤집어 자기 타입에 담고, 끌기 그림은 BGRA인 채로 알파만 되돌리며, 아이콘은 egui 이미지로
+//! 뒤집어 자기 타입에 담고, 끌기 그림은 BGRA인 채로 알파만 되돌리며, 아이콘은 화면 그림으로
 //! 바꾼다). 그것까지 한 함수에 넣으면 분기 인자가 늘어 읽기 어려워진다.
 use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC,

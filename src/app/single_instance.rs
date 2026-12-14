@@ -6,7 +6,7 @@
 //!
 //! **기존 창을 찾지 않는다** — 창 제목은 언어를 따라 갈리는 데다(`i18n::app_name`)
 //! 다른 앱과 겹칠 수도 있고, 클래스 이름은
-//! winit 내부값이라 안정적이지 않다. 대신 시스템 전역에서 고유한 메시지를 등록해
+//! GPUI 내부값이라 안정적이지 않다. 대신 시스템 전역에서 고유한 메시지를 등록해
 //! 뿌리고, 우리 창 프로시저가 그것을 받아 스스로 올라온다 (D6).
 use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, HANDLE, LPARAM, WPARAM};
 use windows::Win32::System::Threading::CreateMutexW;

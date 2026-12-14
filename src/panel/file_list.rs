@@ -50,7 +50,7 @@ impl SortKey {
 }
 
 /// 정렬 비교 — 폴더 우선(D7), 이름은 탐색기와 동일한 숫자 인지 정렬.
-/// `pub`인 이유: egui UI 계층(`ui::file_list`)이 같은 정렬 규칙을 쓰기 위해 (이식 plan part1 4-D).
+/// `pub`인 이유: UI 계층(`ui::file_list`)이 같은 정렬 규칙을 쓰기 위해 (이식 plan part1 4-D).
 ///
 /// 주의: 폴더 우선은 여기서 **방향과 무관하게** 결정된다 — 내림차순을 만들려고 반환값 전체를
 /// `reverse()`하면 폴더 우선까지 뒤집힌다. 같은 종류끼리만 뒤집어야 한다(part1 D13)
@@ -379,7 +379,7 @@ fn logical_name_cmp(a: &[u16], b: &[u16]) -> std::cmp::Ordering {
 }
 
 /// 크기 표시: 소수점 둘째자리 + KB·MB·GB 자동 승격.
-/// `pub`인 이유: egui UI 계층(자세히·격자 보기와 전송 큐·상태 표시줄)이 같은 표시 규칙을
+/// `pub`인 이유: UI 계층(자세히·격자 보기와 전송 큐·상태 표시줄)이 같은 표시 규칙을
 /// 쓰기 위해 — 복제하면 표시 형식이 두 벌로 갈라진다 (이식 plan part1 4-D)
 ///
 /// **KB 아래 단위(B)는 쓰지 않는다** — 목록의 `크기` 열에 B·KB·MB·GB 넷이 섞이면
@@ -464,7 +464,7 @@ pub fn local_time_parts(ft: u64) -> Option<LocalTime> {
 }
 
 /// FILETIME(u64) → 로컬 "yyyy-MM-dd HH:mm".
-/// `pub`인 이유는 `format_size`와 동일 (egui UI 계층과 표시 규칙 공유)
+/// `pub`인 이유는 `format_size`와 동일 (UI 계층과 표시 규칙 공유)
 pub fn format_filetime(ft: u64) -> String {
     let Some(t) = local_time_parts(ft) else {
         return String::new();

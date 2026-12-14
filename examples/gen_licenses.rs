@@ -62,7 +62,6 @@ fn main() -> Result<(), String> {
     }
 
     crates.extend(bundled_entries(&packages, &mut builder)?);
-    // 대소문자를 섞어 세우면 `Phosphor`가 소문자 크레이트 사이에서 엉뚱한 자리에 선다
     crates.sort_by_key(|entry| entry.name.to_lowercase());
 
     let lock = std::fs::read_to_string(root.join("Cargo.lock"))

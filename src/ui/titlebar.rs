@@ -2,8 +2,7 @@
 //!
 //! 창 장식을 끈 이유는 그 줄 안에 앱 버튼(사이드바 토글·설정)을 두기 위해서다.
 //! 대신 창 이동·최대화·크기 조절을 앱이 직접 처리해야 한다 — 다만 실제 동작은
-//! OS에 위임한다(`ViewportCommand::StartDrag`/`BeginResize`가 winit을 거쳐
-//! `WM_NCLBUTTONDOWN`으로 넘어간다). 그래서 가장자리 스냅 같은 Windows 동작이 그대로 산다.
+//! OS에 위임한다(gpui-component `TitleBar`가 끌기 자리를 `HTCAPTION`으로 알린다). 그래서 가장자리 스냅 같은 Windows 동작이 그대로 산다.
 //!
 //! 이 모듈은 상태를 바꾸지 않는다 — 무엇을 하라는 **요청만 값으로 돌려주고**,
 //! 실행은 `ui::app`이 한다(`ui::menu`·`ui::tabs`와 같은 규약).
