@@ -23,6 +23,7 @@ pub struct StatusLine {
     pub tree_tip: &'static str,
     pub view: ViewMode,
     pub message: SharedString,
+    pub compare: Option<SharedString>,
     pub summary: SharedString,
 }
 
@@ -78,6 +79,12 @@ pub fn status_bar(panel: u32, line: StatusLine, on: OnStatus, cx: &App) -> AnyEl
                 ),
         )
         .child(div().flex_1().truncate().child(line.message))
+        .children(line.compare.map(|text| {
+            div()
+                .debug_selector(move || format!("status-compare-{panel}"))
+                .flex_none()
+                .child(text)
+        }))
         .child(div().pr_2().child(line.summary))
         .into_any_element()
 }

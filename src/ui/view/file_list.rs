@@ -1,3 +1,4 @@
+use crate::app::compare::Mark;
 use crate::panel::file_list::SortKey;
 use crate::ui::list_common::HIDDEN_ALPHA;
 use crate::ui::list_details::ColumnKind;
@@ -18,6 +19,7 @@ pub const ROW_HEIGHT: f32 = 22.0;
 const HEADER_HEIGHT: f32 = ROW_HEIGHT + 4.0;
 const EMPTY_HINT_GAP: f32 = 12.0;
 const ICON_GAP: f32 = 6.0;
+const COMPARE_ALPHA: f32 = 0.16;
 
 /// 목록 한 칸(행 또는 격자 칸)을 그리는 데 필요한 것
 pub struct ItemView {
@@ -29,6 +31,33 @@ pub struct ItemView {
     pub selected: bool,
     pub dimmed: bool,
     pub drag: Option<RowDrag>,
+    pub mark: Option<Mark>,
+}
+
+fn compare_fill(mark: Mark, cx: &App) -> (gpui::Hsla, &'static str) {
+    let theme = cx.theme();
+    match mark {
+        Mark::OnlyHere => (theme.info.opacity(COMPARE_ALPHA), "only"),
+        Mark::Differs => (theme.warning.opacity(COMPARE_ALPHA), "diff"),
+    }
+}
+
+fn with_compare<E: ParentElement + Styled>(
+    element: E,
+    kind: &'static str,
+    index: usize,
+    mark: Option<Mark>,
+    cx: &App,
+) -> E {
+    match mark {
+        Some(mark) => {
+            let (fill, tag) = compare_fill(mark, cx);
+            element
+                .bg(fill)
+                .child(div().debug_selector(move || format!("{kind}-{index}-compare-{tag}")))
+        }
+        None => element,
+    }
 }
 
 #[derive(Clone)]
@@ -328,6 +357,7 @@ pub fn details_row(
         .flex()
         .items_center()
         .text_sm()
+        .map(|row| with_compare(row, "row", index, item.mark, cx))
         .when(item.selected, |row| row.bg(theme.list_active))
         .hover(|row| row.bg(theme.list_hover))
         .children(first.map(|(text, width)| {
@@ -482,6 +512,7 @@ pub fn grid_row(
             .flex()
             .rounded(theme.radius)
             .text_xs()
+            .map(|c| with_compare(c, "cell", index, item.mark, cx))
             .when(item.selected, |c| c.bg(theme.list_active))
             .when(item.dimmed, |c| c.opacity(HIDDEN_ALPHA))
             .hover(|c| c.bg(theme.list_hover))
@@ -579,6 +610,7 @@ pub fn content_row(
         .text_sm()
         .border_b_1()
         .border_color(theme.border)
+        .map(|row| with_compare(row, "row", index, item.mark, cx))
         .when(item.selected, |row| row.bg(theme.list_active))
         .when(item.dimmed, |row| row.opacity(HIDDEN_ALPHA))
         .hover(|row| row.bg(theme.list_hover))

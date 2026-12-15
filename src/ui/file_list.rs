@@ -334,6 +334,10 @@ impl FileListView {
         self.rebuild_compare_rows();
     }
 
+    pub fn compare_mark(&self, index: usize) -> Option<Mark> {
+        self.compare_rows.get(index).copied().flatten()
+    }
+
     /// 비교 중이면 (한쪽에만, 다름) 개수 (FR-79)
     pub fn compare_counts(&self) -> Option<(usize, usize)> {
         self.compare.as_ref().map(|marks| marks.counts())

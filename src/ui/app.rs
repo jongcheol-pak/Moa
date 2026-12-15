@@ -47,7 +47,6 @@ use windows::Win32::Foundation::RPC_E_CHANGED_MODE;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
 
 mod autosave;
-#[allow(dead_code)]
 mod compare;
 #[allow(dead_code)]
 mod remote;
@@ -970,6 +969,7 @@ impl ExplorerApp {
                         .push(crate::fs::undo::entry_for_created(&path, stamp));
                 }
             }
+            view.sync_compare(repaint);
         }
         if self.preview.is_open() {
             let target = self
@@ -1377,6 +1377,17 @@ impl ExplorerApp {
             Command::ToggleSidebar => self.toggle_sidebar(),
             Command::QuickOpen => self.open_quick_open(),
             Command::TogglePreview => self.preview.toggle(),
+            Command::CompareWith(other) => {
+                let view = self.ensure_active_view();
+                let me = target.unwrap_or(view.active);
+                view.start_compare(me, other);
+            }
+            Command::CompareOff => self.ensure_active_view().stop_compare(),
+            Command::SelectCompareOnly => {
+                if let Some(panel) = self.command_panel_mut(target) {
+                    panel.select_compare_only();
+                }
+            }
             Command::MoveSelection { down, extend } => {
                 if let Some(panel) = self.command_panel_mut(target) {
                     panel.move_selection(down, extend);

@@ -1044,6 +1044,7 @@ impl MoaWindow {
                 );
                 (image, fit)
             });
+            let mark = panel.list().compare_mark(index);
             let row = if details {
                 panel.details_row(index, &kinds, &mut wanted)
             } else {
@@ -1085,6 +1086,7 @@ impl MoaWindow {
                 selected: row.selected,
                 dimmed: row.hidden,
                 drag,
+                mark,
             })
         };
         let mut out = Vec::new();
@@ -1169,7 +1171,7 @@ impl MoaWindow {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let entity = cx.entity().downgrade();
-        let Some((address, tree_on, tree_tip, mode, sort, len, message, summary, area)) =
+        let Some((address, tree_on, tree_tip, mode, sort, len, message, summary, area, compare)) =
             self.app.view_mut().panel(id).map(|panel| {
                 (
                     panel.address_view(),
@@ -1181,6 +1183,9 @@ impl MoaWindow {
                     panel.status_message().to_owned(),
                     panel.status_summary(),
                     panel.list_area(),
+                    panel.compare_counts().map(|(only, differs)| {
+                        crate::i18n::dynamic::compare_summary(only, differs)
+                    }),
                 )
             })
         else {
@@ -1353,6 +1358,7 @@ impl MoaWindow {
                     tree_tip,
                     view: mode,
                     message: message.into(),
+                    compare: compare.map(SharedString::from),
                     summary: summary.into(),
                 },
                 on_status,
@@ -1445,6 +1451,18 @@ impl MoaWindow {
                 Some((*id, sources, panel.active_tab()))
             })
             .collect();
+        let pair = view.compare_pair();
+        let locals: Vec<(PanelId, String)> = rows
+            .iter()
+            .filter_map(|(id, sources, active_tab)| {
+                let path = sources.get(*active_tab)?.local_path()?;
+                let name = path
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| path.display().to_string());
+                Some((*id, name))
+            })
+            .collect();
         let entity = cx.entity().downgrade();
         let mut panes = Vec::new();
         let rects: Vec<(PanelId, LayoutRect)> = computed.panes.clone();
@@ -1495,8 +1513,10 @@ impl MoaWindow {
                     },
                 )
             };
-            let menu_state =
-                crate::ui::menu::PanelMenuState::for_tab(rects.len(), sources.get(active_tab));
+            let menu_state = crate::ui::menu::PanelMenuState {
+                compare: crate::ui::splitter::compare_menu(id, &locals, pair),
+                ..crate::ui::menu::PanelMenuState::for_tab(rects.len(), sources.get(active_tab))
+            };
             let on_drop: crate::ui::view::tabs::OnTabDrop = {
                 let entity = entity.clone();
                 Rc::new(move |tab, drag, window, cx| {
@@ -4464,6 +4484,165 @@ mod tests {
         cx.run_until_parked();
         assert!(cx.debug_bounds("palette").is_none(), "Esc 로 닫히지 않았다");
         assert!(palette_chosen(&view, cx).is_empty(), "Esc 인데 골랐다");
+    }
+
+    fn compare_pair_on<'a>(
+        cx: &'a mut TestAppContext,
+        tag: &str,
+    ) -> (
+        Entity<MoaWindow>,
+        &'a mut VisualTestContext,
+        TempTree,
+        TempTree,
+    ) {
+        let left = TempTree::new(&format!("{tag}-l"), &["same.txt", "left-only.txt"]);
+        let right = TempTree::new(&format!("{tag}-r"), &["same.txt"]);
+        std::fs::write(left.0.join("diff.txt"), b"abc").expect("시험 파일");
+        std::fs::write(right.0.join("diff.txt"), b"abcde").expect("시험 파일");
+        let (view, cx) = open_at(cx, &left.0, ViewMode::Details);
+        split_at(&view, cx, &right.0);
+        click(cx, "panel-menu-0");
+        click(cx, "panel-menu-item-compare");
+        assert!(
+            wait_until(&view, cx, |this| {
+                this.app
+                    .view_mut()
+                    .panel(PanelId(0))
+                    .is_some_and(|panel| panel.compare_counts().is_some())
+            }),
+            "비교 표시가 서지 않았다"
+        );
+        (view, cx, left, right)
+    }
+
+    fn row_index(view: &Entity<MoaWindow>, cx: &mut VisualTestContext, name: &str) -> usize {
+        view.update(cx, |this, _| {
+            let list = this.app.view_mut().panel(PanelId(0))?.list();
+            (0..list.len()).find(|&index| {
+                list.row_view(index, &[crate::ui::list_details::ColumnKind::Name])
+                    .is_some_and(|row| row.cells.first().is_some_and(|cell| cell == name))
+            })
+        })
+        .unwrap_or_else(|| panic!("{name} 줄이 없다"))
+    }
+
+    #[gpui::test]
+    fn 비교_강조는_자세히_보기_행에_칠해진다(cx: &mut TestAppContext) {
+        let (view, cx, _l, _r) = compare_pair_on(cx, "cmp-details");
+        let only = row_index(&view, cx, "left-only.txt");
+        let diff = row_index(&view, cx, "diff.txt");
+        let same = row_index(&view, cx, "same.txt");
+        assert!(
+            cx.debug_bounds(leak(format!("row-{only}-compare-only")))
+                .is_some(),
+            "한쪽에만 있는 행이 칠해지지 않았다"
+        );
+        assert!(
+            cx.debug_bounds(leak(format!("row-{diff}-compare-diff")))
+                .is_some(),
+            "다른 행이 칠해지지 않았다"
+        );
+        assert!(
+            cx.debug_bounds(leak(format!("row-{same}-compare-only")))
+                .is_none()
+        );
+        assert!(
+            cx.debug_bounds(leak(format!("row-{same}-compare-diff")))
+                .is_none()
+        );
+    }
+
+    #[gpui::test]
+    fn 비교_강조는_격자_칸에_칠해진다(cx: &mut TestAppContext) {
+        let (view, cx, _l, _r) = compare_pair_on(cx, "cmp-grid");
+        view.update(cx, |this, cx| {
+            if let Some(panel) = this.app.view_mut().panel_mut(PanelId(0)) {
+                panel.list_mut().set_view_mode(ViewMode::LargeIcons);
+            }
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let only = row_index(&view, cx, "left-only.txt");
+        let diff = row_index(&view, cx, "diff.txt");
+        assert!(
+            cx.debug_bounds(leak(format!("cell-{only}-compare-only")))
+                .is_some(),
+            "한쪽에만 있는 칸이 칠해지지 않았다"
+        );
+        assert!(
+            cx.debug_bounds(leak(format!("cell-{diff}-compare-diff")))
+                .is_some(),
+            "다른 칸이 칠해지지 않았다"
+        );
+    }
+
+    #[gpui::test]
+    fn 비교_중이면_상태_줄에_요약이_선다(cx: &mut TestAppContext) {
+        let (_view, cx, _l, _r) = compare_pair_on(cx, "cmp-status");
+        assert!(
+            cx.debug_bounds("status-compare-0").is_some(),
+            "왼쪽 상태 줄에 비교 요약이 없다"
+        );
+        assert!(cx.debug_bounds("status-compare-1").is_some());
+    }
+
+    #[gpui::test]
+    fn 비교가_켜지면_한쪽에만_있는_것_선택이_선다(cx: &mut TestAppContext) {
+        let (view, cx, _l, _r) = compare_pair_on(cx, "cmp-select");
+        click(cx, "panel-menu-0");
+        assert!(
+            cx.debug_bounds("panel-menu-item-compare-checked").is_some(),
+            "켜진 비교 줄에 체크가 없다"
+        );
+        click(cx, "panel-menu-item-compare-only");
+        let picked = view.update(cx, |this, _| {
+            this.app
+                .view_mut()
+                .panel(PanelId(0))
+                .map(|panel| panel.list().selected_paths())
+                .unwrap_or_default()
+        });
+        assert_eq!(picked, vec![_l.0.join("left-only.txt")]);
+    }
+
+    #[gpui::test]
+    fn 비교_줄은_후보가_없으면_흐리다(cx: &mut TestAppContext) {
+        let (_, cx) = open(cx);
+        click(cx, "panel-menu-0");
+        assert!(
+            cx.debug_bounds("panel-menu-item-compare-disabled")
+                .is_some()
+        );
+    }
+
+    #[gpui::test]
+    fn 비교_줄은_후보가_여럿이면_하위_메뉴다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("cmp-pick", &["a.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        cx.simulate_keystrokes("ctrl-alt-right");
+        cx.run_until_parked();
+        cx.simulate_keystrokes("ctrl-alt-right");
+        cx.run_until_parked();
+        assert_eq!(panel_count(&view, cx), 3);
+        click(cx, "panel-menu-0");
+        assert!(
+            cx.debug_bounds("panel-menu-item-compare").is_none(),
+            "후보가 여럿인데 바로 켜는 줄이다"
+        );
+        let refresh = cx
+            .debug_bounds("panel-menu-item-refresh")
+            .expect("새로 고침 줄");
+        let next = cx
+            .debug_bounds("panel-menu-item-new-file")
+            .expect("새 파일 줄");
+        let gap = next.top() - refresh.bottom();
+        let below = point(refresh.center().x, refresh.bottom() + gap * 0.3);
+        cx.simulate_mouse_move(below, None, Modifiers::none());
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds("panel-menu-compare-1").is_some(),
+            "하위 메뉴에 후보 패널이 없다"
+        );
     }
 
     #[gpui::test]

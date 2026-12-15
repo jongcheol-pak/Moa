@@ -1,7 +1,7 @@
-use crate::ui::menu::{Command, PanelMenuState, SplitTo};
+use crate::ui::menu::{Command, CompareMenu, PanelMenuState, SplitTo};
 use crate::ui::tabs::TabAction;
 use crate::ui::view::file_list::RowDrag;
-use crate::ui::view::popup::menu_item;
+use crate::ui::view::popup::{menu_item, menu_row};
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
@@ -21,7 +21,76 @@ pub struct TabHandlers {
     pub on_drop: OnTabDrop,
 }
 
-fn panel_menu(mut menu: PopupMenu, state: &PanelMenuState, on: &OnCommand) -> PopupMenu {
+fn compare_rows(
+    mut menu: PopupMenu,
+    compare: &CompareMenu,
+    on: &OnCommand,
+    window: &mut Window,
+    cx: &mut gpui::Context<PopupMenu>,
+) -> PopupMenu {
+    let label = crate::i18n::menu_compare();
+    match compare {
+        CompareMenu::Pick(candidates) => {
+            let candidates = candidates.clone();
+            let on = on.clone();
+            menu = menu.submenu(label, window, cx, move |mut sub, _, _| {
+                for (panel, name) in &candidates {
+                    let on = on.clone();
+                    let panel = *panel;
+                    sub = sub.item(menu_item(
+                        format!("panel-menu-compare-{}", panel.0),
+                        name.clone(),
+                        "",
+                        true,
+                        move |_, window, cx| on(Command::CompareWith(panel), window, cx),
+                    ));
+                }
+                sub
+            });
+        }
+        CompareMenu::On => {
+            let off = on.clone();
+            menu = menu.item(menu_row(
+                "panel-menu-item-compare".to_owned(),
+                label,
+                true,
+                move |_, window, cx| off(Command::CompareOff, window, cx),
+            ));
+            let pick = on.clone();
+            menu = menu.item(menu_item(
+                "panel-menu-item-compare-only".to_owned(),
+                crate::i18n::menu_compare_select_only(),
+                "",
+                true,
+                move |_, window, cx| pick(Command::SelectCompareOnly, window, cx),
+            ));
+        }
+        CompareMenu::With(_) | CompareMenu::Unavailable => {
+            let command = compare.direct_command();
+            let on = on.clone();
+            menu = menu.item(menu_item(
+                "panel-menu-item-compare".to_owned(),
+                label,
+                "",
+                command.is_some(),
+                move |_, window, cx| {
+                    if let Some(command) = command {
+                        on(command, window, cx)
+                    }
+                },
+            ));
+        }
+    }
+    menu
+}
+
+fn panel_menu(
+    mut menu: PopupMenu,
+    state: &PanelMenuState,
+    on: &OnCommand,
+    window: &mut Window,
+    cx: &mut gpui::Context<PopupMenu>,
+) -> PopupMenu {
     let item = |menu: PopupMenu,
                 key: &str,
                 label: &'static str,
@@ -74,6 +143,7 @@ fn panel_menu(mut menu: PopupMenu, state: &PanelMenuState, on: &OnCommand) -> Po
         true,
         Command::Refresh,
     );
+    menu = compare_rows(menu, &state.compare, on, window, cx);
     menu = menu.separator();
     menu = item(
         menu,
@@ -242,8 +312,8 @@ pub fn tab_strip(
                         .xsmall()
                         .icon(IconName::Ellipsis)
                         .tooltip(crate::i18n::tabs_menu())
-                        .dropdown_menu(move |menu, _, _| {
-                            panel_menu(menu, &menu_state, &on_command)
+                        .dropdown_menu(move |menu, window, cx| {
+                            panel_menu(menu, &menu_state, &on_command, window, cx)
                         }),
                 ),
         )
