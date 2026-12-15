@@ -33,6 +33,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+mod dock;
 mod remote;
 mod site_manager;
 
@@ -102,6 +103,7 @@ pub struct MoaWindow {
     preview_drag: Option<(f32, f32)>,
     remote: remote::RemoteUi,
     site_ui: site_manager::SiteManagerUi,
+    dock_ui: dock::DockUi,
     _wake: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
@@ -164,6 +166,7 @@ impl MoaWindow {
             palette_input: None,
             remote: remote::RemoteUi::default(),
             site_ui: site_manager::SiteManagerUi::default(),
+            dock_ui: dock::DockUi::default(),
             preview_drag: None,
             _wake: wake,
             _subscriptions: vec![bounds, quit, closed],
@@ -463,6 +466,9 @@ impl MoaWindow {
     }
 
     fn on_drag(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
+        if self.dock_drag(event, cx) {
+            return;
+        }
         if let Some((start_x, start_width)) = self.preview_drag {
             if event.pressed_button != Some(MouseButton::Left) {
                 self.preview_drag = None;
@@ -1810,11 +1816,19 @@ impl Render for MoaWindow {
                     .child(panes),
             )
             .children(preview);
-        let notice = self.app.notice(now).map(|(text, left)| {
+        if let Some((_, left)) = self.app.notice(now) {
             self.repaint
                 .request_after(Duration::from_secs_f64(left.max(0.0)));
-            SharedString::from(text.to_owned())
-        });
+        }
+        if let Some(text) = self.app.take_clipboard() {
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+        }
+        let status = crate::ui::view::status_bar::app_status_bar(
+            self.app.app_status(now),
+            self.dock_handler(cx),
+            cx,
+        );
+        let dock = self.dock_section(window, cx);
         let on_menu: crate::ui::view::shell_menu::OnMenu = {
             let entity = entity.clone();
             Rc::new(move |pick, top, _, cx| {
@@ -1835,21 +1849,6 @@ impl Render for MoaWindow {
             layer
         });
         let theme = cx.theme();
-        let notice = notice.map(|text| {
-            div()
-                .debug_selector(|| "notice-line".into())
-                .flex_none()
-                .h(px(24.0))
-                .px_3()
-                .flex()
-                .items_center()
-                .border_t_1()
-                .border_color(theme.border)
-                .bg(theme.secondary)
-                .text_sm()
-                .text_color(theme.muted_foreground)
-                .child(text)
-        });
         div()
             .size_full()
             .relative()
@@ -1909,7 +1908,8 @@ impl Render for MoaWindow {
             ))
             .children(shell_notice)
             .child(body)
-            .children(notice)
+            .children(dock)
+            .child(status)
             .children(menu)
             .children(self.remote_menu_overlay(window, cx))
             .children(dialogs)

@@ -24,26 +24,25 @@ use std::collections::HashSet;
 // ── 시각 토큰 (원본 `:272-292`) ──
 /// 연결별 탭 행 (`:272`)
 pub const SITE_ROW_HEIGHT: f32 = 28.0;
-const SITE_ROW_PAD_X: f32 = 4.0;
-const SITE_TAB_GAP: f32 = 2.0;
-const SITE_TAB_PAD_X: f32 = 12.0;
-const SITE_TAB_INNER_GAP: f32 = 7.0;
-const SITE_DOT: f32 = 6.0;
+pub(crate) const SITE_ROW_PAD_X: f32 = 4.0;
+pub(crate) const SITE_TAB_GAP: f32 = 2.0;
+pub(crate) const SITE_TAB_PAD_X: f32 = 12.0;
+pub(crate) const SITE_TAB_INNER_GAP: f32 = 7.0;
+pub(crate) const SITE_DOT: f32 = 6.0;
 /// 활성 탭 아래 강조 띠
-const SITE_TAB_EDGE: f32 = 2.0;
+pub(crate) const SITE_TAB_EDGE: f32 = 2.0;
 /// 머리글·항목 행 (`:279`·`:283`)
-const HEADER_HEIGHT: f32 = 22.0;
-const ROW_HEIGHT: f32 = 24.0;
-const CELL_PAD_X: f32 = 6.0;
-const FONT_PX: f32 = 13.0;
+pub(crate) const HEADER_HEIGHT: f32 = 22.0;
+pub(crate) const ROW_HEIGHT: f32 = 24.0;
+pub(crate) const CELL_PAD_X: f32 = 6.0;
 /// 빈 표 안내가 머리글 아래에서 떨어지는 거리
-const EMPTY_HINT_TOP: f32 = 24.0;
+pub(crate) const EMPTY_HINT_TOP: f32 = 24.0;
 /// 진행 막대 (`:290`)
-const BAR_WIDTH: f32 = 110.0;
-const BAR_HEIGHT: f32 = 6.0;
+pub(crate) const BAR_WIDTH: f32 = 110.0;
+pub(crate) const BAR_HEIGHT: f32 = 6.0;
 /// 열 경계 드래그 핸들 폭 — 경계 중심에서 좌우로 절반씩.
 /// `list_details::HANDLE_WIDTH`는 private이라 같은 값을 여기 둔다
-const HANDLE_WIDTH: f32 = 6.0;
+pub(crate) const HANDLE_WIDTH: f32 = 6.0;
 
 /// 큐 표의 열 한 종류 (FR-36).
 ///
@@ -298,7 +297,7 @@ pub fn row_menu_items(states: &[TransferState], has_retryable_in_view: bool) -> 
 }
 
 /// 얼룩 규칙 — 원본은 **거른 뒤의 자리 번호**(0부터)가 홀수인 행을 칠한다 (`:721`)
-fn stripe(index: usize) -> bool {
+pub(crate) fn stripe(index: usize) -> bool {
     !index.is_multiple_of(2)
 }
 
@@ -369,6 +368,172 @@ pub fn format_speed(bytes_per_sec: u64) -> String {
     } else {
         format!("{bytes_per_sec} B/s")
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QueueTone {
+    Plain,
+    Muted,
+    Accent,
+    Ok,
+    Error,
+}
+
+pub fn state_text(item: &TransferItem, retry_limit: u32) -> (String, QueueTone) {
+    let retry = if item.attempts > 0 && item.state.is_pending() {
+        format!(
+            " · {}",
+            crate::i18n::dynamic::transfer_retrying(item.attempts, retry_limit)
+        )
+    } else {
+        String::new()
+    };
+    match &item.state {
+        TransferState::Wait => (
+            format!("{}{retry}", crate::i18n::queue_state_pending()),
+            QueueTone::Muted,
+        ),
+        TransferState::Active { speed, .. } => {
+            let speed = if *speed > 0 {
+                format!(" · {}", format_speed(*speed))
+            } else {
+                String::new()
+            };
+            (
+                format!("{}{speed}{retry}", crate::i18n::queue_state_active()),
+                QueueTone::Accent,
+            )
+        }
+        TransferState::Done => (crate::i18n::queue_state_done().to_owned(), QueueTone::Ok),
+        TransferState::Error { message } => (message.clone(), QueueTone::Error),
+        TransferState::Cancelled => (
+            crate::i18n::queue_state_cancelled().to_owned(),
+            QueueTone::Muted,
+        ),
+    }
+}
+
+pub fn reason_text(state: &TransferState) -> (String, QueueTone) {
+    match state {
+        TransferState::Error { message } => (message.clone(), QueueTone::Error),
+        TransferState::Cancelled => (
+            crate::i18n::queue_reason_user_cancelled().to_owned(),
+            QueueTone::Muted,
+        ),
+        _ => (String::new(), QueueTone::Error),
+    }
+}
+
+pub fn bar_tone(state: &TransferState) -> QueueTone {
+    match state {
+        TransferState::Error { .. } => QueueTone::Error,
+        TransferState::Done => QueueTone::Ok,
+        _ => QueueTone::Accent,
+    }
+}
+
+pub fn site_dot_tone(failed: &[SiteId], site: SiteId) -> QueueTone {
+    if failed.contains(&site) {
+        QueueTone::Error
+    } else {
+        QueueTone::Ok
+    }
+}
+
+pub fn select_rows(
+    selection: &HashSet<TransferId>,
+    anchor: Option<TransferId>,
+    items: &[&TransferItem],
+    index: usize,
+    (ctrl, shift): (bool, bool),
+) -> (HashSet<TransferId>, Option<TransferId>) {
+    let Some(clicked) = items.get(index).map(|item| item.id) else {
+        return (selection.clone(), anchor);
+    };
+    let anchor_index = anchor.and_then(|id| items.iter().position(|item| item.id == id));
+    if shift && let Some(from) = anchor_index {
+        let (lo, hi) = if from <= index {
+            (from, index)
+        } else {
+            (index, from)
+        };
+        return (items[lo..=hi].iter().map(|item| item.id).collect(), anchor);
+    }
+    let mut next = selection.clone();
+    if ctrl {
+        if !next.remove(&clicked) {
+            next.insert(clicked);
+        }
+    } else {
+        next.clear();
+        next.insert(clicked);
+    }
+    (next, Some(clicked))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SiteTab {
+    pub site: Option<SiteId>,
+    pub label: String,
+    pub dot: Option<QueueTone>,
+}
+
+pub struct SiteTabInput<'a> {
+    pub queue: &'a crate::remote::queue::TransferQueue,
+    pub filter: QueueFilter,
+    pub sites: &'a SiteStore,
+    pub failed: &'a [SiteId],
+    pub connected: &'a [SiteId],
+    pub show_counts: bool,
+}
+
+pub fn site_tabs(input: &SiteTabInput<'_>) -> Vec<SiteTab> {
+    let members = input.queue.counts_by_site(QueueFilter::All);
+    let counts = input.queue.counts_by_site(input.filter);
+    let mut order: Vec<SiteId> = input
+        .sites
+        .sites()
+        .iter()
+        .map(|record| record.id)
+        .filter(|id| members.contains_key(id) || input.connected.contains(id))
+        .collect();
+    let mut extra: Vec<SiteId> = members
+        .keys()
+        .copied()
+        .chain(input.connected.iter().copied())
+        .filter(|id| !order.contains(id))
+        .collect();
+    extra.sort();
+    extra.dedup();
+    order.append(&mut extra);
+    let label = |name: &str, count: usize| {
+        if input.show_counts {
+            format!("{name} ({count})")
+        } else {
+            name.to_owned()
+        }
+    };
+    std::iter::once(SiteTab {
+        site: None,
+        label: label(
+            crate::i18n::queue_filter_all(),
+            input.queue.count(input.filter),
+        ),
+        dot: None,
+    })
+    .chain(order.into_iter().map(|id| {
+        let name = input
+            .sites
+            .get(id)
+            .map(|record| record.name.clone())
+            .unwrap_or_else(|| crate::i18n::dynamic::queue_site_fallback(id.0));
+        SiteTab {
+            site: Some(id),
+            label: label(&name, counts.get(&id).copied().unwrap_or(0)),
+            dot: Some(site_dot_tone(input.failed, id)),
+        }
+    }))
+    .collect()
 }
 
 /// 지금 화면에 보일 항목들 — 필터와 연결별 탭을 함께 적용한다.
@@ -672,7 +837,7 @@ impl QueueColumns {
     /// 실제로 그릴 폭. 합이 표 폭보다 좁으면 **마지막 열만 늘려** 오른쪽 빈틈을 없앤다.
     /// 늘리는 것은 표시뿐이며 저장 폭은 그대로다 — 창 크기를 바꿀 때마다 사용자가 정한
     /// 폭이 덮어써지면 안 된다
-    fn effective(&self, filter: QueueFilter, total: f32) -> Vec<f32> {
+    pub(crate) fn effective(&self, filter: QueueFilter, total: f32) -> Vec<f32> {
         let tab = self.tab(filter);
         let mut widths: Vec<f32> = tab
             .visible()
@@ -692,7 +857,7 @@ impl QueueColumns {
     ///
     /// `slot`은 **화면상 자리**다(숨긴 열을 뺀 차례). 마지막 열의 오른쪽에는 핸들이 없어
     /// 그 열의 저장 폭은 여기서 바뀌지 않는다
-    fn apply_drag(&mut self, filter: QueueFilter, slot: usize, delta: f32) {
+    pub(crate) fn apply_drag(&mut self, filter: QueueFilter, slot: usize, delta: f32) {
         let Some(kind) = self.visible(filter).get(slot).copied() else {
             return;
         };
@@ -717,31 +882,11 @@ fn restore_widths(filter: QueueFilter, saved: &[f32]) -> TabColumns {
 }
 
 /// 그 x가 몇 번째 열 위인가 — 차례 드래그의 놓을 자리 판정
-fn slot_at_x(offsets: &[f32], widths: &[f32], x: f32) -> Option<usize> {
+pub(crate) fn slot_at_x(offsets: &[f32], widths: &[f32], x: f32) -> Option<usize> {
     offsets.iter().enumerate().position(|(slot, &start)| {
         let width = widths.get(slot).copied().unwrap_or_default();
         x >= start && x < start + width
     })
-}
-
-/// 행을 그릴 때 **행마다 달라지지 않는 것들** — 열 구성·폭·사이트 이름·오늘 판정.
-///
-/// 인자로 늘어놓으면 여덟이 되어 무엇이 무엇인지 부르는 자리에서 알아보기 어렵다
-struct RowContext<'a> {
-    kinds: &'a [QueueColumnKind],
-    widths: &'a [f32],
-    sites: &'a SiteStore,
-    /// 지금 고른 전송들 — **읽기만 한다**. 행이 자기 배경을 칠할지 정하는 데 쓰고,
-    /// 고치는 것은 `show_queue` 한 자리다
-    selection: &'a HashSet<TransferId>,
-    /// 지금 보이는 목록 — `effective_selection`이 조작 대상의 **차례**를 여기서 가져온다
-    items: &'a [&'a TransferItem],
-    /// 지금 로컬 시각 — 시간 열이 「오늘인가」를 가리는 데 쓴다. 시계를 읽지 못했으면 `None`
-    today: Option<LocalTime>,
-    /// 보이는 목록에 실패가 있는가 — 우클릭 메뉴의 `전체 다시 시도` 유무를 가른다
-    has_retryable_in_view: bool,
-    /// 설정된 자동 재시도 상한 — 상태 열의 `재시도 2/3`에서 뒤 숫자다 (FR-37)
-    retry_limit: u32,
 }
 
 #[cfg(test)]
@@ -750,7 +895,6 @@ mod tests {
     use crate::remote::connection::TransferDirection;
     use crate::remote::queue::TransferQueue;
     use crate::remote::types::RemotePath;
-    use crate::ui::dock::DockState;
     use std::path::PathBuf;
 
     #[test]
@@ -1357,13 +1501,6 @@ mod tests {
         assert!(visible_items(&queue, QueueFilter::All, None).is_empty());
     }
 
-    fn 큐_상태() -> DockState {
-        DockState {
-            panel: Some(crate::ui::dock::DockPanel::Queue),
-            ..DockState::default()
-        }
-    }
-
     #[test]
     fn 사라진_항목은_선택에서_빠진다() {
         // Acceptance ⑤ — `✕`(끝난 항목 지우기)·사이트 삭제로 항목이 없어지면 죈다.
@@ -1535,5 +1672,159 @@ mod tests {
         assert_eq!(crate::i18n::queue_cancel(), "전송 취소");
         assert_eq!(crate::i18n::queue_remove(), "삭제");
         assert_eq!(crate::i18n::queue_remove_all(), "전체 삭제");
+    }
+
+    fn 한_항목(state: TransferState) -> TransferItem {
+        let mut queue = TransferQueue::new();
+        let id = queue.enqueue(
+            SiteId(1),
+            TransferDirection::Upload,
+            PathBuf::from(r"C:\a.txt"),
+            RemotePath::new("/a.txt"),
+            100,
+        );
+        queue.update(id, state);
+        queue.get(id).expect("항목").clone()
+    }
+
+    #[test]
+    fn 상태_문구와_색이_상태별로_갈린다() {
+        let _guard =
+            crate::i18n::LanguageGuard::lock(crate::app::settings::LanguageSetting::Korean);
+        assert_eq!(
+            state_text(&한_항목(TransferState::Wait), 3),
+            ("대기 중".to_owned(), QueueTone::Muted)
+        );
+        assert_eq!(
+            state_text(
+                &한_항목(TransferState::Active {
+                    sent: 10,
+                    speed: 13_002_342,
+                }),
+                3
+            ),
+            ("전송 중 · 12.4 MB/s".to_owned(), QueueTone::Accent)
+        );
+        assert_eq!(
+            state_text(&한_항목(TransferState::Active { sent: 0, speed: 0 }), 3).0,
+            "전송 중"
+        );
+        assert_eq!(
+            state_text(&한_항목(TransferState::Done), 3),
+            ("완료".to_owned(), QueueTone::Ok)
+        );
+        assert_eq!(
+            state_text(
+                &한_항목(TransferState::Error {
+                    message: "550 권한 거부".to_owned(),
+                }),
+                3
+            ),
+            ("550 권한 거부".to_owned(), QueueTone::Error)
+        );
+    }
+
+    #[test]
+    fn 자동_재시도로_다시_도는_항목은_회차를_보인다() {
+        let _guard =
+            crate::i18n::LanguageGuard::lock(crate::app::settings::LanguageSetting::Korean);
+        let mut queue = TransferQueue::new();
+        let id = queue.enqueue(
+            SiteId(1),
+            TransferDirection::Upload,
+            PathBuf::from(r"C:\a.txt"),
+            RemotePath::new("/a.txt"),
+            100,
+        );
+        queue.update(
+            id,
+            TransferState::Error {
+                message: "550 실패".to_owned(),
+            },
+        );
+        assert!(queue.retry_automatically(id, 3, 0.0));
+        let item = queue.get(id).expect("항목").clone();
+        assert_eq!(state_text(&item, 3).0, "대기 중 · 재시도 1/3");
+        queue.update(id, TransferState::Active { sent: 0, speed: 0 });
+        let item = queue.get(id).expect("항목").clone();
+        assert_eq!(state_text(&item, 3).0, "전송 중 · 재시도 1/3");
+        queue.update(id, TransferState::Done);
+        let item = queue.get(id).expect("항목").clone();
+        assert_eq!(state_text(&item, 3).0, "완료");
+    }
+
+    #[test]
+    fn 진행_막대_색이_상태별로_갈린다() {
+        assert_eq!(bar_tone(&TransferState::Wait), QueueTone::Accent);
+        assert_eq!(bar_tone(&TransferState::Done), QueueTone::Ok);
+        assert_eq!(
+            bar_tone(&TransferState::Error {
+                message: String::new()
+            }),
+            QueueTone::Error
+        );
+    }
+
+    #[test]
+    fn 연결별_탭의_점은_실패한_사이트만_빨강이다() {
+        assert_eq!(site_dot_tone(&[SiteId(1)], SiteId(1)), QueueTone::Error);
+        assert_eq!(site_dot_tone(&[SiteId(1)], SiteId(2)), QueueTone::Ok);
+        assert_eq!(site_dot_tone(&[], SiteId(1)), QueueTone::Ok);
+    }
+
+    #[test]
+    fn 클릭은_단독_ctrl은_토글_shift는_범위다() {
+        let (queue, _, _, _) = queue_with_two_sites();
+        let items = visible_items(&queue, QueueFilter::All, None);
+        let ids: Vec<TransferId> = items.iter().map(|item| item.id).collect();
+        let 빈것 = HashSet::new();
+        let one = |id| std::iter::once(id).collect::<HashSet<_>>();
+
+        let (단독, 기준) = select_rows(&빈것, None, &items, 1, (false, false));
+        assert_eq!(단독, one(ids[1]));
+        assert_eq!(기준, Some(ids[1]));
+
+        let (더한것, _) = select_rows(&단독, 기준, &items, 3, (true, false));
+        assert_eq!(더한것.len(), 2);
+        assert!(더한것.contains(&ids[1]) && 더한것.contains(&ids[3]));
+        let (뺀것, _) = select_rows(&더한것, Some(ids[3]), &items, 1, (true, false));
+        assert_eq!(뺀것, one(ids[3]));
+
+        let (범위, 기준그대로) = select_rows(&단독, Some(ids[1]), &items, 3, (false, true));
+        assert_eq!(범위.len(), 3, "1~3 세 줄이 잡혀야 한다");
+        assert!(범위.contains(&ids[1]) && 범위.contains(&ids[2]) && 범위.contains(&ids[3]));
+        assert_eq!(
+            기준그대로,
+            Some(ids[1]),
+            "범위 선택은 기준점을 옮기지 않는다"
+        );
+
+        let (기준없음, _) = select_rows(&빈것, None, &items, 2, (false, true));
+        assert_eq!(기준없음, one(ids[2]));
+    }
+
+    #[test]
+    fn 이유_열은_취소를_사용자_취소로_적는다() {
+        let _guard =
+            crate::i18n::LanguageGuard::lock(crate::app::settings::LanguageSetting::Korean);
+        let (취소, 취소색) = reason_text(&TransferState::Cancelled);
+        assert_eq!(취소, "사용자 취소");
+        let (실패, 실패색) = reason_text(&TransferState::Error {
+            message: "550 권한 거부".to_owned(),
+        });
+        assert_eq!(실패, "550 권한 거부", "서버가 준 사유는 그대로 적는다");
+        assert_ne!(취소색, 실패색, "같은 탭에 섞이므로 색으로 갈린다");
+        assert_eq!(
+            reason_text(&TransferState::Done).0,
+            "",
+            "사유가 없는 상태는 빈칸이다"
+        );
+    }
+
+    #[test]
+    fn 상태_열은_취소를_취소됨으로_적는다() {
+        let _guard =
+            crate::i18n::LanguageGuard::lock(crate::app::settings::LanguageSetting::Korean);
+        assert_eq!(state_text(&취소된_항목(), 3).0, "취소됨");
     }
 }

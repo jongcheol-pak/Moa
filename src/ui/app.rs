@@ -48,6 +48,7 @@ use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUn
 
 mod autosave;
 mod compare;
+mod dock;
 #[cfg(any(test, debug_assertions))]
 mod fake_remote;
 #[allow(dead_code)]
@@ -58,6 +59,7 @@ mod transfer_conflict;
 #[allow(dead_code)]
 mod update;
 
+pub use dock::{AppStatus, DockEvent, DockStrip, QueueCell, QueueMenuRow, QueueRowView};
 #[cfg(debug_assertions)]
 pub use fake_remote::fake_remote_requested;
 pub use remote::RemoteDialogView;
@@ -1818,7 +1820,6 @@ impl ExplorerApp {
     }
 
     /// 도크 탭 스트립의 조작 (인벤토리 #33·#34)
-    #[allow(dead_code)]
     fn apply_dock_action(&mut self, action: DockAction) {
         match action {
             DockAction::TogglePause => {
@@ -1837,7 +1838,6 @@ impl ExplorerApp {
     ///
     /// **복사본에도 비밀번호는 없다** — 가리기는 로그가 버퍼에 들어가기 전에 이미 끝났다
     /// (D14·T5). 여기서 다시 가리지 않는 것은 두 벌이 되면 한쪽만 고쳐질 수 있어서다
-    #[allow(dead_code)]
     fn copy_log(&mut self) {
         let Some(text) = self
             .log_connection()
@@ -1859,7 +1859,6 @@ impl ExplorerApp {
     ///
     /// `…All`의 대상은 **지금 보고 있는 목록**이다 — 화면이 그린 범위가 아니라 거른 목록
     /// 전량이며, 그 계산을 여기서 하는 이유는 `ui::queue_panel`이 큐를 고치지 않기 때문이다
-    #[allow(dead_code)]
     fn apply_queue_action(&mut self, action: QueueAction) {
         match action {
             // 실패·취소를 대기로 되돌리면 다음 `start_ready`가 다시 건다.
@@ -1901,7 +1900,6 @@ impl ExplorerApp {
     ///
     /// 화면과 **같은 함수**로 거른다 — 다른 식으로 다시 세면 눈에 보이는 것과 지워지는 것이
     /// 어긋난다
-    #[allow(dead_code)]
     fn visible_transfer_ids(&self) -> Vec<crate::remote::connection::TransferId> {
         queue_panel::visible_items(&self.queue, self.dock.filter, self.dock.site)
             .into_iter()

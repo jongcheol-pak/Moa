@@ -18,14 +18,9 @@ pub const DOCK_HEIGHT: f32 = 268.0;
 const GRID_MIN_HEIGHT: f32 = 120.0;
 /// 탭 스트립 — 호출부가 본문 자리를 계산할 때 함께 쓴다
 pub const STRIP_HEIGHT: f32 = 28.0;
-const STRIP_PAD_RIGHT: f32 = 6.0;
-const TAB_PAD_X: f32 = 14.0;
-const TAB_FONT_PX: f32 = 13.0;
-/// 우측 아이콘 버튼
-const ICON_SIZE: f32 = 26.0;
-const ICON_FONT_PX: f32 = 13.0;
-/// 닫기(`▼`)만 한 단계 크다 (`:270`)
-const CLOSE_FONT_PX: f32 = 14.0;
+pub(crate) const STRIP_PAD_RIGHT: f32 = 6.0;
+pub(crate) const TAB_PAD_X: f32 = 14.0;
+pub(crate) const ICON_SIZE: f32 = 26.0;
 
 /// 도크가 지금 보이는 화면 — **둘은 같은 자리를 배타로 쓴다** (D19)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,11 +57,8 @@ pub struct DockState {
     pub queue_anchor: Option<TransferId>,
 }
 
-/// 세션 파일에 적히는 키 — 열거형 이름이 바뀌어도 저장 형식은 그대로여야 한다
-/// 필터 탭 묶음과 로그 탭 사이의 구분선이 차지하는 폭
-const TAB_DIVIDER_GAP: f32 = 13.0;
-/// 그 선이 스트립 위아래에서 물러서는 거리 — 끝까지 그으면 탭 경계처럼 보인다
-const TAB_DIVIDER_INSET: f32 = 7.0;
+pub(crate) const TAB_DIVIDER_GAP: f32 = 13.0;
+pub(crate) const TAB_DIVIDER_INSET: f32 = 7.0;
 
 const FILTER_ALL: &str = "all";
 const FILTER_DONE: &str = "done";
@@ -271,6 +263,16 @@ mod tests {
         assert_eq!(STRIP_HEIGHT, 28.0);
         assert_eq!(ICON_SIZE, 26.0);
         assert_eq!(TAB_PAD_X, 14.0);
+    }
+
+    #[test]
+    fn 탭_문구는_인벤토리_원문_그대로다() {
+        let _guard =
+            crate::i18n::LanguageGuard::lock(crate::app::settings::LanguageSetting::Korean);
+        assert_eq!(crate::i18n::dock_queue(), "전송 큐");
+        assert_eq!(crate::i18n::dock_log(), "서버 로그");
+        assert_eq!(crate::i18n::dock_success(), "성공");
+        assert_eq!(crate::i18n::dock_failed(), "실패");
     }
 
     #[test]

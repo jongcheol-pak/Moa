@@ -9,7 +9,6 @@ pub mod app;
 pub mod app_icon;
 pub mod bulk_rename_dialog;
 pub mod dialog;
-#[allow(dead_code)]
 pub mod dock;
 pub mod drag_preview;
 pub mod file_list;
@@ -29,7 +28,6 @@ pub mod menu;
 pub mod palette;
 pub mod panel;
 pub mod preview;
-#[allow(dead_code)]
 pub mod queue_panel;
 #[allow(dead_code)]
 pub mod remote_menu;

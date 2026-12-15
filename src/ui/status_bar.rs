@@ -11,29 +11,23 @@
 //!
 //! 항목을 슬롯 목록으로 일반화하지 않는다(plan 비추상화 선언) — 다섯이 고정이고 조건이 제각각이라
 //! 목록으로 만들면 조건이 자료구조 속으로 숨는다.
+use crate::remote::connection::TransferDirection;
 use crate::remote::queue::TransferQueue;
 use crate::ui::queue_panel::format_speed;
 
 // ── 시각 토큰 (원본 `:320-332`) ──
 /// 줄 높이·좌우 여백·항목 사이 간격
 pub const HEIGHT: f32 = 30.0;
-#[allow(dead_code)]
-const PAD_X: f32 = 10.0;
-#[allow(dead_code)]
-const GAP: f32 = 14.0;
+pub(crate) const PAD_X: f32 = 10.0;
+pub(crate) const GAP: f32 = 14.0;
 /// 전체 진행 막대 (`:323`)
-#[allow(dead_code)]
-const BAR_WIDTH: f32 = 240.0;
-#[allow(dead_code)]
-const BAR_HEIGHT: f32 = 6.0;
+pub(crate) const BAR_WIDTH: f32 = 240.0;
+pub(crate) const BAR_HEIGHT: f32 = 6.0;
 /// 실패 알약 (`:329`)
-#[allow(dead_code)]
-const PILL_HEIGHT: f32 = 20.0;
-#[allow(dead_code)]
-const PILL_PAD_X: f32 = 8.0;
+pub(crate) const PILL_HEIGHT: f32 = 20.0;
+pub(crate) const PILL_PAD_X: f32 = 8.0;
 /// 상태 점 지름 — 알약·연결 상태가 함께 쓴다
-#[allow(dead_code)]
-const DOT: f32 = 7.0;
+pub(crate) const DOT: f32 = 7.0;
 /// 사용자가 상태 표시줄에서 고른 것 — 지금은 큐 토글 하나뿐이다.
 ///
 /// 열거형으로 남겨 둔다: 이 줄이 도크를 여는 문이라 나중에 다른 화면이 붙을 자리다
@@ -71,6 +65,62 @@ pub fn format_duration(secs: u64) -> String {
         format!("{hours:02}:{minutes:02}:{seconds:02}")
     } else {
         format!("{minutes:02}:{seconds:02}")
+    }
+}
+
+pub fn format_current(queue: &TransferQueue) -> Option<(TransferDirection, String)> {
+    let item = queue.items().iter().find(|item| item.state.is_active())?;
+    let name = item
+        .local
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| item.remote.as_str().to_owned());
+    let text = match item.progress() {
+        Some(ratio) => format!("{name} — {}%", (ratio * 100.0).round() as u32),
+        None => match &item.state {
+            crate::remote::queue::TransferState::Active { sent, .. } => {
+                format!("{name} — {}", crate::ui::queue_panel::format_size(*sent))
+            }
+            _ => name,
+        },
+    };
+    Some((item.direction, text))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StatusTone {
+    Plain,
+    Muted,
+    Error,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StatusMessage {
+    pub text: String,
+    pub tone: StatusTone,
+    pub direction: Option<TransferDirection>,
+}
+
+pub fn status_message(view: &StatusView<'_>) -> StatusMessage {
+    if let Some(notice) = view.notice {
+        return StatusMessage {
+            text: notice.to_owned(),
+            tone: StatusTone::Error,
+            direction: None,
+        };
+    }
+    if view.expanding > 0 {
+        return StatusMessage {
+            text: crate::i18n::status_expanding().to_owned(),
+            tone: StatusTone::Muted,
+            direction: None,
+        };
+    }
+    let current = format_current(view.queue);
+    StatusMessage {
+        direction: current.as_ref().map(|(direction, _)| *direction),
+        text: current.map(|(_, text)| text).unwrap_or_default(),
+        tone: StatusTone::Plain,
     }
 }
 
@@ -171,5 +221,87 @@ mod tests {
         assert_eq!(format_duration(41), "00:41");
         assert_eq!(format_duration(605), "10:05");
         assert_eq!(format_duration(3661), "01:01:01");
+    }
+
+    #[test]
+    fn 지금_옮기는_파일은_하나만_보인다() {
+        assert_eq!(format_current(&TransferQueue::new()), None);
+        let queue = queue_with(&[
+            TransferState::Active {
+                sent: 620,
+                speed: 100,
+            },
+            TransferState::Active {
+                sent: 100,
+                speed: 100,
+            },
+        ]);
+        assert_eq!(
+            format_current(&queue),
+            Some((TransferDirection::Upload, "app.bundle0.js — 62%".to_owned()))
+        );
+    }
+
+    #[test]
+    fn 실패_사유가_있으면_진행_문구_대신_그것이_보인다() {
+        let queue = queue_with(&[TransferState::Active { sent: 50, speed: 0 }]);
+        let plain = StatusView {
+            queue: &queue,
+            expanding: 0,
+            notice: None,
+        };
+        let message = status_message(&plain);
+        assert_eq!(message.tone, StatusTone::Plain);
+        assert_eq!(message.direction, Some(TransferDirection::Upload));
+        assert!(
+            message.text.contains("app.bundle0.js"),
+            "진행 문구: {}",
+            message.text
+        );
+
+        let notice =
+            "권한 바꾸기 실패 — 서버가 'SITE CHMOD'을(를) 지원하지 않습니다 — 500 Unknown command";
+        let failed = StatusView {
+            queue: &queue,
+            expanding: 0,
+            notice: Some(notice),
+        };
+        let message = status_message(&failed);
+        assert_eq!(
+            message.text, notice,
+            "전송이 도는 중에도 실패 사유가 먼저다"
+        );
+        assert_eq!(
+            message.tone,
+            StatusTone::Error,
+            "실패인지 색으로도 구분돼야 한다"
+        );
+        assert_eq!(message.direction, None);
+    }
+
+    #[test]
+    fn 펼치는_중에는_그_사실을_먼저_알린다() {
+        let _guard =
+            crate::i18n::LanguageGuard::lock(crate::app::settings::LanguageSetting::Korean);
+        let queue = TransferQueue::new();
+        let view = StatusView {
+            queue: &queue,
+            expanding: 3,
+            notice: None,
+        };
+        let message = status_message(&view);
+        assert_eq!(message.text, "펼치는 중…", "건수는 묶음 수라 적지 않는다");
+        assert_eq!(message.tone, StatusTone::Muted);
+        let done = StatusView {
+            expanding: 0,
+            ..view
+        };
+        assert_eq!(status_message(&done).text, "");
+        let failed = StatusView {
+            queue: &queue,
+            expanding: 3,
+            notice: Some("삭제 실패 — 550"),
+        };
+        assert_eq!(status_message(&failed).text, "삭제 실패 — 550");
     }
 }
