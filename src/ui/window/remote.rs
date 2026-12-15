@@ -1430,6 +1430,26 @@ mod tests {
     }
 
     #[gpui::test]
+    fn 로컬_메뉴의_올리기_줄이_큐에_넣는다(cx: &mut TestAppContext) {
+        let local = Scratch::new("menu-up", &["up.txt"]);
+        let (view, cx) = open(cx);
+        let (left, _) = connect_beside_local(&view, cx, &local.0);
+        view.update(cx, |this, _| {
+            this.app
+                .set_menu_worker(crate::fs::shell_menu_worker::ShellMenuWorker::spawn(0))
+        });
+        let at = row_center(&view, cx, left, "up.txt");
+        open_menu_on(cx, &view, at);
+        let upload = cx
+            .debug_bounds("shell-menu-virtual-Upload")
+            .expect("올리기 묶음 줄");
+        cx.simulate_mouse_move(upload.center(), None, Modifiers::none());
+        cx.run_until_parked();
+        click(cx, "shell-submenu-upload-0");
+        assert!(wait_until(&view, cx, |this| this.app.queue_len() > 0));
+    }
+
+    #[gpui::test]
     fn 탐색기에서_원격_패널로_떨군_경로는_올리기로_큐에_든다(
         cx: &mut TestAppContext,
     ) {
@@ -1488,15 +1508,10 @@ mod tests {
                 fingerprint: "SHA256:가짜".to_owned(),
             })
         });
-        assert!(wait_until(&view, cx, |_| true));
-        for _ in 0..100 {
-            view.update(cx, |_, cx| cx.notify());
-            cx.run_until_parked();
-            if cx.debug_bounds("hostkey").is_some() {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
+        assert!(wait_until(&view, cx, |this| this
+            .app
+            .hostkey_question()
+            .is_some()));
         assert!(
             cx.debug_bounds("hostkey-fingerprint").is_some(),
             "지문 대화가 뜨지 않았다"
@@ -1517,14 +1532,10 @@ mod tests {
                 fingerprint: "SHA256:가짜".to_owned(),
             })
         });
-        for _ in 0..100 {
-            view.update(cx, |_, cx| cx.notify());
-            cx.run_until_parked();
-            if cx.debug_bounds("hostkey").is_some() {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
+        assert!(wait_until(&view, cx, |this| this
+            .app
+            .hostkey_question()
+            .is_some()));
         click(cx, "hostkey-button-1");
         assert_eq!(
             worker.join().ok(),

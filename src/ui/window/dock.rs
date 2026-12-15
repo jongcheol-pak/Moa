@@ -275,7 +275,7 @@ impl MoaWindow {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{click, drag_to, leak, open};
+    use super::super::tests::{click, drag_to, leak, open, open_with};
     use super::*;
     use crate::remote::connection::TransferId;
     use crate::remote::queue::{QueueFilter, TransferState};
@@ -385,7 +385,13 @@ mod tests {
 
     #[gpui::test]
     fn 저장된_세션이_있어도_도크는_닫힌_채_시작한다(cx: &mut TestAppContext) {
-        let (_view, cx) = open(cx);
+        let session = {
+            let (view, first) = open(cx);
+            click(first, "status-queue-toggle");
+            assert!(first.debug_bounds("dock").is_some(), "도크를 열지 못했다");
+            view.read_with(first, |this, _| this.app.collect_session())
+        };
+        let (_view, cx) = open_with(cx, Some(session));
         assert!(cx.debug_bounds("dock").is_none(), "도크가 열린 채 떴다");
         assert!(cx.debug_bounds("status-caret-closed").is_some());
     }

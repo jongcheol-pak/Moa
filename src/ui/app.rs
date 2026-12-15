@@ -1620,7 +1620,7 @@ impl ExplorerApp {
     }
 
     /// 지금 상태를 세션으로 모은다 (종료 시 저장)
-    fn collect_session(&self) -> Session {
+    pub(crate) fn collect_session(&self) -> Session {
         let workspaces: Vec<WorkspaceState> = self
             .workspaces
             .items()

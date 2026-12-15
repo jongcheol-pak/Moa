@@ -2017,10 +2017,17 @@ mod tests {
     use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, point};
 
     pub(super) fn open(cx: &mut TestAppContext) -> (Entity<MoaWindow>, &mut VisualTestContext) {
+        open_with(cx, None)
+    }
+
+    pub(super) fn open_with(
+        cx: &mut TestAppContext,
+        session: Option<crate::app::settings::Session>,
+    ) -> (Entity<MoaWindow>, &mut VisualTestContext) {
         cx.update(gpui_component::init);
         let (repaint, _) = wake_channel();
         let (_, wake) = wake_channel();
-        let app = ExplorerApp::new(ComStatus::Failed, None, false, &repaint);
+        let app = ExplorerApp::new(ComStatus::Failed, session, false, &repaint);
         let slot = std::rc::Rc::new(std::cell::RefCell::new(None));
         let (_root, cx) = cx.add_window_view({
             let slot = slot.clone();
