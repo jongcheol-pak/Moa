@@ -125,7 +125,7 @@ mod tests {
         ui_sources(&ui_dir, &mut 소스);
         let mut 발견 = Vec::new();
         for path in 소스 {
-            if path == 자기 || path == ui_dir.join("dialog").join("egui_view.rs") {
+            if path == 자기 {
                 continue;
             }
             let source = std::fs::read_to_string(&path).expect("소스를 읽지 못했다");

@@ -105,7 +105,7 @@ pub struct IconCache {
     himl_by_size: HashMap<IconSize, HIMAGELIST>,
     icon_by_ext: HashMap<String, i32>,
     type_by_ext: HashMap<String, String>,
-    /// 드라이브·특수 폴더·트리 줄의 경로별 아이콘 — `icon_index_for_path`가 채운다
+    /// 드라이브 줄의 경로별 아이콘 — `icon_index_for_path`가 채운다
     icon_by_path: HashMap<String, i32>,
     /// exe·lnk·ico 파일의 고유 아이콘과 **그것을 물은 내용의 도장** — 워커가 채운다.
     ///
@@ -374,13 +374,6 @@ impl IconCache {
         self.path_requests
     }
 
-    /// **경로로 직접 물어 얻는** 아이콘 인덱스 — 드라이브·특수 폴더가 각자의 아이콘을 갖는다.
-    ///
-    /// `icon_index`를 쓰지 않는 이유는 그 함수가 `is_dir`을 먼저 걸러 **폴더든 드라이브든 같은
-    /// 일반 폴더 아이콘**을 주기 때문이다. 탐색기처럼 보이려면 셸에 그 경로를 그대로 물어야 한다.
-    ///
-    /// `SHGFI_USEFILEATTRIBUTES`를 **주지 않는다** — 그 플래그는 "디스크를 보지 말고 속성만으로
-    /// 판단하라"는 뜻이라 드라이브 종류가 사라진다. 대신 실제 조회라 느릴 수 있어 경로별로 캐시한다
     /// 트리 하위 폴더의 아이콘 — 워커가 셸에 물은 값이 오기 전에는 일반 폴더 아이콘이다.
     /// 화면 스레드에서 셸을 부르지 않는다 (conventions 2026-09-28)
     pub fn folder_icon_index(&mut self, path: &str) -> i32 {
@@ -391,6 +384,13 @@ impl IconCache {
         self.dir_icon
     }
 
+    /// **경로로 직접 물어 얻는** 아이콘 인덱스 — 드라이브·특수 폴더가 각자의 아이콘을 갖는다.
+    ///
+    /// `icon_index`를 쓰지 않는 이유는 그 함수가 `is_dir`을 먼저 걸러 **폴더든 드라이브든 같은
+    /// 일반 폴더 아이콘**을 주기 때문이다. 탐색기처럼 보이려면 셸에 그 경로를 그대로 물어야 한다.
+    ///
+    /// `SHGFI_USEFILEATTRIBUTES`를 **주지 않는다** — 그 플래그는 "디스크를 보지 말고 속성만으로
+    /// 판단하라"는 뜻이라 드라이브 종류가 사라진다. 대신 실제 조회라 느릴 수 있어 경로별로 캐시한다
     pub fn icon_index_for_path(&mut self, path: &str) -> i32 {
         if let Some(&idx) = self.icon_by_path.get(path) {
             return idx;
@@ -496,7 +496,7 @@ fn system_image_list(size: IconSize) -> Option<HIMAGELIST> {
 /// 실제 경로로 아이콘 인덱스를 묻는다 — 실패하면 `None`.
 ///
 /// 디스크를 읽는 조회라 느릴 수 있다(처음 보는 exe 10~93ms, 끊긴 네트워크 경로는 초 단위).
-/// **셸 잠금을 여기서 잡는다** — 부르는 쪽은 `icon_index_for_path`(UI 스레드의 드라이브·트리 줄)와
+/// **셸 잠금을 여기서 잡는다** — 부르는 쪽은 `icon_index_for_path`(드라이브 워커의 드라이브 줄)와
 /// 경로별 아이콘 워커 둘이고, 둘 다 잠금을 쥐지 않은 채 부른다
 fn lookup_by_path(path: &str) -> Option<i32> {
     let mut info = SHFILEINFOW::default();

@@ -69,7 +69,7 @@ windows = { version = "0.62.2", features = [
 # `windows::core::implement` 매크로가 만들어 내는 코드가 `windows_core::` 경로를 그대로 쓴다 —
 # 그 이름이 crate 루트에 있어야 하므로 전이 의존성을 **명시로 올린다**(FR-61의 `IDropSource` 구현).
 # `windows` crate가 이미 같은 버전을 링크하고 있어 패키지 집합이 그대로라 라이선스 자산은 다시
-# 만들 필요가 없다 — `image`를 명시로 올렸을 때와 같은 판단이다
+# 만들 필요가 없다
 windows-core = "0.62.2"
 
 gpui-component = "0.13.0"
@@ -82,11 +82,10 @@ raw-window-handle = "0.6"
 # 정보 화면의 앱 아이콘 (FR-58) — `assets/app_icon_256.png`를 읽어 **표시할 물리 크기로
 # CPU에서 줄인 뒤** 텍스처로 올린다. GPU 선형 필터는 인접 네 텍셀만 보므로 크게 줄이면
 # 가장자리가 자글거린다. 생성기(`examples/gen_app_icon.rs`)도 같은 크레이트를 쓴다.
-#
 image = { version = "0.25", default-features = false, features = ["png"] }
 # 일괄 이름 바꾸기의 정규식 방식 (FR-73 — `app::bulk_rename`). suppaftp → lazy-regex 가 이미 같은
 # 판을 링크하고 있어(`cargo tree -i regex`) 패키지 집합은 그대로다 — 전이 의존에 기대지 않으려고
-# 명시로 올린다(`image`와 같은 판단)
+# 명시로 올린다
 regex = "1.13.1"
 # zip 안 읽기 전용 탐색·끌어 풀기 (FR-78 — `fs::zip_archive`). **읽기와 deflate 만** 켠다:
 # 기본 기능은 aes·bzip2·zstd·xz 를 끌어오고, `deflate` 기능도 압축 쓰기용 zopfli 와 zlib-rs 를
