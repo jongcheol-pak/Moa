@@ -214,7 +214,7 @@ impl MoaWindow {
         cx.notify();
     }
 
-    fn on_key(&mut self, event: &KeyDownEvent, window: &Window, cx: &mut Context<Self>) {
+    fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.rename.is_some() || !self.focus.is_focused(window) {
             return;
         }
@@ -226,14 +226,30 @@ impl MoaWindow {
         modifiers.ctrl = keystroke.modifiers.control;
         modifiers.shift = keystroke.modifiers.shift;
         modifiers.alt = keystroke.modifiers.alt;
+        if key == Key::F2
+            && modifiers == Modifiers::NONE
+            && self.app.key_owner() == KeyOwner::Sidebar
+        {
+            cx.stop_propagation();
+            let index = self.app.workspace_list().active_index();
+            self.begin_rename(index, window, cx);
+            return;
+        }
         let Some(command) = crate::ui::menu::shortcut_command(modifiers, key, self.app.key_owner())
         else {
             return;
         };
+        cx.stop_propagation();
         let area = self.area();
         self.app.apply_command(command, None, area, &self.repaint);
-        cx.stop_propagation();
         cx.notify();
+    }
+
+    fn cancel_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.rename.take().is_some() {
+            window.focus(&self.focus, cx);
+            cx.notify();
+        }
     }
 
     fn on_nav(&mut self, back: bool, cx: &mut Context<Self>) {
@@ -1002,6 +1018,11 @@ impl Render for MoaWindow {
             .on_mouse_move(
                 cx.listener(|this, event: &MouseMoveEvent, _, cx| this.on_drag(event, cx)),
             )
+            .on_action(
+                cx.listener(|this, _: &gpui_component::input::Escape, window, cx| {
+                    this.cancel_rename(window, cx)
+                }),
+            )
             .on_mouse_up(
                 MouseButton::Left,
                 cx.listener(|this, _, _, _| {
@@ -1182,6 +1203,83 @@ mod tests {
         assert_eq!(
             view.read_with(cx, |this, _| this.app.workspace_list().active_index()),
             0
+        );
+    }
+
+    fn workspace_name(
+        view: &Entity<MoaWindow>,
+        cx: &mut VisualTestContext,
+        index: usize,
+    ) -> String {
+        view.read_with(cx, |this, _| {
+            this.app.workspace_list().items()[index].name.clone()
+        })
+    }
+
+    fn renaming(view: &Entity<MoaWindow>, cx: &mut VisualTestContext) -> bool {
+        view.read_with(cx, |this, _| this.rename.is_some())
+    }
+
+    #[gpui::test]
+    fn 키를_가지면_f2로_이름_편집이_열린다(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        click(cx, "workspace-0");
+        assert!(!renaming(&view, cx));
+        cx.simulate_keystrokes("f2");
+        cx.run_until_parked();
+        assert!(
+            renaming(&view, cx),
+            "사이드바가 키를 쥐었는데 F2 가 이름 편집을 열지 않았다"
+        );
+    }
+
+    #[gpui::test]
+    fn 키를_갖지_않으면_f2로_이름_편집이_열리지_않는다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("f2-list", &["a.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        click(cx, "row-1");
+        cx.simulate_keystrokes("f2");
+        cx.run_until_parked();
+        assert!(
+            !renaming(&view, cx),
+            "파일 목록이 키를 쥐었는데 워크스페이스 이름 편집이 열렸다"
+        );
+    }
+
+    #[gpui::test]
+    fn 이름_편집은_esc로_취소된다(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        let before = workspace_name(&view, cx, 0);
+        let at = cx
+            .debug_bounds("workspace-0")
+            .expect("워크스페이스 줄")
+            .center();
+        cx.simulate_event(gpui::MouseDownEvent {
+            button: MouseButton::Left,
+            position: at,
+            modifiers: Modifiers::none(),
+            click_count: 2,
+            first_mouse: false,
+        });
+        cx.simulate_event(gpui::MouseUpEvent {
+            button: MouseButton::Left,
+            position: at,
+            modifiers: Modifiers::none(),
+            click_count: 2,
+        });
+        cx.run_until_parked();
+        assert!(
+            renaming(&view, cx),
+            "두 번 눌러도 이름 편집이 열리지 않았다"
+        );
+        cx.simulate_input("바뀐이름");
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(!renaming(&view, cx), "Esc 뒤에도 이름 편집이 열려 있다");
+        assert_eq!(
+            workspace_name(&view, cx, 0),
+            before,
+            "Esc 가 이름을 확정했다"
         );
     }
 
