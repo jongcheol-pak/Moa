@@ -173,7 +173,13 @@ impl MoaWindow {
                 cx.notify();
             }
         });
-        input.update(cx, |state, cx| state.focus(window, cx));
+        input.update(cx, |state, cx| {
+            state.set_cursor_position(
+                gpui_component::input::Position::new(0, u32::MAX),
+                window,
+                cx,
+            )
+        });
         self.rename = Some((index, input, subscription));
         cx.notify();
     }
@@ -1280,6 +1286,23 @@ mod tests {
             workspace_name(&view, cx, 0),
             before,
             "Esc 가 이름을 확정했다"
+        );
+    }
+
+    #[gpui::test]
+    fn 이름_편집은_커서를_이름_끝에_두고_연다(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        let before = workspace_name(&view, cx, 0);
+        click(cx, "workspace-0");
+        cx.simulate_keystrokes("f2");
+        cx.run_until_parked();
+        cx.simulate_input("XYZ");
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert_eq!(
+            workspace_name(&view, cx, 0),
+            format!("{before}XYZ"),
+            "입력이 이름 끝이 아닌 자리에 들어갔다"
         );
     }
 
