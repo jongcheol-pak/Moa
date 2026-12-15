@@ -1,7 +1,8 @@
 use crate::ui::list_common::HIDDEN_ALPHA;
 use gpui::{
-    AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderImage,
-    SharedString, StatefulInteractiveElement, Styled, Window, div, img, prelude::FluentBuilder, px,
+    AnyElement, App, AppContext, ElementId, InteractiveElement, IntoElement, ParentElement,
+    RenderImage, SharedString, StatefulInteractiveElement, Styled, Window, div, img,
+    prelude::FluentBuilder, px,
 };
 use gpui_component::menu::ContextMenuExt;
 use gpui_component::{ActiveTheme, Icon, IconName, Sizable};
@@ -27,6 +28,13 @@ pub struct TreeRow {
     pub chosen: bool,
     pub kind: TreeRowKind,
     pub menu: TreeMenu,
+    pub reorder: Option<usize>,
+}
+
+#[derive(Clone)]
+pub struct FavDrag {
+    pub from: usize,
+    pub label: SharedString,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,12 +57,21 @@ pub enum TreeEvent {
     Toggle(PathBuf),
     Choose(PathBuf),
     Favorite(crate::app::favorites::FavoriteAction),
+    InsertHover(usize),
+    Reorder(usize),
 }
 
 pub type OnTree = Rc<dyn Fn(TreeEvent, &mut Window, &mut App)>;
 
 /// 폴더 트리 (FR-9·FR-56) — 즐겨찾기·드라이브·펼친 하위 폴더를 한 열로 잇는다
-pub fn tree(panel: u32, rows: Vec<TreeRow>, on: OnTree, cx: &App) -> AnyElement {
+pub fn tree(
+    panel: u32,
+    rows: Vec<TreeRow>,
+    insert_at: Option<usize>,
+    on: OnTree,
+    cx: &App,
+) -> AnyElement {
+    let last_user = rows.iter().filter_map(|row| row.reorder).max();
     let theme = cx.theme();
     let has_favorites = rows
         .iter()
@@ -85,7 +102,12 @@ pub fn tree(panel: u32, rows: Vec<TreeRow>, on: OnTree, cx: &App) -> AnyElement 
                     .into_any_element(),
             );
         }
-        items.push(tree_row(panel, index, row, &on, cx));
+        let line = row.reorder.and_then(|user| match insert_at {
+            Some(slot) if slot == user => Some(true),
+            Some(slot) if slot == user + 1 && Some(user) == last_user => Some(false),
+            _ => None,
+        });
+        items.push(tree_row(panel, index, row, line, &on, cx));
     }
     div()
         .id(ElementId::Name(format!("tree-scroll-{panel}").into()))
@@ -104,8 +126,26 @@ pub fn tree(panel: u32, rows: Vec<TreeRow>, on: OnTree, cx: &App) -> AnyElement 
         .into_any_element()
 }
 
-fn tree_row(panel: u32, index: usize, row: TreeRow, on: &OnTree, cx: &App) -> AnyElement {
+fn tree_row(
+    panel: u32,
+    index: usize,
+    row: TreeRow,
+    insert_line: Option<bool>,
+    on: &OnTree,
+    cx: &App,
+) -> AnyElement {
     let theme = cx.theme();
+    let reorder = row.reorder.map(|user| {
+        (
+            user,
+            FavDrag {
+                from: user,
+                label: row.label.clone(),
+            },
+            on.clone(),
+            on.clone(),
+        )
+    });
     let toggle = on.clone();
     let choose = on.clone();
     let toggle_path = row.path.clone();
@@ -144,10 +184,48 @@ fn tree_row(panel: u32, index: usize, row: TreeRow, on: &OnTree, cx: &App) -> An
         .items_center()
         .gap_1()
         .text_sm()
+        .relative()
         .rounded(theme.radius)
         .when(row.chosen, |line| line.bg(theme.list_active))
         .hover(|line| line.bg(theme.list_hover))
         .when(missing, |line| line.opacity(HIDDEN_ALPHA))
+        .when_some(reorder, |line, (user, drag, hover, drop)| {
+            line.on_drag(drag, |drag, offset, _, cx| {
+                cx.new(|_| {
+                    crate::ui::view::file_list::DragPreview::label(drag.label.clone(), offset)
+                })
+            })
+            .on_drag_move(move |event: &gpui::DragMoveEvent<FavDrag>, window, cx| {
+                let bounds = event.bounds;
+                if !bounds.contains(&event.event.position) {
+                    return;
+                }
+                let span = [(f32::from(bounds.top()), f32::from(bounds.bottom()))];
+                let y = f32::from(event.event.position.y);
+                let slot = user + crate::ui::tree::insert_index_at(y, &span);
+                hover(TreeEvent::InsertHover(slot), window, cx);
+            })
+            .on_drop(move |drag: &FavDrag, window, cx| {
+                drop(TreeEvent::Reorder(drag.from), window, cx)
+            })
+        })
+        .when_some(insert_line, |row, top| {
+            row.child(
+                div()
+                    .debug_selector(|| "tree-insert-line".into())
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .h(px(crate::ui::widgets::INSERT_LINE_HEIGHT))
+                    .when(top, |line| {
+                        line.top(px(-crate::ui::widgets::INSERT_LINE_HEIGHT / 2.0))
+                    })
+                    .when(!top, |line| {
+                        line.bottom(px(-crate::ui::widgets::INSERT_LINE_HEIGHT / 2.0))
+                    })
+                    .bg(theme.ring),
+            )
+        })
         .when(!missing, |line| {
             line.on_click(move |_, window, cx| {
                 choose(TreeEvent::Choose(choose_path.clone()), window, cx)

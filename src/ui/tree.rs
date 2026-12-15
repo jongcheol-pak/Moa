@@ -256,8 +256,7 @@ fn child_dirs(
 
 /// 화면 자리를 **사용자 항목 자리**로 옮긴다 — 기본 두 줄이 앞에 서 있어 둘이 어긋난다.
 /// 기본 줄이면 `None`이다(끌 수 없는 줄이라 옮길 자리도 없다)
-#[allow(dead_code)]
-fn user_index(favorites: &[FavoriteEntry], row: usize) -> Option<usize> {
+pub(crate) fn user_index(favorites: &[FavoriteEntry], row: usize) -> Option<usize> {
     if !favorites.get(row)?.removable {
         return None;
     }
@@ -276,9 +275,25 @@ pub(crate) fn display_name(path: &Path) -> String {
         .unwrap_or_else(|| path.to_string_lossy().into_owned())
 }
 
+pub(crate) fn insert_index_at(y: f32, spans: &[(f32, f32)]) -> usize {
+    spans
+        .iter()
+        .filter(|(top, bottom)| y > (top + bottom) / 2.0)
+        .count()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn 줄_가운데를_지나면_그_아래로_놓는다() {
+        let spans = [(0.0, 20.0), (20.0, 40.0), (40.0, 60.0)];
+        assert_eq!(insert_index_at(-5.0, &spans), 0, "맨 위보다 위");
+        assert_eq!(insert_index_at(5.0, &spans), 0, "첫 줄 위쪽 절반");
+        assert_eq!(insert_index_at(15.0, &spans), 1, "첫 줄 아래쪽 절반");
+        assert_eq!(insert_index_at(500.0, &spans), 3, "맨 아래보다 아래");
+    }
 
     /// 즐겨찾기 한 줄 — 화면 자리 계산만 보는 시험이 쓴다
     fn 즐겨찾기(path: &str, removable: bool) -> FavoriteEntry {

@@ -11,7 +11,7 @@ use crate::ui::shell_host::ShellHost;
 use crate::ui::sidebar::SidebarAction;
 use crate::ui::tabs::TabAction;
 use crate::ui::view::address_bar::{AddressEvent, OnAddress};
-use crate::ui::view::file_list::{HeaderEvent, ItemView, ListEvent, OnHeader, OnList};
+use crate::ui::view::file_list::{HeaderEvent, ItemView, ListEvent, OnHeader, OnList, RowDrag};
 use crate::ui::view::status_bar::{OnStatus, StatusEvent, StatusLine};
 use crate::ui::view::tabs::TabRow;
 use crate::ui::view::tree::{OnTree, TREE_WIDTH, TreeEvent, TreeMenu, TreeRow, TreeRowKind};
@@ -84,6 +84,9 @@ pub struct MoaWindow {
     list_scrolls: HashMap<(u32, u32), ListScroll>,
     icon_images: IconImages,
     menu_bounds: Vec<Bounds<Pixels>>,
+    drop_hover: Option<PanelId>,
+    fav_insert: Option<usize>,
+    ws_insert: Option<usize>,
     _wake: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
@@ -138,6 +141,9 @@ impl MoaWindow {
             list_scrolls: HashMap::new(),
             icon_images: IconImages::new(icon_wake),
             menu_bounds: Vec::new(),
+            drop_hover: None,
+            fav_insert: None,
+            ws_insert: None,
             _wake: wake,
             _subscriptions: vec![bounds, quit, closed],
         }
@@ -545,6 +551,28 @@ impl MoaWindow {
                     cx.notify();
                     return;
                 }
+                TreeEvent::InsertHover(slot) => {
+                    if self.fav_insert != Some(slot) {
+                        self.fav_insert = Some(slot);
+                        cx.notify();
+                    }
+                    return;
+                }
+                TreeEvent::Reorder(from) => {
+                    if let Some(to) = self
+                        .fav_insert
+                        .take()
+                        .and_then(|slot| crate::ui::widgets::reorder_target(from, slot))
+                    {
+                        self.app
+                            .apply_favorite(crate::app::favorites::FavoriteAction::Reorder {
+                                from,
+                                to,
+                            });
+                    }
+                    cx.notify();
+                    return;
+                }
                 TreeEvent::Toggle(path) => panel.tree_mut().toggle_local(&path, wake),
                 TreeEvent::Choose(path) => {
                     panel.tree_mut().choose_local(&path);
@@ -571,6 +599,50 @@ impl MoaWindow {
         }
         if let Some(request) = menu {
             self.app.open_shell_menu(request);
+        }
+        cx.notify();
+    }
+
+    fn on_workspace_reorder(
+        &mut self,
+        event: crate::ui::view::sidebar::ReorderEvent,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::ui::view::sidebar::ReorderEvent;
+        match event {
+            ReorderEvent::Hover(slot) if self.ws_insert != Some(slot) => {
+                self.ws_insert = Some(slot);
+            }
+            ReorderEvent::Hover(_) => return,
+            ReorderEvent::Drop(from) => {
+                if let Some(to) = self
+                    .ws_insert
+                    .take()
+                    .and_then(|slot| crate::ui::widgets::reorder_target(from, slot))
+                {
+                    self.app.handle_sidebar(SidebarAction::Reorder(from, to));
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    fn on_row_drop(
+        &mut self,
+        target: PanelId,
+        tab: Option<usize>,
+        drag: &RowDrag,
+        shift: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.drop_hover = None;
+        let view = self.app.view_mut();
+        let files = view
+            .panel(PanelId(drag.panel))
+            .map(|panel| panel.drag_from(drag.index));
+        let place = view.panel(target).and_then(|panel| panel.drop_target(tab));
+        if let (Some(files), Some(place)) = (files, place) {
+            self.app.drop_files(files, place, shift);
         }
         cx.notify();
     }
@@ -674,6 +746,10 @@ impl MoaWindow {
                     enabled: !self.app.is_favorite(&path),
                 },
             };
+            let reorder = match kind {
+                TreeRowKind::Favorite { .. } => crate::ui::tree::user_index(&favorites, row),
+                TreeRowKind::Drive { .. } | TreeRowKind::Folder => None,
+            };
             let index = icon.unwrap_or_else(|| {
                 self.app
                     .icons_mut()
@@ -689,6 +765,7 @@ impl MoaWindow {
                 chosen,
                 kind,
                 menu,
+                reorder,
             });
         }
         out
@@ -741,6 +818,11 @@ impl MoaWindow {
             .map(|edit| (edit.index, edit.input.clone()));
         let mut wanted = Vec::new();
         let mut thumbs = Vec::new();
+        let selected_count = self
+            .app
+            .view_mut()
+            .panel(id)
+            .map_or(0, |panel| panel.list().selection_len());
         let mut item = |this: &mut MoaWindow, index: usize| -> Option<ItemView> {
             let icon = this.app.resolve_row_icon(id, index);
             let panel = this.app.view_mut().panel_mut(id)?;
@@ -770,14 +852,31 @@ impl MoaWindow {
                         ))
                         .into_any_element()
                 });
+            let icon = icon.and_then(|icon| this.icon_images.get(himl, icon));
+            let name = row.cells.first().cloned().unwrap_or_default();
+            let drag = (name != "..").then(|| RowDrag {
+                panel: id.0,
+                index,
+                image: thumb
+                    .as_ref()
+                    .map(|(image, _)| image.clone())
+                    .or_else(|| icon.clone()),
+                label: name.into(),
+                count: if row.selected {
+                    selected_count.max(1)
+                } else {
+                    1
+                },
+            });
             Some(ItemView {
                 thumb,
-                icon: icon.and_then(|icon| this.icon_images.get(himl, icon)),
+                icon,
                 editor,
                 cells: row.cells.into_iter().map(SharedString::from).collect(),
                 is_dir: row.is_dir,
                 selected: row.selected,
                 dimmed: row.hidden,
+                drag,
             })
         };
         let mut out = Vec::new();
@@ -879,6 +978,7 @@ impl MoaWindow {
         else {
             return div().into_any_element();
         };
+        let drop_hover = self.drop_hover == Some(id);
         let input = self.address_input(id, &address.text, window, cx);
         let on_address: OnAddress = {
             let entity = entity.clone();
@@ -906,7 +1006,7 @@ impl MoaWindow {
         };
         let tree = tree_on.then(|| {
             let rows = self.tree_rows(id);
-            crate::ui::view::tree::tree(id.0, rows, on_tree, cx)
+            crate::ui::view::tree::tree(id.0, rows, self.fav_insert, on_tree, cx)
         });
         let list_width = rect.w as f32 - if tree_on { TREE_WIDTH } else { 0.0 };
         let cell = mode.cell_size();
@@ -1078,6 +1178,33 @@ impl MoaWindow {
                                     }
                                 },
                             ))
+                            .on_drag_move(cx.listener(
+                                move |this, event: &gpui::DragMoveEvent<RowDrag>, _, cx| {
+                                    let from = event.drag(cx).panel;
+                                    let inside = from != id.0
+                                        && event.bounds.contains(&event.event.position);
+                                    let hover = (this.drop_hover == Some(id), inside);
+                                    match hover {
+                                        (false, true) => this.drop_hover = Some(id),
+                                        (true, false) => this.drop_hover = None,
+                                        _ => return,
+                                    }
+                                    cx.notify();
+                                },
+                            ))
+                            .on_drop(cx.listener(move |this, drag: &RowDrag, window, cx| {
+                                this.on_row_drop(id, None, drag, window.modifiers().shift, cx)
+                            }))
+                            .when(drop_hover, |area| {
+                                area.child(
+                                    div()
+                                        .debug_selector(move || format!("drop-target-{}", id.0))
+                                        .absolute()
+                                        .inset_0()
+                                        .border_2()
+                                        .border_color(cx.theme().ring),
+                                )
+                            })
                             .children(header)
                             .child(list)
                             .children(hint),
@@ -1152,8 +1279,26 @@ impl MoaWindow {
             };
             let menu_state =
                 crate::ui::menu::PanelMenuState::for_tab(rects.len(), sources.get(active_tab));
+            let on_drop: crate::ui::view::tabs::OnTabDrop = {
+                let entity = entity.clone();
+                Rc::new(move |tab, drag, window, cx| {
+                    let shift = window.modifiers().shift;
+                    let _ = entity.update(cx, |this, cx| {
+                        this.on_row_drop(id, Some(tab), drag, shift, cx)
+                    });
+                })
+            };
             let strip = crate::ui::view::tabs::tab_strip(
-                id.0, tabs, active_tab, menu_state, on_tab, on_command, cx,
+                id.0,
+                tabs,
+                active_tab,
+                menu_state,
+                crate::ui::view::tabs::TabHandlers {
+                    on_tab,
+                    on_command,
+                    on_drop,
+                },
+                cx,
             );
             let background = cx.theme().background;
             let pane = div()
@@ -1166,6 +1311,7 @@ impl MoaWindow {
                     window.focus(&this.focus, cx);
                     this.app.set_key_owner(KeyOwner::FileList);
                     this.app.view_mut().set_active(id);
+                    this.app.note_pressed(id);
                     cx.notify();
                 }))
                 .child(strip)
@@ -1198,6 +1344,11 @@ impl Render for MoaWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<MoaWindow>) -> impl IntoElement {
         let now = self.started.elapsed().as_secs_f64();
         self.app.logic(now, &self.repaint);
+        if !cx.has_active_drag() {
+            self.drop_hover = None;
+            self.fav_insert = None;
+            self.ws_insert = None;
+        }
         if self.app.run_frame_modal(window.scale_factor()) {
             window.request_animation_frame();
         }
@@ -1234,14 +1385,24 @@ impl Render for MoaWindow {
                     },
                 )
             };
+            let on_reorder: crate::ui::view::sidebar::OnReorder = {
+                let entity = entity.clone();
+                Rc::new(move |event, _, cx| {
+                    let _ = entity.update(cx, |this, cx| this.on_workspace_reorder(event, cx));
+                })
+            };
             crate::ui::view::sidebar::sidebar(
                 self.app.workspace_list(),
                 self.app.sidebar_width(),
                 self.rename
                     .as_ref()
                     .map(|(index, input, _)| (*index, input.clone())),
-                on_action,
-                on_rename,
+                self.ws_insert,
+                crate::ui::view::sidebar::SidebarHandlers {
+                    on_action,
+                    on_rename,
+                    on_reorder,
+                },
                 cx,
             )
         });
@@ -3642,6 +3803,405 @@ mod tests {
         assert!(
             cx.debug_bounds("tree-menu-add").is_none(),
             "다시 펼치니 메뉴가 되살아났다"
+        );
+    }
+
+    fn split_at(
+        view: &Entity<MoaWindow>,
+        cx: &mut VisualTestContext,
+        right_dir: &std::path::Path,
+    ) -> (u32, u32) {
+        cx.simulate_keystrokes("ctrl-alt-right");
+        cx.run_until_parked();
+        let repaint = view.read_with(cx, |this, _| this.repaint.clone());
+        let (left, right) = view.update(cx, |this, _| {
+            let mut ids = this.app.view_mut().layout().panel_ids();
+            ids.sort_by_key(|id| id.0);
+            (ids[0], ids[1])
+        });
+        view.update(cx, |this, _| {
+            if let Some(panel) = this.app.view_mut().panel_mut(right) {
+                panel.navigate_to(right_dir.to_path_buf(), &repaint);
+            }
+        });
+        let text = right_dir.to_string_lossy().into_owned();
+        assert!(
+            wait_until(view, cx, |this| {
+                this.app
+                    .view_mut()
+                    .panel(right)
+                    .is_some_and(|p| !p.list().is_empty() && p.address_view().text == text)
+            }),
+            "오른쪽 패널이 시험 폴더를 읽지 못했다"
+        );
+        (left.0, right.0)
+    }
+
+    fn row_in(
+        view: &Entity<MoaWindow>,
+        cx: &mut VisualTestContext,
+        panel: u32,
+        name: &str,
+    ) -> gpui::Point<Pixels> {
+        let index = view
+            .update(cx, |this, _| {
+                let list = this.app.view_mut().panel(PanelId(panel))?.list();
+                (0..list.len()).find(|&index| {
+                    list.row_view(index, &[crate::ui::list_details::ColumnKind::Name])
+                        .is_some_and(|row| row.cells.first().is_some_and(|cell| cell == name))
+                })
+            })
+            .unwrap_or_else(|| panic!("{name} 줄이 {panel} 패널에 없다"));
+        let area = cx
+            .debug_bounds(leak(format!("list-area-{panel}")))
+            .expect("목록 자리");
+        gpui::point(
+            area.origin.x + px(60.0),
+            area.origin.y
+                + px(crate::ui::view::file_list::ROW_HEIGHT + 4.0)
+                + px(crate::ui::view::file_list::ROW_HEIGHT * (index as f32 + 0.5)),
+        )
+    }
+
+    fn drag_to(
+        cx: &mut VisualTestContext,
+        from: gpui::Point<Pixels>,
+        to: gpui::Point<Pixels>,
+        shift: bool,
+        mid: impl FnOnce(&mut VisualTestContext),
+    ) {
+        let modifiers = if shift {
+            Modifiers::shift()
+        } else {
+            Modifiers::none()
+        };
+        cx.simulate_event(gpui::MouseDownEvent {
+            button: MouseButton::Left,
+            position: from,
+            modifiers: Modifiers::none(),
+            click_count: 1,
+            first_mouse: false,
+        });
+        for step in 1..=8 {
+            let t = step as f32 / 8.0;
+            let at = gpui::point(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
+            cx.simulate_mouse_move(at, MouseButton::Left, Modifiers::none());
+        }
+        cx.run_until_parked();
+        mid(cx);
+        cx.simulate_event(gpui::ModifiersChangedEvent {
+            modifiers,
+            capslock: Default::default(),
+        });
+        cx.simulate_event(gpui::MouseUpEvent {
+            button: MouseButton::Left,
+            position: to,
+            modifiers,
+            click_count: 1,
+        });
+        cx.run_until_parked();
+    }
+
+    #[gpui::test]
+    fn 줄을_다른_패널에_끌어_놓으면_복사한다(cx: &mut TestAppContext) {
+        let left = TempTree::new("drag-copy-left", &["가.txt"]);
+        let right = TempTree::new("drag-copy-right", &[]);
+        let (view, cx) = open_at(cx, &left.0, ViewMode::Details);
+        let (l, r) = split_at(&view, cx, &right.0);
+        let from = row_in(&view, cx, l, "가.txt");
+        let to = row_in(&view, cx, r, "..");
+        drag_to(cx, from, to, false, |_| {});
+        assert!(
+            wait_for_path(&right.0.join("가.txt"), true),
+            "오른쪽 폴더로 복사되지 않았다"
+        );
+        assert!(left.0.join("가.txt").exists(), "복사인데 원본이 사라졌다");
+    }
+
+    #[gpui::test]
+    fn shift_를_들고_놓으면_옮긴다(cx: &mut TestAppContext) {
+        let left = TempTree::new("drag-move-left", &["나.txt"]);
+        let right = TempTree::new("drag-move-right", &[]);
+        let (view, cx) = open_at(cx, &left.0, ViewMode::Details);
+        let (l, r) = split_at(&view, cx, &right.0);
+        let from = row_in(&view, cx, l, "나.txt");
+        let to = row_in(&view, cx, r, "..");
+        drag_to(cx, from, to, true, |_| {});
+        assert!(
+            wait_for_path(&right.0.join("나.txt"), true),
+            "옮겨지지 않았다"
+        );
+        assert!(
+            wait_for_path(&left.0.join("나.txt"), false),
+            "옮겼는데 원본이 남았다"
+        );
+    }
+
+    #[gpui::test]
+    fn 같은_폴더에_놓으면_아무것도_하지_않는다(cx: &mut TestAppContext) {
+        let left = TempTree::new("drag-same-left", &["다.txt"]);
+        let right = TempTree::new("drag-same-right", &[]);
+        let (view, cx) = open_at(cx, &left.0, ViewMode::Details);
+        let (l, _) = split_at(&view, cx, &right.0);
+        let from = row_in(&view, cx, l, "다.txt");
+        let to = row_in(&view, cx, l, "..");
+        drag_to(cx, from, to, false, |_| {});
+        std::thread::sleep(Duration::from_millis(500));
+        let names: Vec<String> = std::fs::read_dir(&left.0)
+            .expect("시험 폴더")
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names, ["다.txt"], "같은 폴더에 놓았는데 무엇인가 생겼다");
+        assert!(
+            std::fs::read_dir(&right.0)
+                .expect("시험 폴더")
+                .next()
+                .is_none()
+        );
+    }
+
+    #[gpui::test]
+    fn 문턱을_넘기_전에는_클릭으로_처리된다(cx: &mut TestAppContext) {
+        let left = TempTree::new("drag-threshold-left", &["라.txt", "마.txt"]);
+        let right = TempTree::new("drag-threshold-right", &[]);
+        let (view, cx) = open_at(cx, &left.0, ViewMode::Details);
+        let (l, r) = split_at(&view, cx, &right.0);
+        let from = row_in(&view, cx, l, "마.txt");
+        drag_to(
+            cx,
+            from,
+            from + gpui::point(px(1.0), px(1.0)),
+            false,
+            |cx| {
+                assert!(
+                    cx.debug_bounds("drag-preview").is_none(),
+                    "문턱 안에서 끌기가 시작됐다"
+                );
+                assert!(cx.debug_bounds(leak(format!("drop-target-{r}"))).is_none());
+            },
+        );
+        assert_eq!(
+            selected_names(&view, cx),
+            ["마.txt"],
+            "클릭으로 고르지 않았다"
+        );
+    }
+
+    #[gpui::test]
+    fn 끌고_있을_때만_그_패널을_강조한다(cx: &mut TestAppContext) {
+        let left = TempTree::new("drag-hover-left", &["바.txt"]);
+        let right = TempTree::new("drag-hover-right", &[]);
+        let (view, cx) = open_at(cx, &left.0, ViewMode::Details);
+        let (l, r) = split_at(&view, cx, &right.0);
+        assert!(cx.debug_bounds(leak(format!("drop-target-{r}"))).is_none());
+        let from = row_in(&view, cx, l, "바.txt");
+        let to = row_in(&view, cx, r, "..");
+        drag_to(cx, from, to, false, |cx| {
+            assert!(
+                cx.debug_bounds(leak(format!("drop-target-{r}"))).is_some(),
+                "끄는 중인데 놓일 패널이 강조되지 않았다"
+            );
+            assert!(
+                cx.debug_bounds(leak(format!("drop-target-{l}"))).is_none(),
+                "끌어 온 패널까지 강조됐다"
+            );
+            assert!(
+                cx.debug_bounds("drag-preview").is_some(),
+                "끌기 미리보기가 없다"
+            );
+        });
+        assert!(
+            cx.debug_bounds(leak(format!("drop-target-{r}"))).is_none(),
+            "놓은 뒤에도 강조가 남았다"
+        );
+    }
+
+    #[gpui::test]
+    fn 즐겨찾기를_끌어_차례를_바꾼다(cx: &mut TestAppContext) {
+        let root = TempTree::new("fav-drag", &[]);
+        let dirs: Vec<PathBuf> = ["가", "나", "다"]
+            .iter()
+            .map(|name| {
+                let dir = root.0.join(name);
+                std::fs::create_dir_all(&dir).expect("시험 폴더");
+                dir
+            })
+            .collect();
+        let (view, cx) = open_at(cx, &root.0, ViewMode::Details);
+        tree_setup(&view, cx, &dirs, vec![drive(r"C:\", false, false)]);
+        let first = tree_index(&view, cx, &dirs[0]);
+        let last = tree_index(&view, cx, &dirs[2]);
+        let from = cx
+            .debug_bounds(leak(format!("tree-row-{first}")))
+            .expect("첫 즐겨찾기")
+            .center();
+        let target = cx
+            .debug_bounds(leak(format!("tree-row-{last}")))
+            .expect("마지막 즐겨찾기");
+        let to = gpui::point(target.center().x, target.bottom() - px(3.0));
+        drag_to(cx, from, to, false, |cx| {
+            let line = cx.debug_bounds("tree-insert-line").expect("놓일 자리 선");
+            assert!(
+                (line.center().y - target.bottom()).abs() <= px(2.0),
+                "선이 마지막 줄 아래 경계에 서지 않았다"
+            );
+        });
+        assert_eq!(
+            favorites_now(&view, cx),
+            [dirs[1].clone(), dirs[2].clone(), dirs[0].clone()]
+        );
+        assert!(
+            cx.debug_bounds("tree-insert-line").is_none(),
+            "놓은 뒤 선이 남았다"
+        );
+    }
+
+    #[gpui::test]
+    fn 놓일_자리_선은_그_줄의_경계에_선다(cx: &mut TestAppContext) {
+        let root = TempTree::new("fav-line", &[]);
+        let dirs: Vec<PathBuf> = ["라", "마"]
+            .iter()
+            .map(|name| {
+                let dir = root.0.join(name);
+                std::fs::create_dir_all(&dir).expect("시험 폴더");
+                dir
+            })
+            .collect();
+        let (view, cx) = open_at(cx, &root.0, ViewMode::Details);
+        tree_setup(&view, cx, &dirs, vec![drive(r"C:\", false, false)]);
+        let second = tree_index(&view, cx, &dirs[1]);
+        let first = tree_index(&view, cx, &dirs[0]);
+        let from = cx
+            .debug_bounds(leak(format!("tree-row-{second}")))
+            .expect("둘째")
+            .center();
+        let target = cx
+            .debug_bounds(leak(format!("tree-row-{first}")))
+            .expect("첫째");
+        let to = gpui::point(target.center().x, target.origin.y + px(3.0));
+        drag_to(cx, from, to, false, |cx| {
+            let line = cx.debug_bounds("tree-insert-line").expect("놓일 자리 선");
+            assert!(
+                (line.center().y - target.origin.y).abs() <= px(2.0),
+                "위쪽 절반이면 그 줄 위 경계에 서야 한다"
+            );
+        });
+        assert_eq!(favorites_now(&view, cx), [dirs[1].clone(), dirs[0].clone()]);
+    }
+
+    #[gpui::test]
+    fn 워크스페이스를_끌어_차례를_바꾼다(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        click(cx, "sidebar-add");
+        cx.simulate_keystrokes("enter");
+        click(cx, "sidebar-add");
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        let names = |view: &Entity<MoaWindow>, cx: &mut VisualTestContext| -> Vec<String> {
+            view.update(cx, |this, _| {
+                this.app
+                    .workspace_list()
+                    .items()
+                    .iter()
+                    .map(|item| item.name.clone())
+                    .collect()
+            })
+        };
+        let before = names(&view, cx);
+        assert_eq!(before.len(), 3);
+        let from = cx.debug_bounds("workspace-2").expect("셋째 카드").center();
+        let target = cx.debug_bounds("workspace-0").expect("첫 카드");
+        let to = gpui::point(target.center().x, target.origin.y + px(4.0));
+        drag_to(cx, from, to, false, |cx| {
+            assert!(
+                cx.debug_bounds("workspace-insert-line").is_some(),
+                "놓일 자리 선이 없다"
+            );
+        });
+        assert_eq!(
+            names(&view, cx),
+            [before[2].clone(), before[0].clone(), before[1].clone()]
+        );
+    }
+
+    #[gpui::test]
+    fn 다른_패널의_탭에_놓으면_그_탭의_폴더로_복사한다(
+        cx: &mut TestAppContext,
+    ) {
+        let left = TempTree::new("drag-tab-left", &["사.txt"]);
+        let right = TempTree::new("drag-tab-right", &[]);
+        let other = TempTree::new("drag-tab-other", &[]);
+        let (view, cx) = open_at(cx, &left.0, ViewMode::Details);
+        let (l, r) = split_at(&view, cx, &right.0);
+        let repaint = view.read_with(cx, |this, _| this.repaint.clone());
+        view.update(cx, |this, cx| {
+            if let Some(panel) = this.app.view_mut().panel_mut(PanelId(r)) {
+                panel.open_local_tab(other.0.clone(), &repaint);
+            }
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let from = row_in(&view, cx, l, "사.txt");
+        let area = cx
+            .debug_bounds(leak(format!("list-area-{r}")))
+            .expect("오른쪽 목록");
+        let tab = gpui::point(
+            area.origin.x + px(40.0),
+            area.origin.y - px(PANE_CHROME_HEIGHT - crate::ui::view::tabs::STRIP_HEIGHT / 2.0),
+        );
+        drag_to(cx, from, tab, false, |_| {});
+        assert!(
+            wait_for_path(&right.0.join("사.txt"), true),
+            "첫 탭의 폴더로 복사되지 않았다"
+        );
+        assert!(!other.0.join("사.txt").exists(), "활성 탭 폴더로 갔다");
+    }
+
+    #[gpui::test]
+    fn zip_항목을_로컬_패널에_놓으면_풀린다(cx: &mut TestAppContext) {
+        use std::io::Write;
+        let left = TempTree::new("drag-zip-left", &[]);
+        let right = TempTree::new("drag-zip-right", &[]);
+        let archive = left.0.join("자료.zip");
+        let mut writer = zip::ZipWriter::new(std::fs::File::create(&archive).expect("zip"));
+        writer
+            .start_file("안.txt", zip::write::SimpleFileOptions::default())
+            .expect("항목");
+        writer.write_all(b"zip").expect("본문");
+        writer.finish().expect("zip 닫기");
+        let (view, cx) = open_at(cx, &left.0, ViewMode::Details);
+        let (l, r) = split_at(&view, cx, &right.0);
+        let repaint = view.read_with(cx, |this, _| this.repaint.clone());
+        let index = view.update(cx, |this, _| {
+            let list = this.app.view_mut().panel(PanelId(l)).expect("왼쪽").list();
+            (0..list.len())
+                .find(|&index| {
+                    list.row_view(index, &[crate::ui::list_details::ColumnKind::Name])
+                        .is_some_and(|row| row.cells.first().is_some_and(|c| c == "자료.zip"))
+                })
+                .expect("zip 줄")
+        });
+        view.update(cx, |this, _| {
+            if let Some(panel) = this.app.view_mut().panel_mut(PanelId(l)) {
+                panel.open_row(index, &repaint);
+            }
+        });
+        assert!(
+            wait_until(&view, cx, |this| {
+                this.app.view_mut().panel(PanelId(l)).is_some_and(|p| {
+                    p.list().len() > 1 && p.address_view().text.contains("자료.zip")
+                })
+            }),
+            "zip 안으로 들어가지 못했다"
+        );
+        let from = row_in(&view, cx, l, "안.txt");
+        let to = row_in(&view, cx, r, "..");
+        drag_to(cx, from, to, false, |_| {});
+        let landed = right.0.join("안.txt");
+        assert!(
+            settle_until(&view, cx, || landed.exists()),
+            "zip 항목이 풀리지 않았다"
         );
     }
 

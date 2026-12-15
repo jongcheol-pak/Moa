@@ -1,5 +1,6 @@
 use crate::ui::menu::{Command, PanelMenuState, SplitTo};
 use crate::ui::tabs::TabAction;
+use crate::ui::view::file_list::RowDrag;
 use crate::ui::view::popup::menu_item;
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, SharedString,
@@ -12,6 +13,13 @@ use std::rc::Rc;
 
 pub type OnTab = Rc<dyn Fn(TabAction, &mut Window, &mut App)>;
 pub type OnCommand = Rc<dyn Fn(Command, &mut Window, &mut App)>;
+pub type OnTabDrop = Rc<dyn Fn(usize, &RowDrag, &mut Window, &mut App)>;
+
+pub struct TabHandlers {
+    pub on_tab: OnTab,
+    pub on_command: OnCommand,
+    pub on_drop: OnTabDrop,
+}
 
 fn panel_menu(mut menu: PopupMenu, state: &PanelMenuState, on: &OnCommand) -> PopupMenu {
     let item = |menu: PopupMenu,
@@ -116,13 +124,18 @@ pub fn tab_strip(
     tabs: Vec<TabRow>,
     active: usize,
     menu_state: PanelMenuState,
-    on_tab: OnTab,
-    on_command: OnCommand,
+    handlers: TabHandlers,
     cx: &App,
 ) -> AnyElement {
+    let TabHandlers {
+        on_tab,
+        on_command,
+        on_drop,
+    } = handlers;
     let theme = cx.theme();
     let items = tabs.into_iter().enumerate().map(|(index, tab)| {
         let switch = on_tab.clone();
+        let dropped = on_drop.clone();
         let close = on_tab.clone();
         let close_id = format!("tab-close-{index}");
         div()
@@ -143,6 +156,8 @@ pub fn tab_strip(
                 tab.text_color(theme.muted_foreground)
             })
             .on_click(move |_, window, cx| switch(TabAction::Switch(index), window, cx))
+            .drag_over::<RowDrag>(|tab, _, _, cx| tab.bg(cx.theme().accent))
+            .on_drop(move |drag: &RowDrag, window, cx| dropped(index, drag, window, cx))
             .child(
                 div()
                     .debug_selector(move || format!("tab-icon-{index}"))

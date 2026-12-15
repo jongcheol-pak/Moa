@@ -2534,14 +2534,23 @@ impl PanelState {
         self.load.hold_for_test();
     }
 
-    /// 이 목록 위에 놓인 드롭을 거둔다 (FR-38).
-    ///
-    /// 놓은 자리가 이 패널의 목록 밖이면 아무것도 가져가지 않는다 — 페이로드를 남겨 두어야
-    /// 실제로 놓인 패널이 가져간다
-    /// 이 패널에 놓으면 어디로 가는가 — zip 탭은 받지 않는다 (FR-78 — 읽기 전용)
-    #[allow(dead_code)]
-    fn drop_target(&self) -> Option<DropTarget> {
-        match &self.tabs.active().source {
+    pub(crate) fn drag_from(&self, started: usize) -> crate::ui::list_common::FileDrag {
+        let (remote_dir, source_site) = match &self.tabs.active().source {
+            TabSource::Remote { site, path, .. } => (Some(path), Some(*site)),
+            TabSource::Local(_) | TabSource::Zip { .. } => (None, None),
+        };
+        crate::ui::list_common::FileDrag {
+            items: self.list.drag_items(started, remote_dir),
+            source_site,
+        }
+    }
+
+    pub(crate) fn drop_target(&self, tab: Option<usize>) -> Option<DropTarget> {
+        let source = match tab {
+            Some(index) => &self.tabs.tabs().get(index)?.source,
+            None => &self.tabs.active().source,
+        };
+        match source {
             TabSource::Local(dir) => Some(DropTarget::Local(dir.clone())),
             TabSource::Remote { site, path, .. } => Some(DropTarget::Remote {
                 site: *site,

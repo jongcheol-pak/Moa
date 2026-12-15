@@ -13,7 +13,6 @@ pub mod bulk_rename_dialog;
 pub mod dialog;
 #[allow(dead_code)]
 pub mod dock;
-#[allow(dead_code)]
 pub mod drag_preview;
 pub mod file_list;
 #[allow(dead_code)]

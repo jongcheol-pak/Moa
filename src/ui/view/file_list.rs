@@ -6,8 +6,8 @@ use crate::ui::list_grid::{
 };
 use crate::ui::view_mode::{GRID_NAME_ROWS, GRID_SPACING};
 use gpui::{
-    AnyElement, App, ElementId, InteractiveElement, IntoElement, MouseButton, ParentElement,
-    RenderImage, SharedString, StatefulInteractiveElement, Styled, Window, div, img,
+    AnyElement, App, AppContext, ElementId, InteractiveElement, IntoElement, MouseButton,
+    ParentElement, RenderImage, SharedString, StatefulInteractiveElement, Styled, Window, div, img,
     prelude::FluentBuilder, px,
 };
 use gpui_component::{ActiveTheme, Icon, IconName, Sizable};
@@ -28,6 +28,78 @@ pub struct ItemView {
     pub is_dir: bool,
     pub selected: bool,
     pub dimmed: bool,
+    pub drag: Option<RowDrag>,
+}
+
+#[derive(Clone)]
+pub struct RowDrag {
+    pub panel: u32,
+    pub index: usize,
+    pub label: SharedString,
+    pub image: Option<Arc<RenderImage>>,
+    pub count: usize,
+}
+
+pub struct DragPreview {
+    label: SharedString,
+    image: Option<Arc<RenderImage>>,
+    count: usize,
+    offset: gpui::Point<gpui::Pixels>,
+}
+
+impl DragPreview {
+    pub fn label(label: SharedString, offset: gpui::Point<gpui::Pixels>) -> DragPreview {
+        DragPreview {
+            label,
+            image: None,
+            count: 1,
+            offset,
+        }
+    }
+}
+
+impl gpui::Render for DragPreview {
+    fn render(&mut self, _: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+        use crate::ui::drag_preview::{CURSOR_OFFSET, PREVIEW_ALPHA, PREVIEW_PX};
+        let theme = cx.theme();
+        let art = match self.image.clone() {
+            Some(image) => img(image)
+                .size(px(PREVIEW_PX))
+                .opacity(PREVIEW_ALPHA)
+                .into_any_element(),
+            None => div()
+                .px_2()
+                .py_1()
+                .rounded(theme.radius)
+                .border_1()
+                .border_color(theme.border)
+                .bg(theme.popover)
+                .text_sm()
+                .text_color(theme.popover_foreground)
+                .child(self.label.clone())
+                .into_any_element(),
+        };
+        div()
+            .pl(self.offset.x + px(CURSOR_OFFSET))
+            .pt(self.offset.y + px(CURSOR_OFFSET))
+            .child(
+                div()
+                    .debug_selector(|| "drag-preview".into())
+                    .relative()
+                    .child(art)
+                    .when(self.count > 1, |line| {
+                        line.child(
+                            div()
+                                .px_1()
+                                .rounded(theme.radius)
+                                .bg(theme.primary)
+                                .text_color(theme.primary_foreground)
+                                .text_xs()
+                                .child(self.count.to_string()),
+                        )
+                    }),
+            )
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -87,9 +159,20 @@ fn clickable(
     element: gpui::Stateful<gpui::Div>,
     index: usize,
     on: OnList,
+    drag: Option<RowDrag>,
 ) -> gpui::Stateful<gpui::Div> {
     let context = on.clone();
     element
+        .when_some(drag, |element, drag| {
+            element.on_drag(drag, |drag, offset, _, cx| {
+                cx.new(|_| DragPreview {
+                    label: drag.label.clone(),
+                    image: drag.image.clone(),
+                    count: drag.count,
+                    offset,
+                })
+            })
+        })
         .on_aux_click(move |event, window, cx| {
             if let Some(at) = secondary_point(event) {
                 cx.stop_propagation();
@@ -223,7 +306,7 @@ pub fn details_header(
 /// 자세히 보기 한 행 — 첫 칸 앞에 아이콘
 pub fn details_row(
     index: usize,
-    item: ItemView,
+    mut item: ItemView,
     widths: &[f32],
     on: OnList,
     cx: &App,
@@ -234,6 +317,7 @@ pub fn details_row(
         None => fallback_icon(item.is_dir, 16.0),
     };
     let dimmed = item.dimmed;
+    let drag = item.drag.take();
     let mut editor = item.editor;
     let mut cells = item.cells.into_iter().zip(widths.iter().copied());
     let first = cells.next();
@@ -274,7 +358,7 @@ pub fn details_row(
                 .when(dimmed, |cell| cell.opacity(HIDDEN_ALPHA))
                 .child(text)
         }));
-    clickable(row, index, on).into_any_element()
+    clickable(row, index, on, drag).into_any_element()
 }
 
 fn name_or_editor(name: SharedString, editor: Option<AnyElement>) -> AnyElement {
@@ -386,6 +470,7 @@ pub fn grid_row(
     let cells = items.into_iter().map(|(index, mut item)| {
         let icon = item_icon(index, &mut item, icon_px);
         let editor = item.editor.take();
+        let drag = item.drag.take();
         let mut lines = item.cells.into_iter();
         let name = lines.next().unwrap_or_default();
         let cell_div = div()
@@ -448,7 +533,7 @@ pub fn grid_row(
                             .into_any_element(),
                     }),
             });
-        clickable(cell_div, index, on.clone())
+        clickable(cell_div, index, on.clone(), drag)
     });
     div()
         .flex()
@@ -476,6 +561,7 @@ pub fn content_row(
     let theme = cx.theme();
     let icon = item_icon(index, &mut item, icon_px);
     let editor = item.editor.take();
+    let drag = item.drag.take();
     let mut lines = item.cells.into_iter();
     let name = lines.next().unwrap_or_default();
     let kind = lines.next().unwrap_or_default();
@@ -529,5 +615,5 @@ pub fn content_row(
                         .map(|line| div().truncate().child(line)),
                 ),
         );
-    clickable(row, index, on).into_any_element()
+    clickable(row, index, on, drag).into_any_element()
 }

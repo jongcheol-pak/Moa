@@ -2492,7 +2492,7 @@ fn zip_탭에서_새_파일은_만들지_않는다() {
 #[test]
 fn zip_탭에서_드롭은_받지_않는다() {
     let (panel, dir, ..) = entered_zip("drop");
-    assert_eq!(panel.drop_target(), None);
+    assert_eq!(panel.drop_target(None), None);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

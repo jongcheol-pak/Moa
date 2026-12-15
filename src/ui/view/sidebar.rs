@@ -1,7 +1,7 @@
 use crate::app::workspace::WorkspaceList;
 use crate::ui::sidebar::SidebarAction;
 use gpui::{
-    AnyElement, App, ElementId, Entity, InteractiveElement, IntoElement, ParentElement,
+    AnyElement, App, AppContext, ElementId, Entity, InteractiveElement, IntoElement, ParentElement,
     SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
 };
 use gpui_component::button::{Button, ButtonVariants};
@@ -11,6 +11,25 @@ use std::rc::Rc;
 
 pub type OnSidebar = Rc<dyn Fn(SidebarAction, &mut Window, &mut App)>;
 pub type OnRename = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+pub type OnReorder = Rc<dyn Fn(ReorderEvent, &mut Window, &mut App)>;
+
+pub struct SidebarHandlers {
+    pub on_action: OnSidebar,
+    pub on_rename: OnRename,
+    pub on_reorder: OnReorder,
+}
+
+#[derive(Clone)]
+pub struct WsDrag {
+    pub from: usize,
+    pub label: SharedString,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReorderEvent {
+    Hover(usize),
+    Drop(usize),
+}
 
 const HEADER_HEIGHT: f32 = 32.0;
 const ITEM_HEIGHT: f32 = 44.0;
@@ -25,10 +44,16 @@ pub fn sidebar(
     list: &WorkspaceList,
     width: f32,
     editing: Option<(usize, Entity<InputState>)>,
-    on_action: OnSidebar,
-    on_rename: OnRename,
+    insert_at: Option<usize>,
+    handlers: SidebarHandlers,
     cx: &App,
 ) -> AnyElement {
+    let SidebarHandlers {
+        on_action,
+        on_rename,
+        on_reorder,
+    } = handlers;
+    let count = list.items().len();
     let theme = cx.theme();
     let add = on_action.clone();
     let header = div()
@@ -58,6 +83,16 @@ pub fn sidebar(
             .map(|(_, input)| input.clone());
         let select = on_action.clone();
         let rename = on_rename.clone();
+        let (hover, drop) = (on_reorder.clone(), on_reorder.clone());
+        let line = match insert_at {
+            Some(slot) if slot == index => Some(true),
+            Some(slot) if slot == count && index + 1 == count => Some(false),
+            _ => None,
+        };
+        let drag = WsDrag {
+            from: index,
+            label: item.name.clone().into(),
+        };
         let subtitle: SharedString =
             crate::app::workspace::elide_path(std::path::Path::new(&item.subtitle), SUBTITLE_CHARS)
                 .into();
@@ -70,9 +105,42 @@ pub fn sidebar(
             .flex()
             .flex_col()
             .justify_center()
+            .relative()
             .rounded(theme.radius)
             .when(index == active, |row| row.bg(theme.sidebar_accent))
             .hover(|row| row.bg(theme.sidebar_accent))
+            .on_drag(drag, |drag, offset, _, cx| {
+                cx.new(|_| {
+                    crate::ui::view::file_list::DragPreview::label(drag.label.clone(), offset)
+                })
+            })
+            .on_drag_move(move |event: &gpui::DragMoveEvent<WsDrag>, window, cx| {
+                let bounds = event.bounds;
+                if !bounds.contains(&event.event.position) {
+                    return;
+                }
+                let span = [(f32::from(bounds.top()), f32::from(bounds.bottom()))];
+                let y = f32::from(event.event.position.y);
+                let slot = index + crate::ui::tree::insert_index_at(y, &span);
+                hover(ReorderEvent::Hover(slot), window, cx);
+            })
+            .on_drop(move |drag: &WsDrag, window, cx| {
+                drop(ReorderEvent::Drop(drag.from), window, cx)
+            })
+            .when_some(line, |row, top| {
+                let edge = px(-crate::ui::widgets::INSERT_LINE_HEIGHT / 2.0);
+                row.child(
+                    div()
+                        .debug_selector(|| "workspace-insert-line".into())
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .h(px(crate::ui::widgets::INSERT_LINE_HEIGHT))
+                        .when(top, |line| line.top(edge))
+                        .when(!top, |line| line.bottom(edge))
+                        .bg(theme.ring),
+                )
+            })
             .on_click(move |event, window, cx| {
                 if event.click_count() >= 2 {
                     rename(index, window, cx);

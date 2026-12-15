@@ -905,6 +905,10 @@ impl FileListView {
         self.select(index, modifiers);
     }
 
+    pub(crate) fn selection_len(&self) -> usize {
+        self.selection.len()
+    }
+
     pub(crate) fn context_row(&mut self, index: usize) {
         if !self.selection.contains(&index) {
             self.select(index, crate::ui::geom::Modifiers::NONE);

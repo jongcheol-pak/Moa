@@ -355,7 +355,6 @@ impl WorkspaceView {
     /// 부르는 쪽이 `LayoutOutcome::pressed_panel`로 걸러 주므로 **팝업에 가린 클릭은 오지
     /// 않는다** — 그 판정을 여기서 다시 하지 않는 이유는 가림 여부를 아는 것이 그리기 쪽뿐이기
     /// 때문이다. 종류가 다른 쪽(로컬을 눌렀을 때의 원격 대상)은 그대로 둔다
-    #[allow(dead_code)]
     fn note_pressed(&mut self, panel: PanelId) {
         let Some(state) = self.panels.get(&panel) else {
             return;
@@ -1111,6 +1110,27 @@ impl ExplorerApp {
         self.favorites.entries()
     }
 
+    pub(crate) fn note_pressed(&mut self, panel: PanelId) {
+        self.ensure_active_view().note_pressed(panel);
+    }
+
+    pub(crate) fn drop_files(
+        &mut self,
+        drag: list_common::FileDrag,
+        target: list_common::DropTarget,
+        shift: bool,
+    ) {
+        let drop = list_common::DropOutcome {
+            items: drag.items,
+            source_site: drag.source_site,
+            target,
+        };
+        match list_common::local_drop(&drop, shift) {
+            Some(local) => self.start_local_transfer(local.dest, local.sources, local.how),
+            None => self.start_transfer(drop),
+        }
+    }
+
     pub(crate) fn is_favorite(&self, path: &Path) -> bool {
         self.favorites.contains(path)
     }
@@ -1788,7 +1808,6 @@ impl ExplorerApp {
     /// 앱 안의 드래그(FR-60)는 `list_common::local_drop`이 고른 것을, OS 드롭(FR-61)은 받은
     /// 목록을 넘긴다. **FR-55의 같은 이름 확인을 거치지 않는다** — `IFileOperation`이 자기 충돌
     /// 대화를 띄우므로 앞에 하나 더 두면 같은 것을 두 번 묻게 된다
-    #[allow(dead_code)]
     fn start_local_transfer(
         &mut self,
         dest: std::path::PathBuf,
