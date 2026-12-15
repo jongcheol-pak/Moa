@@ -3,10 +3,6 @@
 > 규약: pjc 하니스 플러그인 `skills/REPO-CONVENTIONS.md` — 위치·항목 형식·작성 규칙·읽기·쓰기의 정본이다.
 > 2026-10-20 에 위키 vault `20_projects/personal/moa/conventions*.md` 4파일에서 항목 원문 그대로 옮겼다(위키 링크만 평문으로 바꿨다). 절 제목은 언제 읽는가다 — 하위 파일에서 온 절은 `## conventions — <하위 문서 제목>` 아래에 원래 절을 한 단계 내려 두었다.
 
-## 비동기·연결
-
-- **`suppaftp`는 제어 채널의 응답 읽기를 노출하지 않는다** — `read_response`·`read_response_in`이 private이고 `perform`도 없다(`sync_ftp.rs`). 그래서 **프로토콜이 어긋나 읽지 않은 응답이 남아도 앱이 그것을 비울 수 없다.** `get_ref()`가 `&TcpStream`을 주지만 TLS 경로에서는 그것이 제어 채널이 아니라 성립하지 않는다. FTP 오류 처리를 설계할 때는 이 제약을 전제로 하고, 어긋난 연결은 고치는 대신 **버리고 다시 세우는** 쪽을 택한다 (2026-08-28)
-
 ## 화면·상태
 
 - [2026-12-15] **GPUI 화면에서 입력칸(gpui-component `Input`)이 포커스를 가져간 뒤에는 창 루트의 `on_key_down` 단축키가 오지 않는다** — 단축키는 루트 `FocusHandle`이 포커스일 때만 받으므로, 목록·트리·탭을 누르면 루트로 포커스를 되돌려야 한다. 이때 루트 쪽 마우스 처리는 **캡처 단계(`capture_any_mouse_down`)**에 둔다 — 버블 단계에 두면 안쪽 입력칸이 방금 받은 포커스를 루트가 다시 빼앗아 주소창에 글자를 칠 수 없다. 입력칸이 포커스인지는 `focus_handle(cx).is_focused(window)`로 가른다 (실측)
