@@ -1786,6 +1786,113 @@ fn 한_프레임에_쌓인_배치를_합쳐_반영해도_목록이_온전하다(
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+fn panel_with_local_rows(
+    dir: &str,
+    rows: Vec<FileEntry>,
+) -> (PanelState, crate::ui::repaint::Repaint) {
+    let repaint = crate::ui::repaint::Repaint::noop();
+    let mut icons = IconCache::new();
+    let mut panel = PanelState::new(std::path::PathBuf::from(dir));
+    panel.start_load(std::path::PathBuf::from(dir), PendingNav::None, &repaint);
+    panel.apply_enumerated(
+        EnumOutcome::Ok(rows),
+        &mut icons,
+        &mut crate::panel::dir_cache::DirCache::new(),
+        &repaint,
+    );
+    (panel, repaint)
+}
+
+#[test]
+fn 확정된_이름은_폴더_경로와_함께_올라간다() {
+    let (panel, _) = panel_with_local_rows(r"C:\테스트", vec![local_entry("보고서.txt", false)]);
+    let request = panel
+        .take_rename(&FileListAction::Rename {
+            index: 1,
+            new_name: "새 이름.txt".to_owned(),
+        })
+        .expect("로컬 탭에서는 요청이 만들어져야 한다");
+    assert_eq!(
+        request.path,
+        std::path::PathBuf::from(r"C:\테스트\보고서.txt")
+    );
+    assert_eq!(request.new_name, "새 이름.txt");
+}
+
+#[test]
+fn 없는_행을_가리키면_이름을_걸지_않는다() {
+    let (panel, _) = panel_with_local_rows(r"C:\테스트", vec![local_entry("a.txt", false)]);
+    assert!(
+        panel
+            .take_rename(&FileListAction::Rename {
+                index: 99,
+                new_name: "b.txt".to_owned(),
+            })
+            .is_none()
+    );
+}
+
+#[test]
+fn 이름_바꾸기가_아닌_조작은_요청이_되지_않는다() {
+    let (panel, _) = panel_with_local_rows(r"C:\테스트", vec![local_entry("a.txt", false)]);
+    assert!(panel.take_rename(&FileListAction::None).is_none());
+    assert!(panel.take_rename(&FileListAction::Open(1)).is_none());
+}
+
+#[test]
+fn 탭을_옮기면_고치던_이름은_버린다() {
+    let (mut panel, repaint) =
+        panel_with_local_rows(r"C:\테스트", vec![local_entry("a.txt", false)]);
+    assert!(
+        !panel.begin_rename_selected(),
+        "고른 것이 없으면 열리지 않는다"
+    );
+    assert!(panel.list.begin_rename(1), "편집이 열려야 한다");
+    panel.new_tab(&repaint);
+    assert!(!panel.list.is_renaming(), "탭을 옮겼는데 편집이 남아 있다");
+}
+
+#[test]
+fn 표시_설정을_바꿔도_고치던_이름은_남는다() {
+    let (mut panel, repaint) =
+        panel_with_local_rows(r"C:\테스트", vec![local_entry("a.txt", false)]);
+    assert!(panel.list.begin_rename(1), "편집이 열려야 한다");
+    panel.apply_display_rules(
+        DisplayRules {
+            show_extensions: true,
+            show_hidden: false,
+            show_system: true,
+        },
+        &repaint,
+    );
+    assert!(
+        panel.list.is_renaming(),
+        "표시 설정을 바꿨다고 편집을 버려서는 안 된다"
+    );
+}
+
+#[test]
+fn 새_폴더를_만들면_경로가_올라온다() {
+    use std::time::{Duration, Instant};
+    let repaint = crate::ui::repaint::Repaint::noop();
+    let dir = std::env::temp_dir().join(format!("moa_undo_created_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("임시 폴더");
+    let mut panel = PanelState::new(dir.clone());
+    panel.new_folder(&repaint);
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while panel.create.is_running() && Instant::now() < deadline {
+        panel.poll_create(&repaint);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let 올라온: Vec<_> = (0..2).filter_map(|_| panel.take_created()).collect();
+    let made = 올라온.first().map(|(path, _)| path.exists());
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(올라온.len(), 1, "한 번만 올라온다: {올라온:?}");
+    assert_eq!(made, Some(true), "올라온 경로에 폴더가 없다: {올라온:?}");
+    assert!(올라온[0].1.is_some(), "도장은 워커가 잰다");
+}
+
 #[test]
 fn 우클릭_요청은_폴더_여부를_목록과_같은_차례로_싣는다() {
     let dir = std::path::PathBuf::from(r"C:\테스트");

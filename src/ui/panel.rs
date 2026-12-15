@@ -2142,8 +2142,7 @@ impl PanelState {
     /// 원격 목록에는 인라인 편집이 없어(FR-39는 대화로 묻는다) 로컬 탭에서만 성립한다.
     /// 행 번호로 항목을 다시 찾는 이유: 확정과 폴더 갱신이 같은 프레임에 겹칠 수 있어,
     /// 그때는 가리키던 항목이 없어져 아무것도 걸지 않는 편이 옳다
-    #[allow(dead_code)]
-    fn take_rename(&self, action: &FileListAction) -> Option<RenameRequest> {
+    pub(crate) fn take_rename(&self, action: &FileListAction) -> Option<RenameRequest> {
         let FileListAction::Rename { index, new_name } = action else {
             return None;
         };
@@ -2160,6 +2159,10 @@ impl PanelState {
     /// 메뉴의 아이콘 줄과 `F2`가 함께 쓰는 진입점이다
     pub fn begin_rename_selected(&mut self) -> bool {
         self.list.begin_rename_selected()
+    }
+
+    pub(crate) fn take_created(&mut self) -> Option<(PathBuf, Option<crate::fs::undo::Stamp>)> {
+        self.created.take()
     }
 
     /// 파일 작업이 손댄 자리를 품은 폴더의 크기 값을 잊는다 (FR-71 · plan D14)

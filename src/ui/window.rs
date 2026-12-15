@@ -44,6 +44,14 @@ struct HeaderDrag {
     last_x: f32,
 }
 
+struct RowRename {
+    key: (u32, u32),
+    panel: PanelId,
+    index: usize,
+    input: Entity<InputState>,
+    _subscription: Subscription,
+}
+
 #[derive(Default)]
 struct ListScroll {
     rows: gpui::UniformListScrollHandle,
@@ -69,6 +77,7 @@ pub struct MoaWindow {
     drag: Option<SplitterRect>,
     header: Option<HeaderDrag>,
     rename: Option<(usize, Entity<InputState>, Subscription)>,
+    row_rename: Option<RowRename>,
     address_inputs: HashMap<(u32, u32), (Entity<InputState>, Subscription)>,
     address_editing: Option<(u32, u32)>,
     list_scrolls: HashMap<(u32, u32), ListScroll>,
@@ -121,6 +130,7 @@ impl MoaWindow {
             drag: None,
             header: None,
             rename: None,
+            row_rename: None,
             address_inputs: HashMap::new(),
             address_editing: None,
             list_scrolls: HashMap::new(),
@@ -256,6 +266,90 @@ impl MoaWindow {
             window.focus(&self.focus, cx);
             cx.notify();
         }
+        if let Some(edit) = self.row_rename.take() {
+            self.app.cancel_row_rename(edit.panel);
+            window.focus(&self.focus, cx);
+            cx.notify();
+        }
+    }
+
+    fn end_row_rename(
+        &mut self,
+        input: &Entity<InputState>,
+        commit: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(edit) = self
+            .row_rename
+            .take_if(|edit| edit.input.entity_id() == input.entity_id())
+        else {
+            return;
+        };
+        if commit {
+            let name = input.read(cx).value().to_string();
+            self.app.commit_row_rename(edit.panel, name);
+            window.focus(&self.focus, cx);
+        } else {
+            self.app.cancel_row_rename(edit.panel);
+        }
+        cx.notify();
+    }
+
+    fn row_editor(
+        &mut self,
+        id: PanelId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<(usize, Entity<InputState>)> {
+        let key = (self.app.workspace_list().active().id.0, id.0);
+        let edit = self
+            .app
+            .view_mut()
+            .panel(id)
+            .and_then(|panel| panel.list().rename_edit())
+            .map(|edit| (edit.index, edit.text.clone(), edit.is_dir));
+        let Some((index, text, is_dir)) = edit else {
+            if self.row_rename.as_ref().is_some_and(|edit| edit.key == key) {
+                self.row_rename = None;
+            }
+            return None;
+        };
+        if let Some(edit) = self.row_rename.as_mut().filter(|edit| edit.key == key) {
+            edit.index = index;
+            return Some((index, edit.input.clone()));
+        }
+        let chars = crate::ui::list_common::name_edit_range(&text, is_dir);
+        let byte = |at: usize| {
+            text.char_indices()
+                .nth(at)
+                .map(|(byte, _)| byte)
+                .unwrap_or(text.len())
+        };
+        let selected = byte(chars.start)..byte(chars.end);
+        let input = cx.new(|cx| InputState::new(window, cx).default_value(text.clone()));
+        input.update(cx, |state, cx| {
+            state.set_selections(vec![(selected, false)], cx);
+            state.focus(window, cx);
+        });
+        let subscription =
+            cx.subscribe_in(
+                &input,
+                window,
+                |this, input, event, window, cx| match event {
+                    InputEvent::PressEnter { .. } => this.end_row_rename(input, true, window, cx),
+                    InputEvent::Blur => this.end_row_rename(input, false, window, cx),
+                    _ => {}
+                },
+            );
+        self.row_rename = Some(RowRename {
+            key,
+            panel: id,
+            index,
+            input: input.clone(),
+            _subscription: subscription,
+        });
+        Some((index, input))
     }
 
     fn on_nav(&mut self, back: bool, cx: &mut Context<Self>) {
@@ -579,6 +673,12 @@ impl MoaWindow {
             .icons_mut()
             .himl_for(crate::fs::icons::IconSize::for_px(icon_px));
         let details = mode.is_details();
+        let key = (self.app.workspace_list().active().id.0, id.0);
+        let editing = self
+            .row_rename
+            .as_ref()
+            .filter(|edit| edit.key == key)
+            .map(|edit| (edit.index, edit.input.clone()));
         let mut wanted = Vec::new();
         let mut thumbs = Vec::new();
         let mut item = |this: &mut MoaWindow, index: usize| -> Option<ItemView> {
@@ -599,9 +699,21 @@ impl MoaWindow {
             } else {
                 panel.list().row_view(index, &kinds)
             }?;
+            let editor = editing
+                .as_ref()
+                .filter(|(at, _)| *at == index)
+                .map(|(_, input)| {
+                    div()
+                        .debug_selector(move || format!("row-rename-{index}"))
+                        .child(gpui_component::Sizable::xsmall(
+                            gpui_component::input::Input::new(input),
+                        ))
+                        .into_any_element()
+                });
             Some(ItemView {
                 thumb,
                 icon: icon.and_then(|icon| this.icon_images.get(himl, icon)),
+                editor,
                 cells: row.cells.into_iter().map(SharedString::from).collect(),
                 is_dir: row.is_dir,
                 selected: row.selected,
@@ -745,6 +857,7 @@ impl MoaWindow {
         let header = mode
             .is_details()
             .then(|| crate::ui::view::file_list::details_header(&columns, sort, on_header, cx));
+        self.row_editor(id, window, cx);
         let reveal = self
             .app
             .view_mut()
@@ -1322,6 +1435,57 @@ mod tests {
         cx.simulate_keystrokes("down");
         cx.run_until_parked();
         assert_eq!(selected_names(&view, cx), vec!["a.txt".to_owned()]);
+    }
+
+    fn wait_for_path(path: &std::path::Path, present: bool) -> bool {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while path.exists() != present && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        path.exists() == present
+    }
+
+    #[gpui::test]
+    fn f2_로_그_줄에서_이름을_고쳐_확정한다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("rename-f2", &["a.txt", "b.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let a = index_of(&view, cx, "a.txt");
+        click(cx, leak(format!("row-{a}")));
+        cx.simulate_keystrokes("f2");
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds(leak(format!("row-rename-{a}"))).is_some(),
+            "F2 가 그 줄에 이름 입력칸을 열지 않았다"
+        );
+        cx.simulate_input("바뀐");
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert!(
+            wait_for_path(&tree.0.join("바뀐.txt"), true),
+            "확정한 이름으로 바뀌지 않았다 — 확장자 앞까지만 골라 두어야 한다"
+        );
+        assert!(!tree.0.join("a.txt").exists(), "원래 이름이 남았다");
+        assert!(
+            cx.debug_bounds(leak(format!("row-rename-{a}"))).is_none(),
+            "확정 뒤에도 입력칸이 남았다"
+        );
+    }
+
+    #[gpui::test]
+    fn esc_는_이름을_바꾸지_않는다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("rename-esc", &["a.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let a = index_of(&view, cx, "a.txt");
+        click(cx, leak(format!("row-{a}")));
+        cx.simulate_keystrokes("f2");
+        cx.run_until_parked();
+        cx.simulate_input("바뀐");
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(tree.0.join("a.txt").exists(), "Esc 인데 이름이 바뀌었다");
+        assert!(!tree.0.join("바뀐.txt").exists());
+        assert!(cx.debug_bounds(leak(format!("row-rename-{a}"))).is_none());
     }
 
     #[gpui::test]

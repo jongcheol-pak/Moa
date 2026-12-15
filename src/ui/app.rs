@@ -949,6 +949,10 @@ impl ExplorerApp {
                 if let Some(dir) = panel.take_visited() {
                     self.recent.visit(&dir);
                 }
+                if let Some((path, stamp)) = panel.take_created() {
+                    self.undo_log
+                        .push(crate::fs::undo::entry_for_created(&path, stamp));
+                }
             }
         }
         self.sync_subtitle();
@@ -1181,7 +1185,20 @@ impl ExplorerApp {
             }
             Command::Refresh => self.refresh_panel(target, repaint),
             Command::CloseTab => self.close_tab(target, repaint),
-            Command::NewTab | Command::Back | Command::Forward | Command::Up => {
+            Command::Rename => {
+                if self.route_to_remote(command, target) {
+                    return;
+                }
+                if let Some(panel) = self.command_panel_mut(target) {
+                    panel.begin_rename_selected();
+                }
+            }
+            Command::NewTab
+            | Command::Back
+            | Command::Forward
+            | Command::Up
+            | Command::NewFile
+            | Command::NewFolder => {
                 if self.route_to_remote(command, target) {
                     return;
                 }
@@ -1193,6 +1210,8 @@ impl ExplorerApp {
                     Command::Back => panel.go_back(repaint),
                     Command::Forward => panel.go_forward(repaint),
                     Command::Up => panel.go_up(repaint),
+                    Command::NewFile => panel.new_file(repaint),
+                    Command::NewFolder => panel.new_folder(repaint),
                     _ => {}
                 }
             }
@@ -1928,7 +1947,6 @@ impl ExplorerApp {
     ///
     /// 창을 얻지 못했을 때 셸 대화가 앱 위에 서지 않을 뿐, 하려던 일은 그대로 된다.
     /// 부르는 자리가 다섯이라 한 곳에 모았다(복사·이동·삭제·이름 바꾸기·메뉴 실행)
-    #[allow(dead_code)]
     pub(super) fn owner_hwnd(&self) -> windows::Win32::Foundation::HWND {
         self.shell
             .as_ref()
@@ -1962,7 +1980,6 @@ impl ExplorerApp {
     /// 결과는 메뉴의 삭제·복사와 **같은 채널**로 온다 — 실패하면 `pump_file_op`가 알린다.
     /// 성공했을 때 목록을 다시 읽지 않는 이유: 폴더 감시(FR-10)가 그 변화를 통지하며,
     /// 이는 메뉴에서 지웠을 때와 같은 처리다
-    #[allow(dead_code)]
     fn start_rename(&mut self, request: crate::ui::panel::RenameRequest) {
         let owner = self.owner_hwnd();
         crate::fs::file_op::rename_item(
@@ -1972,6 +1989,22 @@ impl ExplorerApp {
             self.file_op_tx.clone(),
             self.repaint.clone(),
         );
+    }
+
+    pub fn commit_row_rename(&mut self, panel: PanelId, new_name: String) {
+        let Some(state) = self.view_mut().panel_mut(panel) else {
+            return;
+        };
+        let action = state.list_mut().commit_rename(new_name);
+        if let Some(request) = state.take_rename(&action) {
+            self.start_rename(request);
+        }
+    }
+
+    pub fn cancel_row_rename(&mut self, panel: PanelId) {
+        if let Some(state) = self.view_mut().panel_mut(panel) {
+            state.list_mut().cancel_rename();
+        }
     }
 
     /// 고른 것들의 이름을 셸에 한 번에 건다 (FR-73) — 결과는 이름 바꾸기와 같은 채널로 온다

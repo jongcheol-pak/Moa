@@ -22,6 +22,7 @@ const ICON_GAP: f32 = 6.0;
 /// 목록 한 칸(행 또는 격자 칸)을 그리는 데 필요한 것
 pub struct ItemView {
     pub cells: Vec<SharedString>,
+    pub editor: Option<AnyElement>,
     pub icon: Option<Arc<RenderImage>>,
     pub thumb: Option<(Arc<RenderImage>, (f32, f32))>,
     pub is_dir: bool,
@@ -216,6 +217,7 @@ pub fn details_row(
         None => fallback_icon(item.is_dir, 16.0),
     };
     let dimmed = item.dimmed;
+    let mut editor = item.editor;
     let mut cells = item.cells.into_iter().zip(widths.iter().copied());
     let first = cells.next();
     let row = div()
@@ -236,7 +238,12 @@ pub fn details_row(
                 .gap(px(ICON_GAP))
                 .when(dimmed, |cell| cell.opacity(HIDDEN_ALPHA))
                 .child(icon)
-                .child(div().truncate().child(text))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(name_or_editor(text, editor.take())),
+                )
         }))
         .children(cells.map(|(text, width)| {
             div()
@@ -248,6 +255,13 @@ pub fn details_row(
                 .child(text)
         }));
     clickable(row, index, on).into_any_element()
+}
+
+fn name_or_editor(name: SharedString, editor: Option<AnyElement>) -> AnyElement {
+    match editor {
+        Some(editor) => div().w_full().child(editor).into_any_element(),
+        None => div().truncate().child(name).into_any_element(),
+    }
 }
 
 /// 읽는 중인데 보여줄 목록이 아직 없을 때 목록 자리에 세우는 막대 (README §4)
@@ -351,6 +365,7 @@ pub fn grid_row(
     let theme = cx.theme();
     let cells = items.into_iter().map(|(index, mut item)| {
         let icon = item_icon(index, &mut item, icon_px);
+        let editor = item.editor.take();
         let mut lines = item.cells.into_iter();
         let name = lines.next().unwrap_or_default();
         let cell_div = div()
@@ -373,7 +388,7 @@ pub fn grid_row(
                     .pr(px(CELL_PAD_X))
                     .gap(px(ROW_ICON_GAP))
                     .child(icon)
-                    .child(div().flex_1().min_w_0().truncate().child(name)),
+                    .child(div().flex_1().min_w_0().child(name_or_editor(name, editor))),
                 CellLayout::Tile => c
                     .flex_row()
                     .items_center()
@@ -388,7 +403,7 @@ pub fn grid_row(
                             .flex()
                             .flex_col()
                             .gap(px(LINE_GAP))
-                            .child(div().truncate().child(name))
+                            .child(name_or_editor(name, editor))
                             .children(lines.take(2).map(|line| {
                                 div()
                                     .truncate()
@@ -403,13 +418,15 @@ pub fn grid_row(
                     .px(px(CELL_PAD_X))
                     .gap(px(ICON_TEXT_GAP))
                     .child(icon)
-                    .child(
-                        div()
+                    .child(match editor {
+                        Some(editor) => div().w_full().child(editor).into_any_element(),
+                        None => div()
                             .w_full()
                             .text_center()
                             .line_clamp(GRID_NAME_ROWS)
-                            .child(name),
-                    ),
+                            .child(name)
+                            .into_any_element(),
+                    }),
             });
         clickable(cell_div, index, on.clone())
     });
@@ -438,6 +455,7 @@ pub fn content_row(
 ) -> AnyElement {
     let theme = cx.theme();
     let icon = item_icon(index, &mut item, icon_px);
+    let editor = item.editor.take();
     let mut lines = item.cells.into_iter();
     let name = lines.next().unwrap_or_default();
     let kind = lines.next().unwrap_or_default();
@@ -466,7 +484,7 @@ pub fn content_row(
                 .flex()
                 .flex_col()
                 .gap(px(LINE_GAP))
-                .child(div().truncate().child(name))
+                .child(name_or_editor(name, editor))
                 .child(
                     div()
                         .truncate()

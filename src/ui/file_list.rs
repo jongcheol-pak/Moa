@@ -1106,6 +1106,20 @@ impl FileListView {
         self.rename = None;
     }
 
+    pub(crate) fn rename_edit(&self) -> Option<&RenameEdit> {
+        self.rename.as_ref()
+    }
+
+    pub(crate) fn commit_rename(&mut self, new_name: String) -> FileListAction {
+        match self.rename.take() {
+            Some(edit) => FileListAction::Rename {
+                index: edit.index,
+                new_name,
+            },
+            None => FileListAction::None,
+        }
+    }
+
     /// 다른 폴더로 옮겨 갔으면 편집을 접는다 (FR-64) — 탭·패널 전환도 이 길로 온다.
     ///
     /// 이름으로 다시 찾는 것(`relocate_rename`)만 믿으면, 새 폴더에 **우연히 같은 이름**이
