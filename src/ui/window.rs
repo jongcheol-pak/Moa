@@ -99,6 +99,7 @@ pub struct MoaWindow {
     )>,
     palette_input: Option<(Entity<InputState>, Subscription)>,
     preview_drag: Option<(f32, f32)>,
+    remote: remote::RemoteUi,
     _wake: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
@@ -159,6 +160,7 @@ impl MoaWindow {
             ws_insert: None,
             bulk_inputs: Vec::new(),
             palette_input: None,
+            remote: remote::RemoteUi::default(),
             preview_drag: None,
             _wake: wake,
             _subscriptions: vec![bounds, quit, closed],
@@ -688,7 +690,12 @@ impl MoaWindow {
                 ListEvent::Click(index, modifiers) => panel.list_mut().click_row(index, modifiers),
                 ListEvent::Open(index) => panel.open_row(index, &repaint),
                 ListEvent::ClearSelection => panel.list_mut().clear_selection(),
-                ListEvent::Context(index, at) => menu = panel.context_menu(index, at, &repaint),
+                ListEvent::Context(index, at) => {
+                    menu = panel.context_menu(index, at, &repaint);
+                    if panel.is_remote() {
+                        self.remote.pending_menu = Some((id, at));
+                    }
+                }
             }
         }
         if let Some(request) = menu {
@@ -846,7 +853,7 @@ impl MoaWindow {
             });
             return crate::ui::bulk_rename_dialog::view(self.app.bulk_rename(), &inputs, on, cx);
         }
-        if let Some(dialog) = self.remote_dialogs(cx) {
+        if let Some(dialog) = self.remote_dialogs(window, cx) {
             return Some(dialog);
         }
         let name = self.app.pending_remove_name()?;
@@ -1568,9 +1575,19 @@ impl MoaWindow {
                 .map(|(_, rect)| *rect)
                 .unwrap_or_default();
             let remote_active = sources.get(active_tab).is_some_and(|s| s.is_remote());
+            let marks = self.app.tab_marks(id);
             let tabs = sources
                 .iter()
-                .map(|source| TabRow {
+                .enumerate()
+                .map(|(index, source)| TabRow {
+                    mark: marks
+                        .get(index)
+                        .copied()
+                        .unwrap_or(crate::ui::tabs::TabMark::Plain),
+                    dim: crate::ui::tabs::mark_dimmed(match source {
+                        crate::panel::tabs::TabSource::Remote { phase, .. } => Some(phase),
+                        _ => None,
+                    }),
                     title: crate::ui::tabs::elide(
                         &source.title(source.site().and_then(|site| self.app.site_name(site))),
                     )
@@ -1888,6 +1905,7 @@ impl Render for MoaWindow {
             .child(body)
             .children(notice)
             .children(menu)
+            .children(self.remote_menu_overlay(window, cx))
             .children(dialogs)
     }
 }
@@ -4244,7 +4262,7 @@ mod tests {
         )
     }
 
-    fn drag_to(
+    pub(super) fn drag_to(
         cx: &mut VisualTestContext,
         from: gpui::Point<Pixels>,
         to: gpui::Point<Pixels>,

@@ -221,6 +221,35 @@ pub struct TabRow {
     pub title: SharedString,
     pub remote: bool,
     pub badge: Option<(SharedString, crate::ui::remote_states::BadgeTone)>,
+    pub mark: crate::ui::tabs::TabMark,
+    pub dim: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MarkSymbol {
+    Down,
+    Up,
+    Globe,
+    Folder,
+}
+
+fn mark_symbol(mark: crate::ui::tabs::TabMark, remote: bool) -> MarkSymbol {
+    use crate::ui::tabs::TabMark;
+    match mark {
+        TabMark::Download => MarkSymbol::Down,
+        TabMark::Upload => MarkSymbol::Up,
+        TabMark::Plain if remote => MarkSymbol::Globe,
+        TabMark::Plain => MarkSymbol::Folder,
+    }
+}
+
+pub fn mark_icon(mark: crate::ui::tabs::TabMark, remote: bool) -> gpui_component::Icon {
+    match mark_symbol(mark, remote) {
+        MarkSymbol::Down => gpui_component::Icon::new(crate::ui::icon::Icon::ArrowDown.lucide()),
+        MarkSymbol::Up => gpui_component::Icon::new(crate::ui::icon::Icon::ArrowUp.lucide()),
+        MarkSymbol::Globe => gpui_component::Icon::new(IconName::Globe),
+        MarkSymbol::Folder => gpui_component::Icon::new(IconName::Folder),
+    }
 }
 
 /// 패널 하나의 탭 줄 (FR-3) — 고르기·닫기·새 탭. `panel` 은 요소 id 를 패널마다 가르는 데 쓴다
@@ -274,13 +303,19 @@ pub fn tab_strip(
                     .debug_selector(move || format!("tab-icon-{index}"))
                     .size(px(TAB_ICON_PX))
                     .flex_none()
+                    .when(tab.dim, |icon| icon.opacity(0.4))
+                    .when(tab.mark != crate::ui::tabs::TabMark::Plain, |icon| {
+                        let mark = format!("tab-mark-{index}-{:?}", tab.mark).to_lowercase();
+                        icon.child(div().debug_selector(move || mark))
+                    })
                     .child(
-                        gpui_component::Icon::new(if tab.remote {
-                            IconName::Globe
-                        } else {
-                            IconName::Folder
-                        })
-                        .xsmall(),
+                        mark_icon(tab.mark, tab.remote)
+                            .xsmall()
+                            .text_color(match tab.mark {
+                                crate::ui::tabs::TabMark::Download => theme.success,
+                                crate::ui::tabs::TabMark::Upload => theme.info,
+                                crate::ui::tabs::TabMark::Plain => theme.foreground,
+                            }),
                     ),
             )
             .children(tab.badge.map(|(label, tone)| {
@@ -376,4 +411,24 @@ pub fn tab_strip(
                 ),
         )
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::tabs::TabMark;
+
+    #[test]
+    fn 두_방향_아이콘은_서로_다르다() {
+        let down = mark_symbol(TabMark::Download, false);
+        let up = mark_symbol(TabMark::Upload, true);
+        assert_ne!(down, up);
+        for plain in [
+            mark_symbol(TabMark::Plain, false),
+            mark_symbol(TabMark::Plain, true),
+        ] {
+            assert_ne!(down, plain);
+            assert_ne!(up, plain);
+        }
+    }
 }

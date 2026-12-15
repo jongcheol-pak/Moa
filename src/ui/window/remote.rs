@@ -15,8 +15,95 @@ use gpui_component::ActiveTheme;
 use std::rc::Rc;
 
 const HOSTKEY_DIALOG_WIDTH: f32 = 460.0;
+const NAME_DIALOG_WIDTH: f32 = 380.0;
+const CHMOD_DIALOG_WIDTH: f32 = 420.0;
+const LIST_DIALOG_WIDTH: f32 = 460.0;
+const LIST_MAX: usize = 8;
+
+type OpenMenu = (
+    gpui::Entity<gpui_component::menu::PopupMenu>,
+    gpui::Point<gpui::Pixels>,
+    gpui::Subscription,
+);
+
+#[derive(Default)]
+pub(super) struct RemoteUi {
+    pub(super) pending_menu: Option<(PanelId, crate::ui::geom::Point)>,
+    menu: Option<OpenMenu>,
+    name_input: Option<gpui::Entity<gpui_component::input::InputState>>,
+    octal_input: Option<(
+        gpui::Entity<gpui_component::input::InputState>,
+        gpui::Subscription,
+    )>,
+}
+
+fn action_key(action: &crate::ui::remote_menu::RemoteMenuAction) -> String {
+    format!("remote-menu-{action:?}").to_lowercase()
+}
+
+fn path_lines(paths: &[String]) -> impl Iterator<Item = gpui::Div> + '_ {
+    paths
+        .iter()
+        .take(LIST_MAX)
+        .map(|path| div().truncate().child(path.clone()))
+        .chain((paths.len() > LIST_MAX).then(|| div().child("…")))
+}
 
 impl MoaWindow {
+    pub(super) fn remote_menu_overlay(
+        &mut self,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        use gpui::Focusable;
+        if let Some((id, at)) = self.remote.pending_menu.take()
+            && let Some((rows, targets)) = self.app.remote_menu(id)
+        {
+            let entity = cx.entity().downgrade();
+            let menu = gpui_component::menu::PopupMenu::build(window, cx, move |mut menu, _, _| {
+                for row in rows {
+                    if row.separator_before {
+                        menu = menu.separator();
+                    }
+                    let (entity, targets, action) =
+                        (entity.clone(), targets.clone(), row.action.clone());
+                    menu = menu.item(crate::ui::view::popup::menu_item(
+                        action_key(&row.action),
+                        row.label,
+                        "",
+                        row.enabled,
+                        move |_, _, cx| {
+                            let _ = entity.update(cx, |this, cx| {
+                                this.remote.menu = None;
+                                this.app
+                                    .pick_remote_menu(id, action.clone(), targets.clone());
+                                cx.notify();
+                            });
+                        },
+                    ));
+                }
+                menu
+            });
+            let subscription = cx.subscribe(&menu, |this, _, _: &gpui::DismissEvent, cx| {
+                this.remote.menu = None;
+                cx.notify();
+            });
+            window.focus(&menu.focus_handle(cx), cx);
+            let at = gpui::point(gpui::px(at.x), gpui::px(at.y));
+            self.remote.menu = Some((menu, at, subscription));
+        }
+        let (menu, at, _) = self.remote.menu.as_ref()?;
+        Some(
+            gpui::deferred(
+                gpui::anchored().position(*at).child(
+                    div()
+                        .debug_selector(|| "remote-menu".into())
+                        .child(menu.clone()),
+                ),
+            )
+            .into_any_element(),
+        )
+    }
     pub(super) fn connections(&self, on: OnSidebar, cx: &Context<Self>) -> AnyElement {
         crate::ui::view::connections::connections(
             self.app.sites(),
@@ -204,8 +291,324 @@ impl MoaWindow {
         ))
     }
 
-    pub(super) fn remote_dialogs(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn ops_dialog(
+        &mut self,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        use crate::ui::app::RemoteDialogView;
+        use gpui::AppContext;
+        use gpui_component::input::{Input, InputEvent, InputState};
+        let Some(view) = self.app.remote_dialog_view() else {
+            self.remote.name_input = None;
+            self.remote.octal_input = None;
+            return None;
+        };
+        let entity = cx.entity().downgrade();
+        let theme = cx.theme().clone();
+        match view {
+            RemoteDialogView::Name {
+                rename,
+                initial,
+                error,
+            } => {
+                let input = self
+                    .remote
+                    .name_input
+                    .get_or_insert_with(|| {
+                        let input = cx.new(|cx| InputState::new(window, cx).default_value(initial));
+                        input.update(cx, |state, cx| state.focus(window, cx));
+                        input
+                    })
+                    .clone();
+                let value = input.clone();
+                let buttons = [
+                    ButtonSpec::strong(crate::i18n::remote_ok()),
+                    ButtonSpec::plain(crate::i18n::cancel()),
+                ];
+                let body = div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        div()
+                            .debug_selector(|| "remote-name-input".into())
+                            .child(Input::new(&input)),
+                    )
+                    .children(error.map(|text| {
+                        div()
+                            .debug_selector(|| "remote-name-error".into())
+                            .text_sm()
+                            .text_color(theme.danger)
+                            .child(text)
+                    }))
+                    .into_any_element();
+                Some(modal(
+                    Dialog {
+                        id: "remote-name",
+                        title: if rename {
+                            crate::i18n::rename()
+                        } else {
+                            crate::i18n::menu_new_folder()
+                        }
+                        .into(),
+                        width: NAME_DIALOG_WIDTH,
+                        buttons: &buttons,
+                    },
+                    body,
+                    Rc::new(move |event, _, cx| {
+                        let text = value.read(cx).value().to_string();
+                        let _ = entity.update(cx, |this, cx| {
+                            if event == DialogEvent::Button(0) {
+                                this.app.submit_remote_name(&text);
+                            } else {
+                                this.app.cancel_remote_dialog();
+                            }
+                            if this.app.remote_dialog_view().is_none() {
+                                this.remote.name_input = None;
+                            }
+                            cx.notify();
+                        });
+                    }),
+                    cx,
+                ))
+            }
+            RemoteDialogView::Chmod { permissions, octal } => {
+                let (octal_input, _) = self.remote.octal_input.get_or_insert_with(|| {
+                    let input =
+                        cx.new(|cx| InputState::new(window, cx).default_value(octal.clone()));
+                    let subscription = cx.subscribe(&input, |this, input, event, cx| {
+                        if matches!(event, InputEvent::Change) {
+                            let text = input.read(cx).value().to_string();
+                            this.app.set_remote_octal(&text);
+                            cx.notify();
+                        }
+                    });
+                    (input, subscription)
+                });
+                let octal_input = octal_input.clone();
+                if octal_input.read(cx).value().as_ref() != octal.as_str() {
+                    octal_input.update(cx, |state, cx| state.set_value(octal.clone(), window, cx));
+                }
+                let groups = [
+                    crate::i18n::remote_owner(),
+                    crate::i18n::remote_group(),
+                    crate::i18n::remote_others(),
+                ];
+                let bits = [
+                    crate::i18n::remote_read(),
+                    crate::i18n::remote_write(),
+                    crate::i18n::remote_execute(),
+                ];
+                let grid = groups.iter().enumerate().map(|(group, name)| {
+                    let row = bits.iter().enumerate().map(|(bit, label)| {
+                        let entity = entity.clone();
+                        let id = format!("chmod-{group}-{bit}");
+                        div()
+                            .debug_selector({
+                                let id = id.clone();
+                                move || id
+                            })
+                            .child(
+                                gpui_component::checkbox::Checkbox::new(gpui::ElementId::Name(
+                                    id.into(),
+                                ))
+                                .label(*label)
+                                .checked(permissions.bits[group][bit])
+                                .on_click(
+                                    move |checked, _, cx| {
+                                        let checked = *checked;
+                                        let _ = entity.update(cx, |this, cx| {
+                                            let mut next = permissions;
+                                            next.bits[group][bit] = checked;
+                                            this.app.set_remote_permissions(next);
+                                            cx.notify();
+                                        });
+                                    },
+                                ),
+                            )
+                    });
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_3()
+                        .child(
+                            div()
+                                .w(gpui::px(72.0))
+                                .text_color(theme.muted_foreground)
+                                .child(*name),
+                        )
+                        .children(row)
+                });
+                let buttons = [
+                    ButtonSpec::strong(crate::i18n::remote_apply()),
+                    ButtonSpec::plain(crate::i18n::cancel()),
+                ];
+                let body = div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .text_sm()
+                    .children(grid)
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(crate::i18n::remote_chmod_octal())
+                            .child(
+                                div()
+                                    .debug_selector(|| "chmod-octal".into())
+                                    .w(gpui::px(80.0))
+                                    .child(Input::new(&octal_input)),
+                            ),
+                    )
+                    .into_any_element();
+                Some(modal(
+                    Dialog {
+                        id: "remote-chmod",
+                        title: crate::i18n::remote_chmod_title().into(),
+                        width: CHMOD_DIALOG_WIDTH,
+                        buttons: &buttons,
+                    },
+                    body,
+                    Rc::new(move |event, _, cx| {
+                        let _ = entity.update(cx, |this, cx| {
+                            if event == DialogEvent::Button(0) {
+                                this.app.submit_remote_chmod();
+                            } else {
+                                this.app.cancel_remote_dialog();
+                            }
+                            this.remote.octal_input = None;
+                            cx.notify();
+                        });
+                    }),
+                    cx,
+                ))
+            }
+            RemoteDialogView::Delete { paths, has_folder } => {
+                let buttons = [
+                    ButtonSpec::strong(crate::i18n::delete()),
+                    ButtonSpec::plain(crate::i18n::cancel()),
+                ];
+                let body = div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .text_sm()
+                    .child(crate::i18n::dynamic::remote_delete_count(paths.len()))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .text_color(theme.muted_foreground)
+                            .children(path_lines(&paths)),
+                    )
+                    .children(has_folder.then(crate::i18n::remote_delete_folder_contents))
+                    .child(
+                        div()
+                            .text_color(theme.danger)
+                            .child(crate::i18n::remote_delete_irreversible()),
+                    )
+                    .into_any_element();
+                Some(modal(
+                    Dialog {
+                        id: "remote-delete",
+                        title: crate::i18n::remote_delete_title().into(),
+                        width: LIST_DIALOG_WIDTH,
+                        buttons: &buttons,
+                    },
+                    body,
+                    Rc::new(move |event, _, cx| {
+                        let _ = entity.update(cx, |this, cx| {
+                            if event == DialogEvent::Button(0) {
+                                this.app.confirm_remote_delete();
+                            } else {
+                                this.app.cancel_remote_dialog();
+                            }
+                            cx.notify();
+                        });
+                    }),
+                    cx,
+                ))
+            }
+        }
+    }
+
+    fn conflict_dialog(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        use crate::ui::list_common::ConflictChoice;
+        let names = self.app.conflict_prompt()?;
+        let entity = cx.entity().downgrade();
+        let theme = cx.theme();
+        let buttons = [
+            ButtonSpec::strong(crate::i18n::conflict_overwrite()),
+            ButtonSpec::plain(crate::i18n::conflict_skip()),
+            ButtonSpec::plain(crate::i18n::cancel()),
+        ];
+        let lines: Vec<String> = names
+            .iter()
+            .map(|(name, is_dir)| {
+                if *is_dir {
+                    format!("{name} {}", crate::i18n::conflict_folder_mark())
+                } else {
+                    name.clone()
+                }
+            })
+            .collect();
+        let body = div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .text_sm()
+            .child(crate::i18n::dynamic::conflict_count(names.len()))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .text_color(theme.muted_foreground)
+                    .children(path_lines(&lines)),
+            )
+            .child(
+                div()
+                    .text_color(theme.danger)
+                    .child(crate::i18n::conflict_irreversible()),
+            )
+            .into_any_element();
+        Some(modal(
+            Dialog {
+                id: "conflict",
+                title: crate::i18n::conflict_title().into(),
+                width: LIST_DIALOG_WIDTH,
+                buttons: &buttons,
+            },
+            body,
+            Rc::new(move |event, _, cx| {
+                let choice = match event {
+                    DialogEvent::Button(0) => Some(ConflictChoice::Overwrite),
+                    DialogEvent::Button(1) => Some(ConflictChoice::Skip),
+                    DialogEvent::Button(_) | DialogEvent::Dismiss => None,
+                };
+                let _ = entity.update(cx, |this, cx| {
+                    this.app.answer_conflict(choice);
+                    cx.notify();
+                });
+            }),
+            cx,
+        ))
+    }
+
+    pub(super) fn remote_dialogs(
+        &mut self,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         if let Some(dialog) = self.hostkey_dialog(cx) {
+            return Some(dialog);
+        }
+        if let Some(dialog) = self.conflict_dialog(cx) {
+            return Some(dialog);
+        }
+        if let Some(dialog) = self.ops_dialog(window, cx) {
             return Some(dialog);
         }
         let (name, running) = self.app.site_remove_prompt()?;
@@ -707,6 +1110,337 @@ mod tests {
             .app
             .connected_sites()
             .is_empty()));
+    }
+
+    struct Scratch(std::path::PathBuf);
+
+    impl Scratch {
+        fn new(tag: &str, files: &[&str]) -> Self {
+            let root = std::env::temp_dir().join(format!("moa-r-{tag}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            std::fs::create_dir_all(&root).expect("시험 폴더");
+            for name in files {
+                std::fs::write(root.join(name), b"x").expect("시험 파일");
+            }
+            Self(root)
+        }
+    }
+
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn connect_beside_local(
+        view: &Entity<MoaWindow>,
+        cx: &mut VisualTestContext,
+        local: &std::path::Path,
+    ) -> (PanelId, PanelId) {
+        let left = active_panel(view, cx);
+        let repaint = view.read_with(cx, |this, _| this.repaint.clone());
+        view.update(cx, |this, _| {
+            if let Some(panel) = this.app.view_mut().panel_mut(left) {
+                panel.navigate_to(local.to_path_buf(), &repaint);
+            }
+        });
+        connect(view, cx);
+        let right = active_panel(view, cx);
+        assert!(wait_until(view, cx, |this| {
+            let view = this.app.view_mut();
+            view.panel(right)
+                .is_some_and(|panel| panel.list().len() >= 5)
+                && view
+                    .panel(left)
+                    .is_some_and(|panel| !panel.list().is_empty())
+        }));
+        (left, right)
+    }
+
+    fn row_of(
+        view: &Entity<MoaWindow>,
+        cx: &mut VisualTestContext,
+        panel: PanelId,
+        name: &str,
+    ) -> &'static str {
+        let index = view.update(cx, |this, _| {
+            let list = this.app.view_mut().panel(panel)?.list();
+            (0..list.len()).find(|&index| {
+                list.row_view(index, &[crate::ui::list_details::ColumnKind::Name])
+                    .is_some_and(|row| row.cells.first().is_some_and(|cell| cell == name))
+            })
+        });
+        let index = index.unwrap_or_else(|| panic!("{name} 줄이 없다"));
+        leak(format!("pane-{}-row-{index}", panel.0))
+    }
+
+    fn bounds_in(
+        cx: &mut VisualTestContext,
+        pane: PanelId,
+        row: &str,
+    ) -> gpui::Bounds<gpui::Pixels> {
+        let pane = cx
+            .debug_bounds(leak(format!("pane-{}", pane.0)))
+            .expect("패널");
+        let index = row.rsplit('-').next().unwrap_or_default();
+        let bounds = cx.debug_bounds(leak(format!("row-{index}"))).expect("줄");
+        if pane.contains(&bounds.center()) {
+            bounds
+        } else {
+            let shift = pane.origin.x - bounds.origin.x;
+            gpui::Bounds {
+                origin: gpui::point(bounds.origin.x + shift, bounds.origin.y),
+                size: bounds.size,
+            }
+        }
+    }
+
+    fn row_center(
+        view: &Entity<MoaWindow>,
+        cx: &mut VisualTestContext,
+        panel: PanelId,
+        name: &str,
+    ) -> gpui::Point<gpui::Pixels> {
+        let row = row_of(view, cx, panel, name);
+        bounds_in(cx, panel, row).center()
+    }
+
+    fn queue_len(view: &Entity<MoaWindow>, cx: &mut VisualTestContext) -> usize {
+        view.read_with(cx, |this, _| this.app.queue_len())
+    }
+
+    #[gpui::test]
+    fn 원격_줄_우클릭은_원격_메뉴를_연다(cx: &mut TestAppContext) {
+        let local = Scratch::new("menu", &[]);
+        let (view, cx) = open(cx);
+        let (_, right) = connect_beside_local(&view, cx, &local.0);
+        let row = row_of(&view, cx, right, "readme.txt");
+        let at = bounds_in(cx, right, row).center();
+        cx.simulate_event(gpui::MouseDownEvent {
+            button: MouseButton::Right,
+            position: at,
+            modifiers: Modifiers::none(),
+            click_count: 1,
+            first_mouse: false,
+        });
+        cx.simulate_event(gpui::MouseUpEvent {
+            button: MouseButton::Right,
+            position: at,
+            modifiers: Modifiers::none(),
+            click_count: 1,
+        });
+        cx.run_until_parked();
+        view.update(cx, |_, cx| cx.notify());
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds("remote-menu").is_some(),
+            "원격 메뉴가 뜨지 않았다"
+        );
+        assert!(cx.debug_bounds("remote-menu-newfolder").is_some());
+        assert!(cx.debug_bounds("remote-menu-delete").is_some());
+    }
+
+    fn open_menu_on(
+        cx: &mut VisualTestContext,
+        view: &Entity<MoaWindow>,
+        at: gpui::Point<gpui::Pixels>,
+    ) {
+        cx.simulate_event(gpui::MouseDownEvent {
+            button: MouseButton::Right,
+            position: at,
+            modifiers: Modifiers::none(),
+            click_count: 1,
+            first_mouse: false,
+        });
+        cx.simulate_event(gpui::MouseUpEvent {
+            button: MouseButton::Right,
+            position: at,
+            modifiers: Modifiers::none(),
+            click_count: 1,
+        });
+        cx.run_until_parked();
+        view.update(cx, |_, cx| cx.notify());
+        cx.run_until_parked();
+    }
+
+    fn selected(
+        view: &Entity<MoaWindow>,
+        cx: &mut VisualTestContext,
+        panel: PanelId,
+    ) -> Vec<String> {
+        view.update(cx, |this, _| {
+            let state = this.app.view_mut().panel(panel)?;
+            let dir = state.remote_dir()?;
+            Some(
+                state
+                    .list()
+                    .selected_remote(&dir)
+                    .into_iter()
+                    .map(|item| item.path.as_str().to_owned())
+                    .collect(),
+            )
+        })
+        .unwrap_or_default()
+    }
+
+    #[gpui::test]
+    fn 원격_목록에서_선택_밖_줄을_우클릭하면_그_줄만_고른다(
+        cx: &mut TestAppContext,
+    ) {
+        let local = Scratch::new("pick", &[]);
+        let (view, cx) = open(cx);
+        let (_, right) = connect_beside_local(&view, cx, &local.0);
+        let first = row_center(&view, cx, right, "data.bin");
+        cx.simulate_click(first, Modifiers::none());
+        cx.run_until_parked();
+        let other = row_center(&view, cx, right, "readme.txt");
+        open_menu_on(cx, &view, other);
+        assert_eq!(selected(&view, cx, right), vec!["/readme.txt".to_owned()]);
+    }
+
+    #[gpui::test]
+    fn 원격_메뉴_조작은_고른_줄_전부를_싣는다(cx: &mut TestAppContext) {
+        let local = Scratch::new("all", &[]);
+        let (view, cx) = open(cx);
+        let (_, right) = connect_beside_local(&view, cx, &local.0);
+        let a = row_center(&view, cx, right, "data.bin");
+        let b = row_center(&view, cx, right, "readme.txt");
+        cx.simulate_click(a, Modifiers::none());
+        cx.simulate_click(b, Modifiers::control());
+        cx.run_until_parked();
+        open_menu_on(cx, &view, b);
+        click(cx, "remote-menu-delete");
+        let paths = view.read_with(cx, |this, _| match this.app.remote_dialog_view() {
+            Some(crate::ui::app::RemoteDialogView::Delete { paths, .. }) => paths,
+            _ => Vec::new(),
+        });
+        assert_eq!(paths.len(), 2, "{paths:?}");
+    }
+
+    #[gpui::test]
+    fn 원격_줄_우클릭은_셸_워커를_부르지_않는다(cx: &mut TestAppContext) {
+        let local = Scratch::new("shell", &[]);
+        let (view, cx) = open(cx);
+        let (_, right) = connect_beside_local(&view, cx, &local.0);
+        let at = row_center(&view, cx, right, "data.bin");
+        open_menu_on(cx, &view, at);
+        assert!(view.read_with(cx, |this, _| !this.app.shell_menu_requested()));
+    }
+
+    #[gpui::test]
+    fn 새_폴더_대화로_만든_폴더가_가짜_서버에_생긴다(cx: &mut TestAppContext) {
+        let local = Scratch::new("mkdir", &[]);
+        let (view, cx) = open(cx);
+        let (_, right) = connect_beside_local(&view, cx, &local.0);
+        let at = row_center(&view, cx, right, "data.bin");
+        open_menu_on(cx, &view, at);
+        click(cx, "remote-menu-newfolder");
+        assert!(
+            cx.debug_bounds("remote-name").is_some(),
+            "이름 대화가 뜨지 않았다"
+        );
+        cx.simulate_input("새폴더");
+        click(cx, "remote-name-button-0");
+        assert!(wait_until(&view, cx, |this| {
+            this.app
+                .fake_server()
+                .is_some_and(|server| server.calls().iter().any(|call| call == "mkdir"))
+        }));
+        assert!(cx.debug_bounds("remote-name").is_none());
+    }
+
+    #[gpui::test]
+    fn 삭제는_확인한_뒤에만_서버에서_지운다(cx: &mut TestAppContext) {
+        let local = Scratch::new("delete", &[]);
+        let (view, cx) = open(cx);
+        let (_, right) = connect_beside_local(&view, cx, &local.0);
+        let at = row_center(&view, cx, right, "readme.txt");
+        open_menu_on(cx, &view, at);
+        click(cx, "remote-menu-delete");
+        assert!(cx.debug_bounds("remote-delete").is_some());
+        assert!(server(&view, cx).deleted().is_empty(), "확인 전에 지웠다");
+        click(cx, "remote-delete-button-0");
+        assert!(wait_until(&view, cx, |this| {
+            this.app
+                .fake_server()
+                .is_some_and(|server| !server.deleted().is_empty())
+        }));
+    }
+
+    #[gpui::test]
+    fn 원격_메뉴_받기가_큐에_넣는다(cx: &mut TestAppContext) {
+        let local = Scratch::new("download", &[]);
+        let (view, cx) = open(cx);
+        let (_, right) = connect_beside_local(&view, cx, &local.0);
+        let at = row_center(&view, cx, right, "data.bin");
+        open_menu_on(cx, &view, at);
+        click(cx, "remote-menu-download");
+        assert!(wait_until(&view, cx, |this| this.app.queue_len() > 0));
+    }
+
+    #[gpui::test]
+    fn 원격_줄을_로컬_패널로_끌면_받기가_큐에_든다(cx: &mut TestAppContext) {
+        let local = Scratch::new("drag-down", &[]);
+        let (view, cx) = open(cx);
+        let (left, right) = connect_beside_local(&view, cx, &local.0);
+        let from = row_center(&view, cx, right, "data.bin");
+        let to = cx
+            .debug_bounds(leak(format!("list-area-{}", left.0)))
+            .expect("왼쪽 목록")
+            .center();
+        super::super::tests::drag_to(cx, from, to, false, |_| {});
+        assert!(wait_until(&view, cx, |this| this.app.queue_len() > 0));
+    }
+
+    #[gpui::test]
+    fn 로컬_줄을_원격_패널로_끌면_올리기가_큐에_든다(cx: &mut TestAppContext) {
+        let local = Scratch::new("drag-up", &["up.txt"]);
+        let (view, cx) = open(cx);
+        let (left, right) = connect_beside_local(&view, cx, &local.0);
+        let from = row_center(&view, cx, left, "up.txt");
+        let to = cx
+            .debug_bounds(leak(format!("list-area-{}", right.0)))
+            .expect("오른쪽 목록")
+            .center();
+        super::super::tests::drag_to(cx, from, to, false, |_| {});
+        assert!(wait_until(&view, cx, |this| this.app.queue_len() > 0));
+    }
+
+    #[gpui::test]
+    fn 탐색기에서_원격_패널로_떨군_경로는_올리기로_큐에_든다(
+        cx: &mut TestAppContext,
+    ) {
+        let local = Scratch::new("os-drop", &["dropped.txt"]);
+        let (view, cx) = open(cx);
+        let (_, right) = connect_beside_local(&view, cx, &local.0);
+        let dropped = local.0.join("dropped.txt");
+        view.update(cx, |this, _| this.app.os_drop(right, vec![dropped]));
+        assert!(wait_until(&view, cx, |this| this.app.queue_len() > 0));
+    }
+
+    #[gpui::test]
+    fn 같은_이름이_있으면_충돌_대화가_먼저_뜨고_취소하면_큐가_비어_있다(
+        cx: &mut TestAppContext,
+    ) {
+        let local = Scratch::new("conflict", &["data.bin"]);
+        let (view, cx) = open(cx);
+        let (_, right) = connect_beside_local(&view, cx, &local.0);
+        let at = row_center(&view, cx, right, "data.bin");
+        open_menu_on(cx, &view, at);
+        click(cx, "remote-menu-download");
+        assert!(wait_until(&view, cx, |this| this
+            .app
+            .conflict_prompt()
+            .is_some()));
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds("conflict").is_some(),
+            "충돌 대화가 뜨지 않았다"
+        );
+        assert_eq!(queue_len(&view, cx), 0, "묻기 전에 큐에 넣었다");
+        click(cx, "conflict-button-2");
+        assert!(cx.debug_bounds("conflict").is_none());
+        assert_eq!(queue_len(&view, cx), 0, "취소했는데 큐에 들었다");
     }
 
     #[gpui::test]

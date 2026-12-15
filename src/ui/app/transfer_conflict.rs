@@ -179,6 +179,35 @@ impl ExplorerApp {
         }
     }
 
+    pub fn conflict_prompt(&self) -> Option<Vec<(String, bool)>> {
+        let (check, conflicts) = self.conflict_dialog.as_ref()?;
+        Some(
+            conflicts
+                .iter()
+                .map(|name| {
+                    let is_dir = check
+                        .drop
+                        .items
+                        .iter()
+                        .any(|item| item.is_dir() && item.name() == *name);
+                    (name.clone(), is_dir)
+                })
+                .collect(),
+        )
+    }
+
+    pub fn answer_conflict(&mut self, choice: Option<ConflictChoice>) {
+        let Some((check, conflicts)) = self.conflict_dialog.take() else {
+            return;
+        };
+        if let Some(choice) = choice
+            && let Some(drop) = apply_conflict_choice(check.drop, &conflicts, choice.into())
+        {
+            self.apply_drop(drop);
+        }
+        self.drain_conflict_checks();
+    }
+
     /// 끌어다 놓은 것을 전송 큐에 넣는다 (FR-38).
     ///
     /// **로컬 → 원격은 올리기, 원격 → 로컬은 받기**다. 여기까지 오는 것은 그 둘뿐이다 —

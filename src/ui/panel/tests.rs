@@ -3329,6 +3329,12 @@ fn 연결되지_않은_원격_패널은_항목_수를_모른다고_보인다() {
 }
 
 #[test]
+fn 로컬_탭에서는_원격_대상_목록이_비어_있다() {
+    let (panel, _) = panel_with_local_rows(r"C:\테스트", vec![local_entry("a.txt", false)]);
+    assert!(panel.selected_remote().is_empty());
+}
+
+#[test]
 fn 원격_탭에서는_셸_메뉴를_요청하지_않는다() {
     let repaint = crate::ui::repaint::Repaint::noop();
     let (mut panel, _) = remote_panel_in(TabPhase::Ok);

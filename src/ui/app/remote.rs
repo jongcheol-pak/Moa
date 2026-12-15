@@ -988,6 +988,161 @@ impl ExplorerApp {
     }
 }
 
+pub enum RemoteDialogView {
+    Name {
+        rename: bool,
+        initial: String,
+        error: Option<String>,
+    },
+    Chmod {
+        permissions: Permissions,
+        octal: String,
+    },
+    Delete {
+        paths: Vec<String>,
+        has_folder: bool,
+    },
+}
+
+impl ExplorerApp {
+    pub fn remote_menu(
+        &mut self,
+        panel: PanelId,
+    ) -> Option<(Vec<remote_menu::MenuRow>, Vec<RemoteTarget>)> {
+        let view = self.ensure_active_view();
+        let targets = view.transfer_targets();
+        let state = view.panels.get(&panel)?;
+        let dir = state.remote_dir()?;
+        let selected = state.list().selected_remote(&dir);
+        let connected = state.is_remote_connected();
+        Some((
+            remote_menu::menu_rows(selected.len(), connected, targets),
+            selected,
+        ))
+    }
+
+    pub fn tab_marks(&mut self, panel: PanelId) -> Vec<crate::ui::tabs::TabMark> {
+        let view = self.ensure_active_view();
+        let targets = view.transfer_targets();
+        view.panels
+            .get(&panel)
+            .map(|state| {
+                state
+                    .tabs()
+                    .iter()
+                    .map(|tab| crate::ui::tabs::tab_mark(tab.id, targets))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    pub fn pick_remote_menu(
+        &mut self,
+        panel: PanelId,
+        action: RemoteMenuAction,
+        targets: Vec<RemoteTarget>,
+    ) {
+        self.apply_remote_menu(panel, action, targets);
+    }
+
+    pub fn remote_dialog_view(&self) -> Option<RemoteDialogView> {
+        let ops = &self.remote_ops;
+        Some(match ops.dialog? {
+            RemoteDialog::Rename | RemoteDialog::NewFolder => RemoteDialogView::Name {
+                rename: ops.dialog == Some(RemoteDialog::Rename),
+                initial: ops.name.clone(),
+                error: ops.error.clone(),
+            },
+            RemoteDialog::Chmod => RemoteDialogView::Chmod {
+                permissions: ops.permissions,
+                octal: ops.octal.clone(),
+            },
+            RemoteDialog::Delete => RemoteDialogView::Delete {
+                paths: ops
+                    .targets
+                    .iter()
+                    .map(|item| item.path.as_str().to_owned())
+                    .collect(),
+                has_folder: remote_menu::has_folder(&ops.targets),
+            },
+        })
+    }
+
+    pub fn cancel_remote_dialog(&mut self) {
+        self.remote_ops.dialog = None;
+        self.remote_ops.error = None;
+    }
+
+    pub fn submit_remote_name(&mut self, raw: &str) {
+        let (Some(dialog), Some(conn)) = (self.remote_ops.dialog, self.remote_ops.conn) else {
+            return;
+        };
+        let name = match remote_menu::validate_name(raw) {
+            Ok(name) => name.to_owned(),
+            Err(message) => {
+                self.remote_ops.name = raw.to_owned();
+                self.remote_ops.error = Some(message.to_owned());
+                return;
+            }
+        };
+        let command = if dialog == RemoteDialog::Rename {
+            self.remote_ops.targets.first().and_then(|item| {
+                Some(ConnCommand::Rename {
+                    from: item.path.clone(),
+                    to: item.path.parent()?.join(&name),
+                })
+            })
+        } else {
+            self.remote_dir(conn)
+                .map(|dir| ConnCommand::Mkdir(dir.join(&name)))
+        };
+        self.cancel_remote_dialog();
+        if let Some(command) = command {
+            self.manager.send(conn, command);
+        }
+    }
+
+    pub fn set_remote_permissions(&mut self, permissions: Permissions) {
+        self.remote_ops.permissions = permissions;
+        self.remote_ops.octal = permissions.to_octal_text();
+    }
+
+    pub fn set_remote_octal(&mut self, text: &str) {
+        self.remote_ops.octal = text.to_owned();
+        if let Some(permissions) = Permissions::from_octal_text(text) {
+            self.remote_ops.permissions = permissions;
+        }
+    }
+
+    pub fn submit_remote_chmod(&mut self) {
+        let Some(conn) = self.remote_ops.conn else {
+            return;
+        };
+        let mode = self.remote_ops.permissions.to_mode();
+        self.cancel_remote_dialog();
+        for item in std::mem::take(&mut self.remote_ops.targets) {
+            self.manager.send(
+                conn,
+                ConnCommand::Chmod {
+                    path: item.path,
+                    mode,
+                },
+            );
+        }
+    }
+
+    pub fn confirm_remote_delete(&mut self) {
+        let Some(conn) = self.remote_ops.conn else {
+            return;
+        };
+        self.cancel_remote_dialog();
+        for item in std::mem::take(&mut self.remote_ops.targets) {
+            self.manager
+                .send(conn, delete_command(item.path, item.is_dir));
+        }
+    }
+}
+
 pub(crate) enum RemoteSessions {
     Real,
     #[cfg(any(test, debug_assertions))]

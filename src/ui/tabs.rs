@@ -9,6 +9,27 @@ use crate::panel::tabs::TabId;
 use crate::remote::types::SiteId;
 use crate::ui::menu::Command;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TabMark {
+    Plain,
+    Download,
+    Upload,
+}
+
+pub fn tab_mark(id: TabId, targets: TransferTargets) -> TabMark {
+    if targets.download == Some(id) {
+        TabMark::Download
+    } else if targets.upload == Some(id) {
+        TabMark::Upload
+    } else {
+        TabMark::Plain
+    }
+}
+
+pub fn mark_dimmed(phase: Option<&crate::panel::tabs::TabPhase>) -> bool {
+    phase.is_some_and(|phase| *phase != crate::panel::tabs::TabPhase::Ok)
+}
+
 // ── 새 탭 메뉴 (FR-33) ──
 
 /// 전송 대상 탭과 지금 할 수 있는 일 — 앱이 정해 패널·탭 스트립으로 내려보낸다 (FR-54).
@@ -84,5 +105,44 @@ mod tests {
     fn 경계_길이는_자르지_않는다() {
         let exact: String = "가".repeat(16);
         assert_eq!(elide(&exact), exact);
+    }
+
+    fn ids() -> (TabId, TabId, TabId) {
+        use crate::panel::tabs::{TabState, TabsModel};
+        let mut model = TabsModel::new(TabState::new(std::path::PathBuf::from(r"C:\")));
+        model.add(TabState::new(std::path::PathBuf::from(r"C:\a")));
+        model.add(TabState::new(std::path::PathBuf::from(r"C:\b")));
+        let ids: Vec<TabId> = model.tabs().iter().map(|tab| tab.id).collect();
+        (ids[0], ids[1], ids[2])
+    }
+
+    #[test]
+    fn 받기_대상_탭은_받기_화살표를_단다() {
+        let (down, up, plain) = ids();
+        let targets = TransferTargets {
+            download: Some(down),
+            upload: Some(up),
+            can_download: true,
+            can_upload: true,
+        };
+        assert_eq!(tab_mark(down, targets), TabMark::Download);
+        assert_eq!(tab_mark(up, targets), TabMark::Upload);
+        assert_eq!(tab_mark(plain, targets), TabMark::Plain);
+    }
+
+    #[test]
+    fn 대상이_없으면_모든_탭이_폴더다() {
+        let (a, b, _) = ids();
+        assert_eq!(tab_mark(a, TransferTargets::default()), TabMark::Plain);
+        assert_eq!(tab_mark(b, TransferTargets::default()), TabMark::Plain);
+    }
+
+    #[test]
+    fn 끊긴_원격_탭은_대상이어도_아이콘이_흐리다() {
+        use crate::panel::tabs::TabPhase;
+        assert!(!mark_dimmed(None), "로컬 탭은 늘 또렷하다");
+        assert!(!mark_dimmed(Some(&TabPhase::Ok)));
+        assert!(mark_dimmed(Some(&TabPhase::Connecting)));
+        assert!(mark_dimmed(Some(&TabPhase::New)));
     }
 }

@@ -60,6 +60,7 @@ mod update;
 
 #[cfg(debug_assertions)]
 pub use fake_remote::fake_remote_requested;
+pub use remote::RemoteDialogView;
 use remote::{RelistPending, RemoteOps};
 use transfer_conflict::ConflictCheck;
 
@@ -1084,6 +1085,16 @@ impl ExplorerApp {
             attempts: 1,
         };
         self.manager = ConnectionManager::with_retry(self.repaint.clone(), fast);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn shell_menu_requested(&self) -> bool {
+        self.shell_menu.is_some()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn queue_len(&self) -> usize {
+        self.queue.len()
     }
 
     #[cfg(test)]
