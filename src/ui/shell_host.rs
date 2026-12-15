@@ -12,12 +12,14 @@ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::ClientToScreen;
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_V};
 use windows::Win32::UI::Shell::{
     DefSubclassProc, SHELLEXECUTEINFOW, SetWindowSubclass, ShellExecuteExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    SW_HIDE, SW_SHOW, SW_SHOWNORMAL, ShowWindow, WM_APPCOMMAND, WM_KEYDOWN,
+    HTCAPTION, HTTOP, SW_HIDE, SW_SHOW, SW_SHOWNORMAL, ShowWindow, WM_APPCOMMAND, WM_KEYDOWN,
+    WM_NCHITTEST,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -160,6 +162,24 @@ fn app_nav_from_lparam(lparam: isize) -> Option<AppNav> {
     }
 }
 
+fn top_edge_hit(below: u32) -> u32 {
+    if below == HTCAPTION { HTTOP } else { below }
+}
+
+fn with_screen_y(lparam: isize, y: i32) -> isize {
+    (((y as u16 as u32) << 16) | (lparam as u32 & 0xFFFF)) as isize
+}
+
+fn title_middle_y(hwnd: HWND) -> i32 {
+    let mut origin = POINT::default();
+    // SAFETY: 유효한 창 핸들 + 스택의 POINT 하나를 변환하고 DPI 를 읽기만 한다
+    let dpi = unsafe {
+        let _ = ClientToScreen(hwnd, &mut origin);
+        GetDpiForWindow(hwnd)
+    };
+    origin.y + (crate::ui::titlebar::TITLEBAR_HEIGHT / 2.0 * dpi as f32 / 96.0) as i32
+}
+
 /// 창 서브클래스 프로시저 — 메뉴 모달 중의 소유자 메시지를 셸에 전달한다.
 /// 메뉴가 떠 있지 않으면 `forward_menu_msg`가 `None`을 주므로 원래 프로시저로 넘긴다
 unsafe extern "system" fn shell_menu_proc(
@@ -177,6 +197,17 @@ unsafe extern "system" fn shell_menu_proc(
     }
     if let Some(result) = forward_menu_msg(msg, wparam, lparam) {
         return result;
+    }
+    if msg == WM_NCHITTEST {
+        // SAFETY: 받은 판정 메시지를 원래 창 프로시저에 넘기고, 위쪽 변이면 같은 x 의 타이틀바 가운데 점으로 한 번 더 묻는다
+        let hit = unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) };
+        if hit.0 as u32 != HTTOP {
+            return hit;
+        }
+        let below = LPARAM(with_screen_y(lparam.0, title_middle_y(hwnd)));
+        // SAFETY: 위와 같은 창 프로시저에 판정 점만 바꿔 넘긴다
+        let below = unsafe { DefSubclassProc(hwnd, msg, wparam, below) };
+        return LRESULT(top_edge_hit(below.0 as u32) as isize);
     }
     if msg == WM_APPCOMMAND
         && let Some(nav) = app_nav_from_lparam(lparam.0)
@@ -201,6 +232,7 @@ unsafe extern "system" fn shell_menu_proc(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use windows::Win32::UI::WindowsAndMessaging::{HTCLIENT, HTCLOSE, HTMAXBUTTON, HTMINBUTTON};
 
     #[test]
     fn 브라우저_뒤로_앞으로만_가려낸다() {
@@ -215,5 +247,28 @@ mod tests {
         // 볼륨·미디어 등 다른 명령은 우리 것이 아니다 — 삼키지 않고 넘어가야 한다
         assert_eq!(app_nav_from_lparam(마우스가_보낸(9)), None);
         assert_eq!(app_nav_from_lparam(0), None);
+    }
+
+    #[test]
+    fn 위쪽_변은_창_단추와_토글에_양보한다() {
+        assert_eq!(top_edge_hit(HTCLOSE), HTCLOSE);
+        assert_eq!(top_edge_hit(HTMAXBUTTON), HTMAXBUTTON);
+        assert_eq!(top_edge_hit(HTMINBUTTON), HTMINBUTTON);
+        assert_eq!(top_edge_hit(HTCLIENT), HTCLIENT);
+    }
+
+    #[test]
+    fn 제목_자리의_위쪽_변은_크기_조절로_남는다() {
+        assert_eq!(top_edge_hit(HTCAPTION), HTTOP);
+    }
+
+    #[test]
+    fn 판정_점은_x를_두고_y만_바꾼다() {
+        let lparam = ((-4i16 as u16 as u32) << 16 | (-8i16 as u16 as u32)) as isize;
+        let moved = with_screen_y(lparam, 14);
+        assert_eq!(moved as u16 as i16, -8);
+        assert_eq!((moved >> 16) as u16 as i16, 14);
+        let moved = with_screen_y(lparam, -2);
+        assert_eq!((moved >> 16) as u16 as i16, -2);
     }
 }
