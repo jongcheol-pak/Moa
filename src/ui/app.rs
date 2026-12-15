@@ -689,6 +689,7 @@ pub struct ExplorerApp {
     export_log: Vec<Vec<PathBuf>>,
     #[cfg(test)]
     pub(crate) palette_log: Vec<crate::app::palette::Target>,
+    preview: crate::ui::preview::PreviewPane,
     /// 이름 바꾸기·삭제의 결과를 받는 자리 (FR-64) — 복사와 같은 방식이다
     file_op_tx: std::sync::mpsc::Sender<crate::fs::file_op::FileOpOutcome>,
     file_op_rx: std::sync::mpsc::Receiver<crate::fs::file_op::FileOpOutcome>,
@@ -842,6 +843,7 @@ impl ExplorerApp {
             export_log: Vec::new(),
             #[cfg(test)]
             palette_log: Vec::new(),
+            preview: crate::ui::preview::PreviewPane::new(),
             file_op_tx,
             file_op_rx,
             undo_log: crate::fs::undo::UndoLog::default(),
@@ -967,6 +969,18 @@ impl ExplorerApp {
                     self.undo_log
                         .push(crate::fs::undo::entry_for_created(&path, stamp));
                 }
+            }
+        }
+        if self.preview.is_open() {
+            let target = self
+                .views
+                .get(&self.workspaces.active().id)
+                .and_then(|view| view.panels.get(&view.active))
+                .map_or(crate::ui::preview::PreviewTarget::Nothing, |panel| {
+                    panel.preview_target()
+                });
+            if self.preview.update(target) {
+                repaint.request_after(std::time::Duration::from_millis(50));
             }
         }
         self.sync_subtitle();
@@ -1123,6 +1137,14 @@ impl ExplorerApp {
     #[cfg(test)]
     pub(crate) fn palette_shown(&self) -> Vec<crate::app::palette::Target> {
         self.quick_open.shown_targets()
+    }
+
+    pub(crate) fn preview(&self) -> &crate::ui::preview::PreviewPane {
+        &self.preview
+    }
+
+    pub(crate) fn preview_mut(&mut self) -> &mut crate::ui::preview::PreviewPane {
+        &mut self.preview
     }
 
     pub(crate) fn quick_open(&self) -> &crate::ui::palette::QuickOpen {
@@ -1354,6 +1376,7 @@ impl ExplorerApp {
             }
             Command::ToggleSidebar => self.toggle_sidebar(),
             Command::QuickOpen => self.open_quick_open(),
+            Command::TogglePreview => self.preview.toggle(),
             Command::MoveSelection { down, extend } => {
                 if let Some(panel) = self.command_panel_mut(target) {
                     panel.move_selection(down, extend);

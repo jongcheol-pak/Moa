@@ -95,6 +95,7 @@ pub struct MoaWindow {
         Subscription,
     )>,
     palette_input: Option<(Entity<InputState>, Subscription)>,
+    preview_drag: Option<(f32, f32)>,
     _wake: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
@@ -154,6 +155,7 @@ impl MoaWindow {
             ws_insert: None,
             bulk_inputs: Vec::new(),
             palette_input: None,
+            preview_drag: None,
             _wake: wake,
             _subscriptions: vec![bounds, quit, closed],
         }
@@ -445,6 +447,16 @@ impl MoaWindow {
     }
 
     fn on_drag(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
+        if let Some((start_x, start_width)) = self.preview_drag {
+            if event.pressed_button != Some(MouseButton::Left) {
+                self.preview_drag = None;
+                return;
+            }
+            let x = f32::from(event.position.x);
+            self.app.preview_mut().set_width(start_width + start_x - x);
+            cx.notify();
+            return;
+        }
         if let Some(header) = self.header.as_mut() {
             if event.pressed_button != Some(MouseButton::Left) {
                 self.header = None;
@@ -1614,18 +1626,34 @@ impl Render for MoaWindow {
         });
         let panes = self.panes(window, cx);
         let store = self.body.clone();
-        let body = div().flex_1().flex().flex_row().children(sidebar).child(
-            div()
-                .flex_1()
-                .h_full()
-                .relative()
-                .child(
-                    canvas(move |bounds, _, _| store.set(bounds), |_, _, _, _| {})
-                        .absolute()
-                        .size_full(),
-                )
-                .child(panes),
-        );
+        let on_resize: crate::ui::preview::OnResize = {
+            let entity = entity.clone();
+            Rc::new(move |x, _, cx| {
+                let _ = entity.update(cx, |this, _| {
+                    this.preview_drag = Some((x, this.app.preview().width()));
+                });
+            })
+        };
+        let preview = crate::ui::preview::view(self.app.preview(), on_resize, cx);
+        let body = div()
+            .flex_1()
+            .flex()
+            .flex_row()
+            .children(sidebar)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .relative()
+                    .child(
+                        canvas(move |bounds, _, _| store.set(bounds), |_, _, _, _| {})
+                            .absolute()
+                            .size_full(),
+                    )
+                    .child(panes),
+            )
+            .children(preview);
         let notice = self.app.notice(now).map(|(text, left)| {
             self.repaint
                 .request_after(Duration::from_secs_f64(left.max(0.0)));
@@ -1702,6 +1730,7 @@ impl Render for MoaWindow {
                 cx.listener(|this, _, _, _| {
                     this.drag = None;
                     this.header = None;
+                    this.preview_drag = None;
                 }),
             )
             .on_mouse_down(
@@ -4435,6 +4464,70 @@ mod tests {
         cx.run_until_parked();
         assert!(cx.debug_bounds("palette").is_none(), "Esc 로 닫히지 않았다");
         assert!(palette_chosen(&view, cx).is_empty(), "Esc 인데 골랐다");
+    }
+
+    #[gpui::test]
+    fn space_는_미리보기_토글이다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("preview-toggle", &["a.txt"]);
+        let (_view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        cx.simulate_keystrokes("space");
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds("preview-pane").is_some(),
+            "Space 로 미리보기 창이 열리지 않았다"
+        );
+        cx.simulate_keystrokes("space");
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds("preview-pane").is_none(),
+            "다시 Space 인데 닫히지 않았다"
+        );
+    }
+
+    #[gpui::test]
+    fn 열면_사유_문구를_그린다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("preview-reason", &["a.txt"]);
+        let (_view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        cx.simulate_keystrokes("space");
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds("preview-nothing").is_some(),
+            "고른 파일이 없는데 사유 문구가 없다"
+        );
+    }
+
+    #[gpui::test]
+    fn 미리보기_왼쪽_가장자리를_끌면_폭이_바뀐다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("preview-resize", &["a.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        cx.simulate_keystrokes("space");
+        cx.run_until_parked();
+        let edge = cx
+            .debug_bounds("preview-resize")
+            .expect("가장자리")
+            .center();
+        let before = view.read_with(cx, |this, _| this.app.preview().width());
+        cx.simulate_mouse_down(edge, MouseButton::Left, Modifiers::none());
+        let to = point(edge.x - px(80.0), edge.y);
+        cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
+        cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+        cx.run_until_parked();
+        let after = view.read_with(cx, |this, _| this.app.preview().width());
+        assert!((after - before - 80.0).abs() < 1.0, "폭 {before} → {after}");
+    }
+
+    #[gpui::test]
+    fn 수식_키를_든_space_는_받지_않는다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("preview-modifier", &["a.txt"]);
+        let (_view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        for keys in ["shift-space", "alt-space", "ctrl-space"] {
+            cx.simulate_keystrokes(keys);
+            cx.run_until_parked();
+            assert!(
+                cx.debug_bounds("preview-pane").is_none(),
+                "{keys} 로 미리보기가 열렸다"
+            );
+        }
     }
 
     fn os_drop(cx: &mut VisualTestContext, at: gpui::Point<Pixels>, paths: Vec<PathBuf>) {

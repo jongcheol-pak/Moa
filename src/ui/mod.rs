@@ -28,7 +28,6 @@ pub mod log_panel;
 pub mod menu;
 pub mod palette;
 pub mod panel;
-#[allow(dead_code)]
 pub mod preview;
 #[allow(dead_code)]
 pub mod queue_panel;

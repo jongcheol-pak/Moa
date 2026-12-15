@@ -222,14 +222,7 @@ impl ThumbImages {
         {
             return Some(image.clone());
         }
-        let bgra = pixels
-            .rgba
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .flat_map(|[r, g, b, a]| [*b, *g, *r, *a])
-            .collect();
-        let image = render_image(pixels.width as u32, pixels.height as u32, bgra)?;
+        let image = thumbnail_image(pixels)?;
         self.by_path
             .insert(path.to_path_buf(), (stamp, image.clone()));
         Some(image)
@@ -250,6 +243,17 @@ pub fn gdi_image(width: i32, height: i32, bgra: Vec<u8>) -> Option<Arc<RenderIma
         return None;
     }
     render_image(width as u32, height as u32, straight_bgra(bgra))
+}
+
+pub fn thumbnail_image(pixels: &crate::fs::thumbnail::ThumbnailImage) -> Option<Arc<RenderImage>> {
+    let bgra = pixels
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .flat_map(|[r, g, b, a]| [*b, *g, *r, *a])
+        .collect();
+    render_image(pixels.width as u32, pixels.height as u32, bgra)
 }
 
 fn render_image(width: u32, height: u32, bgra: Vec<u8>) -> Option<Arc<RenderImage>> {
