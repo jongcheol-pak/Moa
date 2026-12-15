@@ -1,5 +1,7 @@
+use crate::remote::types::SiteId;
 use crate::ui::menu::{Command, CompareMenu, PanelMenuState, SplitTo};
 use crate::ui::tabs::TabAction;
+use crate::ui::view::connections::SiteDrag;
 use crate::ui::view::file_list::RowDrag;
 use crate::ui::view::popup::{menu_item, menu_row};
 use gpui::{
@@ -172,6 +174,38 @@ fn panel_menu(
     )
 }
 
+#[derive(Clone)]
+pub struct NewTabSite {
+    pub site: SiteId,
+    pub name: SharedString,
+    pub protocol: &'static str,
+}
+
+fn new_tab_menu(mut menu: PopupMenu, sites: &[NewTabSite], on: &OnTab) -> PopupMenu {
+    let new = on.clone();
+    menu = menu.item(menu_item(
+        "new-tab-menu-new".into(),
+        crate::i18n::tabs_new(),
+        "Ctrl+T",
+        true,
+        move |_, window, cx| new(TabAction::New, window, cx),
+    ));
+    if !sites.is_empty() {
+        menu = menu.separator();
+    }
+    for row in sites {
+        let (site, on) = (row.site, on.clone());
+        menu = menu.item(menu_item(
+            format!("new-tab-menu-site-{}", site.0),
+            row.name.clone(),
+            row.protocol,
+            true,
+            move |_, window, cx| on(TabAction::OpenSite(site), window, cx),
+        ));
+    }
+    menu
+}
+
 pub const STRIP_HEIGHT: f32 = 32.0;
 const TAB_MAX_WIDTH: f32 = 200.0;
 const TAB_PAD_LEFT: f32 = 12.0;
@@ -195,6 +229,7 @@ pub fn tab_strip(
     active: usize,
     menu_state: PanelMenuState,
     handlers: TabHandlers,
+    sites: Vec<NewTabSite>,
     cx: &App,
 ) -> AnyElement {
     let TabHandlers {
@@ -205,6 +240,7 @@ pub fn tab_strip(
     let theme = cx.theme();
     let items = tabs.into_iter().enumerate().map(|(index, tab)| {
         let switch = on_tab.clone();
+        let site_drop = on_tab.clone();
         let dropped = on_drop.clone();
         let close = on_tab.clone();
         let close_id = format!("tab-close-{index}");
@@ -228,6 +264,10 @@ pub fn tab_strip(
             .on_click(move |_, window, cx| switch(TabAction::Switch(index), window, cx))
             .drag_over::<RowDrag>(|tab, _, _, cx| tab.bg(cx.theme().accent))
             .on_drop(move |drag: &RowDrag, window, cx| dropped(index, drag, window, cx))
+            .drag_over::<SiteDrag>(|tab, _, _, cx| tab.bg(cx.theme().accent))
+            .on_drop(move |drag: &SiteDrag, window, cx| {
+                site_drop(TabAction::OpenSite(drag.site), window, cx)
+            })
             .child(
                 div()
                     .debug_selector(move || format!("tab-icon-{index}"))
@@ -288,8 +328,8 @@ pub fn tab_strip(
                         .ghost()
                         .xsmall()
                         .icon(IconName::Plus)
-                        .tooltip(crate::i18n::tabs_new())
-                        .on_click(move |_, window, cx| new(TabAction::New, window, cx)),
+                        .tooltip(crate::i18n::tabs_new_menu())
+                        .dropdown_menu(move |menu, _, _| new_tab_menu(menu, &sites, &new)),
                 ),
         );
     div()

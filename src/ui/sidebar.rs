@@ -8,43 +8,13 @@
 //!
 //! 이 위젯은 워크스페이스를 **소유하지 않는다** — 목록을 받아 그리고,
 //! 사용자 조작은 `SidebarAction` 값으로 돌려준다. 실제 변경은 `ui::app`이 한다.
-use crate::app::workspace::WorkspaceList;
 use crate::remote::types::SiteId;
 
-// ── 시각 토큰 (plan `## 시각 요소 분해` 1:1, 96DPI 기준 고정 px) ──
-// ── 연결 섹션 시각 토큰 (원본 `FileExplorer-FTP.dc.html:57-69`) ──
-/// 연결 헤더가 워크스페이스 목록과 떨어지는 간격 (`margin-top:14px`)
-#[allow(dead_code)]
-const CONNECT_HEADER_TOP: f32 = 14.0;
-/// 새로 고침 글리프 크기 — `+`(15px)보다 한 단계 작다 (인벤토리 #2)
-#[allow(dead_code)]
-const REFRESH_FONT_PX: f32 = 14.0;
-/// 사이드바의 `+` 글리프 크기 — **탭 스트립의 새 탭 버튼과 같은 값**이다 (사용자 결정).
-///
-/// 원본은 연결 `+`만 15px였지만(인벤토리 #3, `:61`), 같은 뜻의 버튼이 자리마다 다른 크기·
-/// 다른 글리프로 그려지면 하나의 앱으로 보이지 않는다.
-#[allow(dead_code)]
-const PLUS_ICON_PX: f32 = 12.0;
-/// 사이트 행 높이·행간 (인벤토리 #4)
-#[allow(dead_code)]
-const SITE_ROW_HEIGHT: f32 = 36.0;
-/// 선택된 사이트의 왼쪽 강조 테두리 두께
-#[allow(dead_code)]
-const SITE_EDGE_WIDTH: f32 = 2.0;
-/// 상태 점 지름
-#[allow(dead_code)]
-const SITE_DOT: f32 = 7.0;
-#[allow(dead_code)]
-const SITE_PROTO_PX: f32 = 12.0;
-/// 연결 메뉴 폭·캡션 (인벤토리 #6, 원본 `:367-368`)
-#[allow(dead_code)]
-const CONNECT_MENU_WIDTH: f32 = 246.0;
-/// 사이트 우클릭 메뉴 폭 (인벤토리 #9, 원본 `:355`)
-#[allow(dead_code)]
-const SITE_MENU_WIDTH: f32 = 180.0;
-/// 사이트 컨텍스트 메뉴의 삭제 옆에 붙는 단축키 표기 (인벤토리 #10)
-#[allow(dead_code)]
-const DELETE_SITE_SHORTCUT: &str = "Del";
+pub(crate) const CONNECT_HEADER_TOP: f32 = 14.0;
+pub(crate) const SITE_ROW_HEIGHT: f32 = 36.0;
+pub(crate) const SITE_EDGE_WIDTH: f32 = 2.0;
+pub(crate) const SITE_DOT: f32 = 7.0;
+pub(crate) const DELETE_SITE_SHORTCUT: &str = "Del";
 
 /// 사이드바에서 올라온 사용자 조작. 목록을 바꾸는 일은 전부 호출부의 몫이다.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,81 +43,9 @@ pub enum SidebarAction {
     OpenSiteManager,
 }
 
-/// 사이드바의 화면 상태 — 편집 중인 이름과 드래그만 갖는다
-#[allow(dead_code)]
-pub struct WorkspaceSidebar {
-    /// 연결 섹션에서 고른 사이트 — 왼쪽 강조 테두리가 붙는다 (인벤토리 #4)
-    selected_site: Option<SiteId>,
-    /// 인라인 편집 중인 (인덱스, 입력 중인 이름)
-    editing: Option<(usize, String)>,
-    /// 편집을 시작한 프레임에 입력칸으로 포커스를 옮기기 위한 표시
-    focus_edit: bool,
-    /// 새로 추가한 워크스페이스를 다음 프레임에 편집 상태로 만든다.
-    /// 추가는 호출부가 처리하므로, 새 항목의 인덱스는 다음 프레임에야 알 수 있다 (FR-16)
-    edit_added: bool,
-    /// 무수식 키(`F2`)를 지금 이 사이드바가 갖는가 (FR-12) — 호출부가 프레임마다 알려 준다.
-    ///
-    /// 이 값을 여기 드는 것은 상태를 늘리려는 것이 아니라 **인자 수 때문**이다
-    /// (`set_owns_keys` 주석)
-    owns_keys: bool,
-}
-
-impl Default for WorkspaceSidebar {
-    fn default() -> WorkspaceSidebar {
-        WorkspaceSidebar::new()
-    }
-}
-
-impl WorkspaceSidebar {
-    pub fn new() -> WorkspaceSidebar {
-        WorkspaceSidebar {
-            selected_site: None,
-            editing: None,
-            focus_edit: false,
-            edit_added: false,
-            owns_keys: false,
-        }
-    }
-
-    /// 사이드바를 그리고 이번 프레임의 조작을 **발생 순서대로** 돌려준다.
-    ///
-    /// 한 프레임에 조작이 둘 이상 겹칠 수 있어 목록으로 돌려준다 —
-    /// 이름을 고치다가 다른 항목을 클릭하면 커밋(`Rename`)과 전환(`Select`)이 함께 일어나고,
-    /// 하나만 남기면 둘 중 하나가 조용히 사라진다. 각 조작이 대상 인덱스를 품고 있어
-    /// 처리 순서가 뒤바뀌어도 결과는 같다
-    /// 무수식 키(`F2`)를 지금 이 사이드바가 갖는지 알린다 (FR-12) — **`show` 직전에 부른다**.
-    ///
-    /// `show`의 인자로 받지 않는 이유: 그 함수의 인자가 이미 일곱이라 하나만 더해도 clippy가
-    /// 막는다(`ui::panel::apply_display_rules`와 같은 처리).
-    ///
-    /// 사이드바가 스스로 판정하지 않는 이유: "마지막으로 누른 영역"은 사이드바와 패널을 함께
-    /// 보는 쪽(`ui::app`)만 알 수 있다
-    pub fn set_owns_keys(&mut self, owns: bool) {
-        self.owns_keys = owns;
-    }
-
-    pub fn edit_after_add(&mut self) {
-        self.edit_added = true;
-    }
-
-    /// 메뉴 "이름 바꾸기" 진입점 — 사이드바 안의 F2·컨텍스트 메뉴와 같은 편집을 연다
-    pub fn start_rename(&mut self, index: usize, list: &WorkspaceList) {
-        self.begin_edit(index, list);
-    }
-
-    fn begin_edit(&mut self, index: usize, list: &WorkspaceList) {
-        let Some(item) = list.items().get(index) else {
-            return;
-        };
-        self.editing = Some((index, item.name.clone()));
-        self.focus_edit = true;
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::theme;
 
     #[test]
     fn 연결_섹션_문구는_인벤토리_원문_그대로다() {
@@ -169,14 +67,7 @@ mod tests {
         assert_eq!(SITE_ROW_HEIGHT, 36.0);
         assert_eq!(SITE_DOT, 7.0);
         assert_eq!(SITE_EDGE_WIDTH, 2.0);
-        assert_eq!(SITE_PROTO_PX, 12.0);
         assert_eq!(CONNECT_HEADER_TOP, 14.0);
-        assert_eq!(REFRESH_FONT_PX, 14.0);
-        // `+`는 원본(15px)이 아니라 **탭 스트립의 새 탭 버튼과 같은 크기**를 쓴다 (사용자 결정)
-        assert_eq!(PLUS_ICON_PX, 12.0);
-        assert_eq!(CONNECT_MENU_WIDTH, 246.0);
-        assert_eq!(SITE_MENU_WIDTH, 180.0);
-        assert_eq!(theme::MENU_ITEM_HEIGHT, 28.0);
     }
 
     #[test]

@@ -34,7 +34,7 @@ use crate::ui::remote_states::HostKeyGate;
 use crate::ui::session::{self, PanelTabs, RemoteSnapshot, TabSpec, WorkspaceState};
 use crate::ui::settings_dialog::SettingsDialog;
 use crate::ui::shell_host::ShellHost;
-use crate::ui::sidebar::{SidebarAction, WorkspaceSidebar};
+use crate::ui::sidebar::SidebarAction;
 use crate::ui::site_manager::SiteManager;
 use crate::ui::tabs::TransferTargets;
 use crate::ui::theme;
@@ -48,6 +48,8 @@ use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUn
 
 mod autosave;
 mod compare;
+#[cfg(any(test, debug_assertions))]
+mod fake_remote;
 #[allow(dead_code)]
 mod remote;
 pub(crate) mod shell_menu;
@@ -56,6 +58,8 @@ mod transfer_conflict;
 #[allow(dead_code)]
 mod update;
 
+#[cfg(debug_assertions)]
+pub use fake_remote::fake_remote_requested;
 use remote::{RelistPending, RemoteOps};
 use transfer_conflict::ConflictCheck;
 
@@ -555,7 +559,7 @@ pub struct ExplorerApp {
     /// 세션에서 불러왔지만 **아직 열지 않은** 워크스페이스의 저장 상태 (D1 지연 생성).
     /// 처음 선택될 때 이것으로 뷰를 만들고, 그 전에는 저장할 때 그대로 다시 내보낸다
     restored: HashMap<WorkspaceId, WorkspaceState>,
-    sidebar: WorkspaceSidebar,
+    selected_site: Option<SiteId>,
     /// 마지막으로 관측한 사이드바 폭 — 세션 저장용
     sidebar_width: f32,
     sidebar_collapsed: bool,
@@ -630,6 +634,7 @@ pub struct ExplorerApp {
     last_rescan_at: f64,
     /// SFTP 지문 확인 대화와 연결 워커를 잇는 통로 (D15)
     hostkey: HostKeyGate,
+    sessions: remote::RemoteSessions,
     /// 사이트 관리자 대화 (FR-27) — 연결 메뉴의 `사이트 관리자`와 실패 화면의 `설정 열기`가 연다
     site_manager: SiteManager,
     /// 짧게 떴다 사라지는 알림 (FR-43) — 창 전역이라 워크스페이스를 넘나든다
@@ -786,7 +791,7 @@ impl ExplorerApp {
             workspaces: WorkspaceList::new(),
             views: HashMap::new(),
             restored: HashMap::new(),
-            sidebar: WorkspaceSidebar::new(),
+            selected_site: None,
             sidebar_width: SIDEBAR_DEFAULT_WIDTH as f32,
             sidebar_collapsed: false,
             key_owner: menu::KeyOwner::default(),
@@ -803,6 +808,7 @@ impl ExplorerApp {
             drive_watch: crate::fs::drives::spawn_watch(wake.clone()),
             last_rescan_at: 0.0,
             hostkey: HostKeyGate::new(),
+            sessions: remote::RemoteSessions::Real,
             site_manager: SiteManager::new(),
             toast: Toast::new(),
             queue: TransferQueue::new(),
@@ -1070,6 +1076,22 @@ impl ExplorerApp {
         self.undo_log.len()
     }
 
+    #[cfg(test)]
+    pub(crate) fn sites_mut(&mut self) -> &mut SiteStore {
+        &mut self.sites
+    }
+
+    #[cfg(test)]
+    pub(crate) fn queue_pending_for_test(&mut self, site: SiteId) {
+        self.queue.enqueue(
+            site,
+            crate::remote::connection::TransferDirection::Download,
+            std::env::temp_dir().join("moa-pending.bin"),
+            RemotePath::root(),
+            1,
+        );
+    }
+
     pub(crate) fn notify(&mut self, text: String, now: f64) {
         self.notice = Some((text, now + NOTICE_SECS));
     }
@@ -1319,7 +1341,7 @@ impl ExplorerApp {
     }
 
     /// 사이드바 조작 반영 (FR-16·FR-18·FR-20) — 연결 섹션 조작은 원격 화면(plan 3)이 다시 잇는다
-    pub fn handle_sidebar(&mut self, action: SidebarAction) {
+    pub fn handle_sidebar(&mut self, action: SidebarAction, area: LayoutRect) {
         match action {
             SidebarAction::Select(index) => {
                 self.workspaces.set_active(index);
@@ -1336,13 +1358,59 @@ impl ExplorerApp {
             SidebarAction::Reorder(from, to) => {
                 self.workspaces.reorder(from, to);
             }
-            SidebarAction::SelectSite(_)
-            | SidebarAction::ConnectSite(_)
-            | SidebarAction::RemoveSite(_)
-            | SidebarAction::RefreshSites
-            | SidebarAction::OpenConnectMenu
-            | SidebarAction::OpenSiteManager => {}
+            SidebarAction::SelectSite(site) => self.selected_site = Some(site),
+            SidebarAction::ConnectSite(site) => {
+                self.selected_site = Some(site);
+                self.open_site_tab(site, None, area);
+            }
+            SidebarAction::RemoveSite(site) => {
+                if self
+                    .queue
+                    .site_items(site)
+                    .iter()
+                    .any(|item| item.state.is_pending())
+                {
+                    self.pending_site_remove = Some(site);
+                } else {
+                    self.detach_site(site, area);
+                }
+            }
+            SidebarAction::RefreshSites | SidebarAction::OpenConnectMenu => {}
+            SidebarAction::OpenSiteManager => self.site_manager.open_new(),
         }
+    }
+
+    pub fn sites(&self) -> &SiteStore {
+        &self.sites
+    }
+
+    pub fn selected_site(&self) -> Option<SiteId> {
+        self.selected_site
+    }
+
+    pub fn site_remove_prompt(&self) -> Option<(String, usize)> {
+        let site = self.pending_site_remove?;
+        let name = self.sites.get(site)?.name.clone();
+        let running = self
+            .queue
+            .site_items(site)
+            .iter()
+            .filter(|item| item.state.is_pending())
+            .count();
+        Some((name, running))
+    }
+
+    pub fn answer_site_remove(&mut self, confirmed: bool, area: LayoutRect) {
+        let Some(site) = self.pending_site_remove.take() else {
+            return;
+        };
+        if confirmed {
+            self.detach_site(site, area);
+        }
+    }
+
+    pub fn open_site_in_tab(&mut self, site: SiteId, panel: PanelId) {
+        self.open_site_tab_here(site, Some(panel));
     }
 
     /// 명령 실행 — 분할·패널 닫기·탭·탐색·새로 고침·사이드바 (FR-1·FR-2·FR-12).

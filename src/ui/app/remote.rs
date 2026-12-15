@@ -77,7 +77,7 @@ impl ExplorerApp {
     ///
     /// 사이드바에 `ConnectionManager`를 통째로 넘기지 않는 이유: 사이드바가 알아야 하는 것은
     /// "이 사이트에 연결이 있는가" 하나뿐이라, 연결 계층을 알게 하면 의존만 넓어진다
-    pub(super) fn connected_sites(&self) -> Vec<SiteId> {
+    pub(crate) fn connected_sites(&self) -> Vec<SiteId> {
         self.manager
             .ids()
             .iter()
@@ -371,6 +371,60 @@ impl ExplorerApp {
                     .is_some_and(|connection| connection.site == site)
             })
             .collect()
+    }
+
+    pub(super) fn detach_site(&mut self, site: SiteId, area: LayoutRect) {
+        let name = self.sites.get(site).map(|record| record.name.clone());
+        self.sites.hide(site);
+        self.drop_site_conflicts(site);
+        let repaint = crate::ui::repaint::Repaint::new({
+            let wake = self.repaint.clone();
+            move |_| wake()
+        });
+        for view in self.views.values_mut() {
+            let mut emptied: Vec<PanelId> = Vec::new();
+            for (id, panel) in view.panels.iter_mut() {
+                if panel.close_site_tabs(site, &repaint) {
+                    emptied.push(*id);
+                }
+            }
+            for panel in emptied {
+                view.close_panel(panel, area);
+                if let Some(state) = view.panels.get_mut(&panel) {
+                    state.new_tab(&repaint);
+                    state.close_site_tabs(site, &repaint);
+                }
+            }
+        }
+        for state in self.restored.values_mut() {
+            crate::ui::session::detach_site_from_state(state, site, &crate::ui::app::start_dir());
+        }
+        let ids: Vec<crate::remote::connection::TransferId> = self
+            .queue
+            .site_items(site)
+            .iter()
+            .map(|item| item.id)
+            .collect();
+        for id in &ids {
+            self.runner.cancel(&self.manager, *id);
+        }
+        self.queue.remove(&ids);
+        for conn in self.site_connections(site) {
+            self.release_conn(conn);
+            self.runner.forget_connection(conn);
+        }
+        self.detached_sites.insert(site);
+        if self.dock.site == Some(site) {
+            self.dock.site = None;
+        }
+        if self.selected_site == Some(site) {
+            self.selected_site = None;
+        }
+        self.persist_session();
+        if let Some(name) = name {
+            let now = self.now;
+            self.notify(crate::i18n::dynamic::site_removed(&name), now);
+        }
     }
 
     /// 연결 하나를 접고 그에 딸린 대기 자리를 함께 지운다 (FR-32).
@@ -854,15 +908,7 @@ impl ExplorerApp {
             LogonType::Anonymous | LogonType::Normal => self.sites.password(site),
         }
         .unwrap_or_default();
-        // 세션은 **껍데기만** 만들어 넘긴다 — 소켓도 지문 표도 워커 스레드가 연결할 때 연다
-        // (AGENTS: UI 스레드에서 블로킹 I/O 금지)
-        let session: Box<dyn RemoteSession> = if record.protocol.is_ssh() {
-            Box::new(SftpSession::new(Some(
-                self.hostkey.prompt(record.address()),
-            )))
-        } else {
-            Box::new(FtpSession::new())
-        };
+        let session = self.sessions.session_for(&record, &self.hostkey);
         let id = self.manager.open(&record, secret, session);
         let view = self.ensure_active_view();
         let active = view.active;
@@ -870,6 +916,50 @@ impl ExplorerApp {
             panel.attach_conn(id);
         }
         Some(id)
+    }
+}
+
+pub(crate) enum RemoteSessions {
+    Real,
+    #[cfg(any(test, debug_assertions))]
+    Fake(std::sync::Arc<crate::remote::testing::FakeServer>),
+}
+
+impl RemoteSessions {
+    fn session_for(
+        &self,
+        record: &crate::remote::types::SiteRecord,
+        hostkey: &crate::ui::remote_states::HostKeyGate,
+    ) -> Box<dyn RemoteSession> {
+        match self {
+            RemoteSessions::Real if record.protocol.is_ssh() => {
+                Box::new(SftpSession::new(Some(hostkey.prompt(record.address()))))
+            }
+            RemoteSessions::Real => Box::new(FtpSession::new()),
+            #[cfg(any(test, debug_assertions))]
+            RemoteSessions::Fake(server) => Box::new(crate::remote::testing::FakeSession::new(
+                std::sync::Arc::clone(server),
+            )),
+        }
+    }
+}
+
+#[cfg(any(test, debug_assertions))]
+impl ExplorerApp {
+    pub fn use_fake_remote(&mut self) {
+        self.sessions = RemoteSessions::Fake(super::fake_remote::sample_server());
+    }
+
+    pub fn fake_remote_on(&self) -> bool {
+        matches!(self.sessions, RemoteSessions::Fake(_))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn fake_server(&self) -> Option<std::sync::Arc<crate::remote::testing::FakeServer>> {
+        match &self.sessions {
+            RemoteSessions::Fake(server) => Some(std::sync::Arc::clone(server)),
+            RemoteSessions::Real => None,
+        }
     }
 }
 

@@ -33,6 +33,8 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+mod remote;
+
 pub type WakeReceiver = async_channel::Receiver<Option<Duration>>;
 
 const REMOVE_DIALOG_WIDTH: f32 = 380.0;
@@ -178,7 +180,8 @@ impl MoaWindow {
         window.focus(&self.focus, cx);
         self.app.set_key_owner(KeyOwner::Sidebar);
         let added = action == SidebarAction::Add;
-        self.app.handle_sidebar(action);
+        let area = self.area();
+        self.app.handle_sidebar(action, area);
         if added {
             let index = self.app.workspace_list().active_index();
             self.begin_rename(index, window, cx);
@@ -222,7 +225,9 @@ impl MoaWindow {
             return;
         };
         let name = input.read(cx).value().to_string();
-        self.app.handle_sidebar(SidebarAction::Rename(index, name));
+        let area = self.area();
+        self.app
+            .handle_sidebar(SidebarAction::Rename(index, name), area);
     }
 
     fn on_tab(&mut self, panel: PanelId, action: TabAction, cx: &mut Context<Self>) {
@@ -245,6 +250,10 @@ impl MoaWindow {
                 Some(crate::ui::menu::Command::CloseTab)
             }
             TabAction::New => Some(crate::ui::menu::Command::NewTab),
+            TabAction::OpenSite(site) => {
+                self.app.open_site_in_tab(site, panel);
+                None
+            }
         };
         if let Some(command) = command {
             self.app
@@ -701,7 +710,9 @@ impl MoaWindow {
                     .take()
                     .and_then(|slot| crate::ui::widgets::reorder_target(from, slot))
                 {
-                    self.app.handle_sidebar(SidebarAction::Reorder(from, to));
+                    let area = self.area();
+                    self.app
+                        .handle_sidebar(SidebarAction::Reorder(from, to), area);
                 }
             }
         }
@@ -830,6 +841,9 @@ impl MoaWindow {
                 let _ = entity.update(cx, |this, cx| this.on_bulk(event, window, cx));
             });
             return crate::ui::bulk_rename_dialog::view(self.app.bulk_rename(), &inputs, on, cx);
+        }
+        if let Some(dialog) = self.remote_dialogs(cx) {
+            return Some(dialog);
         }
         let name = self.app.pending_remove_name()?;
         let buttons = [
@@ -1599,6 +1613,7 @@ impl MoaWindow {
                     on_command,
                     on_drop,
                 },
+                self.new_tab_sites(),
                 cx,
             );
             let background = cx.theme().background;
@@ -1700,10 +1715,11 @@ impl Render for MoaWindow {
                     .map(|(index, input, _)| (*index, input.clone())),
                 self.ws_insert,
                 crate::ui::view::sidebar::SidebarHandlers {
-                    on_action,
+                    on_action: on_action.clone(),
                     on_rename,
                     on_reorder,
                 },
+                self.connections(on_action, cx),
                 cx,
             )
         });
@@ -1957,7 +1973,7 @@ mod tests {
     use crate::ui::app::ComStatus;
     use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, point};
 
-    fn open(cx: &mut TestAppContext) -> (Entity<MoaWindow>, &mut VisualTestContext) {
+    pub(super) fn open(cx: &mut TestAppContext) -> (Entity<MoaWindow>, &mut VisualTestContext) {
         cx.update(gpui_component::init);
         let (repaint, _) = wake_channel();
         let (_, wake) = wake_channel();
@@ -1968,7 +1984,7 @@ mod tests {
         (view, cx)
     }
 
-    fn click(cx: &mut VisualTestContext, selector: &'static str) {
+    pub(super) fn click(cx: &mut VisualTestContext, selector: &'static str) {
         let bounds = cx
             .debug_bounds(selector)
             .unwrap_or_else(|| panic!("{selector} 가 그려지지 않았다"));
@@ -2513,7 +2529,7 @@ mod tests {
         assert!(after > before + 0.01, "비율 {before} → {after}");
     }
 
-    fn wait_until(
+    pub(super) fn wait_until(
         view: &Entity<MoaWindow>,
         cx: &mut VisualTestContext,
         done: impl Fn(&mut MoaWindow) -> bool,
@@ -2793,7 +2809,7 @@ mod tests {
         .expect("트리에 그 줄이 없다")
     }
 
-    fn leak(text: String) -> &'static str {
+    pub(super) fn leak(text: String) -> &'static str {
         Box::leak(text.into_boxed_str())
     }
 

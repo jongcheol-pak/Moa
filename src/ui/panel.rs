@@ -2049,6 +2049,7 @@ impl PanelState {
                     self.close_requested = true;
                 }
             }
+            TabAction::OpenSite(_) => {}
             TabAction::New => {
                 // 새 탭은 지금 보고 있는 곳을 복제해 연다 (탐색기 관례).
                 //

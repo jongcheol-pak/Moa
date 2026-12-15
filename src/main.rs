@@ -43,7 +43,12 @@ fn main() {
             .unwrap_or_default(),
     );
     let (repaint, wake) = wake_channel();
-    let explorer = ExplorerApp::new(com, session, start_hidden, &repaint);
+    #[cfg_attr(not(debug_assertions), allow(unused_mut))]
+    let mut explorer = ExplorerApp::new(com, session, start_hidden, &repaint);
+    #[cfg(debug_assertions)]
+    if moa::ui::app::fake_remote_requested(std::env::args()) {
+        explorer.use_fake_remote();
+    }
     let bounds = start_bounds(&explorer);
     let font_family = explorer.font_family();
     gpui_platform::application()

@@ -48,6 +48,7 @@ pub fn sidebar(
     editing: Option<(usize, Entity<InputState>)>,
     insert_at: Option<usize>,
     handlers: SidebarHandlers,
+    connections: AnyElement,
     cx: &App,
 ) -> AnyElement {
     let SidebarHandlers {
@@ -190,5 +191,6 @@ pub fn sidebar(
         .border_color(theme.sidebar_border)
         .child(header)
         .children(rows)
+        .child(connections)
         .into_any_element()
 }

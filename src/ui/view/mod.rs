@@ -1,4 +1,5 @@
 pub mod address_bar;
+pub mod connections;
 pub mod file_list;
 pub mod popup;
 pub mod shell_menu;

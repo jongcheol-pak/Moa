@@ -47,6 +47,7 @@ pub enum TabAction {
     Switch(usize),
     Close(usize),
     New,
+    OpenSite(crate::remote::types::SiteId),
 }
 
 /// 탭 제목 말줄임 — 긴 폴더명이 스트립을 다 차지하지 않게 한다
