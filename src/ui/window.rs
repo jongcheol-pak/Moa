@@ -1025,7 +1025,8 @@ mod tests {
 
     fn open(cx: &mut TestAppContext) -> (Entity<MoaWindow>, &mut VisualTestContext) {
         cx.update(gpui_component::init);
-        let (repaint, wake) = wake_channel();
+        let (repaint, _) = wake_channel();
+        let (_, wake) = wake_channel();
         let app = ExplorerApp::new(ComStatus::Failed, None, false, &repaint);
         let (view, cx) =
             cx.add_window_view(|window, cx| MoaWindow::new(app, repaint, wake, window, cx));
