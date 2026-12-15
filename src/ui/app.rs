@@ -687,6 +687,7 @@ pub struct ExplorerApp {
     /// 메뉴 한 판마다 새로 매기는 번호 — 늦게 온 옛 판의 응답을 가려낸다
     menu_ticket: u64,
     shell_menu: Option<shell_menu::OpenShellMenu>,
+    pending_show_more: Option<shell_menu::PendingShowMore>,
     /// 이름 바꾸기·삭제의 결과를 받는 자리 (FR-64) — 복사와 같은 방식이다
     file_op_tx: std::sync::mpsc::Sender<crate::fs::file_op::FileOpOutcome>,
     file_op_rx: std::sync::mpsc::Receiver<crate::fs::file_op::FileOpOutcome>,
@@ -834,6 +835,7 @@ impl ExplorerApp {
             menu_worker: None,
             menu_ticket: 0,
             shell_menu: None,
+            pending_show_more: None,
             file_op_tx,
             file_op_rx,
             undo_log: crate::fs::undo::UndoLog::default(),

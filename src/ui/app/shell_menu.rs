@@ -558,8 +558,40 @@ fn should_close(just_opened: bool, clicked_outside: bool, escape: bool) -> bool 
 /// - 프레임 N+2 — 띄운다. 이때 화면에 올라가 있는 것이 N+1(메뉴 없는 화면)이다
 ///
 /// **1이면 부족하다** — 그때 표시돼 있는 것은 메뉴가 그려진 N이라 증상이 그대로다
-#[allow(dead_code)]
 const SHOW_MORE_SKIP_FRAMES: u8 = 2;
+
+pub(crate) struct PendingShowMore {
+    pub folder: std::path::PathBuf,
+    pub items: Vec<std::path::PathBuf>,
+    pub pos: crate::ui::geom::Point,
+    pub skip_frames: u8,
+}
+
+pub(super) fn take_ready(pending: &mut Option<PendingShowMore>) -> Option<PendingShowMore> {
+    match pending.as_mut() {
+        Some(it) if it.skip_frames > 0 => {
+            it.skip_frames -= 1;
+            None
+        }
+        _ => pending.take(),
+    }
+}
+
+pub(crate) enum FrameModal<D> {
+    Idle,
+    ShowMore(PendingShowMore),
+    Export(D),
+}
+
+pub(crate) fn frame_modal<D>(
+    ready: Option<PendingShowMore>,
+    export: &mut Option<D>,
+) -> FrameModal<D> {
+    match ready {
+        Some(show) => FrameModal::ShowMore(show),
+        None => export.take().map_or(FrameModal::Idle, FrameModal::Export),
+    }
+}
 
 /// 펼치라는 신호가 가리키는 하위 메뉴 — [`already_expanded`]의 입력 (FR-8 재개정)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1032,6 +1064,21 @@ impl super::ExplorerApp {
         }
     }
 
+    pub(crate) fn run_frame_modal(&mut self, scale: f32) -> bool {
+        let ready = take_ready(&mut self.pending_show_more);
+        let mut export: Option<()> = None;
+        if let FrameModal::ShowMore(show) = frame_modal(ready, &mut export)
+            && let Some(shell) = self.shell.as_ref()
+        {
+            let (x, y) = shell.to_screen(
+                (show.pos.x * scale).round() as i32,
+                (show.pos.y * scale).round() as i32,
+            );
+            shell.popup(&show.folder, &show.items, x, y);
+        }
+        self.pending_show_more.is_some()
+    }
+
     pub(crate) fn settle_shell_menu_open(&mut self) {
         if let Some(open) = self.shell_menu.as_mut() {
             open.just_opened = false;
@@ -1136,7 +1183,16 @@ impl super::ExplorerApp {
                     worker.invoke(open.ticket, id);
                 }
             }
-            Pick::ShowMore => self.shell_menu = None,
+            Pick::ShowMore => {
+                if let Some(open) = self.shell_menu.take() {
+                    self.pending_show_more = Some(PendingShowMore {
+                        folder: open.folder,
+                        items: open.targets.into_iter().map(|(path, _)| path).collect(),
+                        pos: open.pos,
+                        skip_frames: SHOW_MORE_SKIP_FRAMES,
+                    });
+                }
+            }
             Pick::Action(action) => {
                 let Some(open) = self.shell_menu.take() else {
                     return;
@@ -2549,6 +2605,52 @@ mod tests {
         let 손잡이 = crate::fs::shell_menu::SubmenuHandle::for_test(7, 3);
         let 펼침 = OpenSubmenu::Shell(손잡이, vec![shell_context_menu::loading_submenu_item()]);
         assert!(already_expanded(Some(&펼침), ExpandTarget::Shell(손잡이)));
+    }
+
+    fn 대기(folder: &str) -> PendingShowMore {
+        PendingShowMore {
+            folder: std::path::PathBuf::from(folder),
+            items: Vec::new(),
+            pos: crate::ui::geom::Point::default(),
+            skip_frames: SHOW_MORE_SKIP_FRAMES,
+        }
+    }
+
+    #[test]
+    fn 표준_메뉴는_우리_메뉴가_사라진_화면이_나온_뒤에_뜬다() {
+        let mut 대기 = Some(대기(r"D:\작업"));
+        assert!(take_ready(&mut 대기).is_none(), "세운 뒤 첫 프레임");
+        assert!(대기.is_some(), "값은 남아 있어야 한다");
+        assert!(take_ready(&mut 대기).is_none(), "메뉴 없이 그리는 프레임");
+        let 꺼낸것 = take_ready(&mut 대기).expect("셋째 프레임에 띄운다");
+        assert_eq!(꺼낸것.folder, std::path::PathBuf::from(r"D:\작업"));
+        assert!(대기.is_none(), "꺼냈으면 비어야 한다 — 두 번 뜨지 않는다");
+        assert!(take_ready(&mut 대기).is_none());
+    }
+
+    #[test]
+    fn 셸_메뉴가_뜬_프레임에는_끌기_내보내기를_미룬다() {
+        let mut 끌기 = Some("내보낼 것");
+        assert!(matches!(
+            frame_modal(Some(대기(r"D:\작업")), &mut 끌기),
+            FrameModal::ShowMore(_)
+        ));
+        assert_eq!(
+            끌기,
+            Some("내보낼 것"),
+            "미룬 끌기는 다음 프레임까지 남는다"
+        );
+        assert!(matches!(
+            frame_modal(None, &mut 끌기),
+            FrameModal::Export("내보낼 것")
+        ));
+        assert!(끌기.is_none());
+    }
+
+    #[test]
+    fn 요청이_없으면_아무것도_띄우지_않는다() {
+        let mut 끌기: Option<&str> = None;
+        assert!(matches!(frame_modal(None, &mut 끌기), FrameModal::Idle));
     }
 
     #[test]

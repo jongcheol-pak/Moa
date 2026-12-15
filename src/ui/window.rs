@@ -1198,6 +1198,9 @@ impl Render for MoaWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<MoaWindow>) -> impl IntoElement {
         let now = self.started.elapsed().as_secs_f64();
         self.app.logic(now, &self.repaint);
+        if self.app.run_frame_modal(window.scale_factor()) {
+            window.request_animation_frame();
+        }
         for request in self.app.window_chores(now) {
             self.apply(request, cx);
         }
