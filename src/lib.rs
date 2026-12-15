@@ -12,3 +12,15 @@ pub mod panel;
 pub mod perf;
 pub mod remote;
 pub mod ui;
+
+#[cfg(test)]
+mod test_com {
+    #[used]
+    #[unsafe(link_section = ".CRT$XCU")]
+    static HOLD_MTA: extern "C" fn() = hold_mta;
+
+    extern "C" fn hold_mta() {
+        // SAFETY: CRT 초기화 때 한 번 부르는 인자 없는 COM 호출이다 — 쿠키는 시험 프로세스가 끝날 때까지 놓지 않는다
+        let _ = unsafe { windows::Win32::System::Com::CoIncrementMTAUsage() };
+    }
+}
