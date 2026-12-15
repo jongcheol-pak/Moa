@@ -26,7 +26,6 @@ pub mod list_grid;
 #[allow(dead_code)]
 pub mod log_panel;
 pub mod menu;
-#[allow(dead_code)]
 pub mod palette;
 pub mod panel;
 #[allow(dead_code)]

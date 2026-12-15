@@ -94,6 +94,7 @@ pub struct MoaWindow {
         Entity<InputState>,
         Subscription,
     )>,
+    palette_input: Option<(Entity<InputState>, Subscription)>,
     _wake: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
@@ -152,6 +153,7 @@ impl MoaWindow {
             fav_insert: None,
             ws_insert: None,
             bulk_inputs: Vec::new(),
+            palette_input: None,
             _wake: wake,
             _subscriptions: vec![bounds, quit, closed],
         }
@@ -687,8 +689,46 @@ impl MoaWindow {
         cx.notify();
     }
 
+    fn sync_palette_input(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.app.quick_open().is_open() {
+            if self.palette_input.take().is_some() {
+                window.focus(&self.focus, cx);
+            }
+            return;
+        }
+        if self.palette_input.is_some() {
+            return;
+        }
+        let input = cx
+            .new(|cx| InputState::new(window, cx).placeholder(crate::i18n::palette_placeholder()));
+        let subscription = cx.subscribe_in(&input, window, |this, input, event, _, cx| {
+            if matches!(event, InputEvent::Change) {
+                let query = input.read(cx).value().to_string();
+                this.app.palette_query(query);
+                cx.notify();
+            }
+        });
+        input.update(cx, |state, cx| state.focus(window, cx));
+        self.palette_input = Some((input, subscription));
+    }
+
+    fn on_palette(
+        &mut self,
+        event: crate::ui::palette::PaletteEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.app.palette_event(event, &self.repaint.clone());
+        self.sync_palette_input(window, cx);
+        cx.notify();
+    }
+
     fn dismiss_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         use crate::ui::dialog::DialogEvent;
+        if self.app.quick_open().is_open() {
+            self.on_palette(crate::ui::palette::PaletteEvent::Dismiss, window, cx);
+            return true;
+        }
         if self.app.bulk_rename().is_open() {
             self.on_bulk(
                 crate::ui::bulk_rename_dialog::BulkEvent::Dialog(DialogEvent::Dismiss),
@@ -708,7 +748,14 @@ impl MoaWindow {
     fn dialogs(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         use crate::ui::dialog::{ButtonSpec, Dialog, DialogEvent, modal};
         self.sync_bulk_inputs(window, cx);
+        self.sync_palette_input(window, cx);
         let entity = cx.entity().downgrade();
+        if let Some((input, _)) = &self.palette_input {
+            let on: crate::ui::palette::OnPalette = Rc::new(move |event, window, cx| {
+                let _ = entity.update(cx, |this, cx| this.on_palette(event, window, cx));
+            });
+            return crate::ui::palette::view(self.app.quick_open(), input, on, cx);
+        }
         if self.app.bulk_rename().is_open() {
             let inputs: crate::ui::bulk_rename_dialog::BulkInputs = self
                 .bulk_inputs
@@ -1776,6 +1823,7 @@ pub fn start_bounds(app: &ExplorerApp) -> WindowBounds {
 mod tests {
     use super::*;
     use crate::app::layout::TreeShape;
+    use crate::app::palette::Target;
     use crate::ui::app::ComStatus;
     use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, point};
 
@@ -4295,6 +4343,98 @@ mod tests {
             "Esc 로 닫히지 않았다"
         );
         assert_eq!(workspace_count(&view, cx), 2, "Esc 인데 지웠다");
+    }
+
+    fn palette_open(view: &Entity<MoaWindow>, cx: &mut VisualTestContext) -> Vec<Target> {
+        cx.simulate_keystrokes("ctrl-p");
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds("palette").is_some(),
+            "팔레트가 열리지 않았다"
+        );
+        view.read_with(cx, |this, _| this.app.palette_shown())
+    }
+
+    fn palette_chosen(view: &Entity<MoaWindow>, cx: &mut VisualTestContext) -> Vec<Target> {
+        view.read_with(cx, |this, _| this.app.palette_log.clone())
+    }
+
+    #[gpui::test]
+    fn 열면_후보를_그린다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("palette-rows", &[]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let shown = palette_open(&view, cx);
+        assert!(shown.len() >= 2, "후보가 모이지 않았다: {shown:?}");
+        for row in 0..shown.len() {
+            assert!(
+                cx.debug_bounds(leak(format!("palette-row-{row}")))
+                    .is_some(),
+                "{row} 번째 후보 줄이 그려지지 않았다"
+            );
+        }
+        assert!(cx.debug_bounds("palette-input").is_some());
+    }
+
+    #[gpui::test]
+    fn 질의를_치면_걸리는_줄만_남고_enter_가_그것을_고른다(
+        cx: &mut TestAppContext,
+    ) {
+        let start = TempTree::new("palette-start", &[]);
+        let goal = TempTree::new("palette-goal", &[]);
+        let (view, cx) = open_at(cx, &start.0, ViewMode::Details);
+        let goal_path = goal.0.clone();
+        view.update(cx, |this, _| {
+            this.app
+                .apply_favorite(crate::app::favorites::FavoriteAction::Add(goal_path))
+        });
+        palette_open(&view, cx);
+        cx.simulate_input("moa-palette-goal");
+        cx.run_until_parked();
+        let shown = view.read_with(cx, |this, _| this.app.palette_shown());
+        assert_eq!(
+            shown,
+            vec![Target::Path(goal.0.clone())],
+            "걸리는 줄만 남지 않았다"
+        );
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert_eq!(
+            palette_chosen(&view, cx),
+            vec![Target::Path(goal.0.clone())]
+        );
+        assert!(
+            cx.debug_bounds("palette").is_none(),
+            "고른 뒤에도 열려 있다"
+        );
+        let want = goal.0.display().to_string();
+        assert!(
+            wait_until(&view, cx, |this| active_list_dir(this) == want),
+            "활성 패널이 고른 폴더로 가지 않았다"
+        );
+    }
+
+    #[gpui::test]
+    fn 아래_화살표와_enter_로_둘째_후보를_고른다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("palette-arrow", &[]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let shown = palette_open(&view, cx);
+        assert!(shown.len() >= 2);
+        cx.simulate_keystrokes("down");
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert_eq!(palette_chosen(&view, cx), vec![shown[1].clone()]);
+        assert!(cx.debug_bounds("palette").is_none());
+    }
+
+    #[gpui::test]
+    fn esc_는_고르지_않고_닫는다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("palette-esc", &[]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        palette_open(&view, cx);
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("palette").is_none(), "Esc 로 닫히지 않았다");
+        assert!(palette_chosen(&view, cx).is_empty(), "Esc 인데 골랐다");
     }
 
     fn os_drop(cx: &mut VisualTestContext, at: gpui::Point<Pixels>, paths: Vec<PathBuf>) {

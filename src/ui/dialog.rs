@@ -158,26 +158,30 @@ pub fn modal(
                         .flex()
                         .flex_col()
                         .gap_3()
-                        .child(
-                            div()
-                                .debug_selector(move || format!("{id}-title"))
-                                .text_lg()
-                                .child(dialog.title),
-                        )
+                        .when(!dialog.title.is_empty(), |frame| {
+                            frame.child(
+                                div()
+                                    .debug_selector(move || format!("{id}-title"))
+                                    .text_lg()
+                                    .child(dialog.title),
+                            )
+                        })
                         .child(body),
                 )
-                .child(
-                    div()
-                        .h(px(FOOTER_HEIGHT))
-                        .px(px(BODY_MARGIN as f32))
-                        .flex()
-                        .items_center()
-                        .justify_end()
-                        .gap_2()
-                        .border_t(px(DIVIDER))
-                        .border_color(theme.border)
-                        .children(buttons),
-                ),
+                .when(!dialog.buttons.is_empty(), |frame| {
+                    frame.child(
+                        div()
+                            .h(px(FOOTER_HEIGHT))
+                            .px(px(BODY_MARGIN as f32))
+                            .flex()
+                            .items_center()
+                            .justify_end()
+                            .gap_2()
+                            .border_t(px(DIVIDER))
+                            .border_color(theme.border)
+                            .children(buttons),
+                    )
+                }),
         )
         .into_any_element()
 }

@@ -190,7 +190,6 @@ impl WorkspaceView {
 
     /// 그 패널을 활성으로 하고 그 자리의 탭으로 바꾼다 (FR-75 — 팔레트에서 고른 탭).
     /// 그 패널이나 자리가 없으면(닫혔다) 아무것도 하지 않고 거짓이다
-    #[allow(dead_code)]
     fn focus_tab(
         &mut self,
         panel: PanelId,
@@ -210,7 +209,6 @@ impl WorkspaceView {
 
     /// 활성 패널에서 그 로컬 폴더로 간다 (FR-75 — 팔레트에서 고른 경로).
     /// 활성 탭이 로컬이면 그 탭에서 옮기고, 원격이면 원격 탭을 덮지 않고 새 로컬 탭을 연다
-    #[allow(dead_code)]
     fn open_path(&mut self, path: PathBuf, repaint: &crate::ui::repaint::Repaint) {
         let Some(state) = self.panels.get_mut(&self.active) else {
             return;
@@ -689,6 +687,8 @@ pub struct ExplorerApp {
     pending_export: Option<Vec<PathBuf>>,
     #[cfg(test)]
     export_log: Vec<Vec<PathBuf>>,
+    #[cfg(test)]
+    pub(crate) palette_log: Vec<crate::app::palette::Target>,
     /// 이름 바꾸기·삭제의 결과를 받는 자리 (FR-64) — 복사와 같은 방식이다
     file_op_tx: std::sync::mpsc::Sender<crate::fs::file_op::FileOpOutcome>,
     file_op_rx: std::sync::mpsc::Receiver<crate::fs::file_op::FileOpOutcome>,
@@ -840,6 +840,8 @@ impl ExplorerApp {
             pending_export: None,
             #[cfg(test)]
             export_log: Vec::new(),
+            #[cfg(test)]
+            palette_log: Vec::new(),
             file_op_tx,
             file_op_rx,
             undo_log: crate::fs::undo::UndoLog::default(),
@@ -1119,6 +1121,38 @@ impl ExplorerApp {
     }
 
     #[cfg(test)]
+    pub(crate) fn palette_shown(&self) -> Vec<crate::app::palette::Target> {
+        self.quick_open.shown_targets()
+    }
+
+    pub(crate) fn quick_open(&self) -> &crate::ui::palette::QuickOpen {
+        &self.quick_open
+    }
+
+    pub(crate) fn palette_query(&mut self, query: String) {
+        self.quick_open.set_query(query);
+    }
+
+    pub(crate) fn palette_event(
+        &mut self,
+        event: crate::ui::palette::PaletteEvent,
+        repaint: &crate::ui::repaint::Repaint,
+    ) {
+        use crate::ui::palette::PaletteEvent;
+        match event {
+            PaletteEvent::Move { down } => self.quick_open.move_cursor(down),
+            PaletteEvent::Dismiss => self.quick_open.close(),
+            PaletteEvent::Choose(row) => {
+                if let Some(target) = self.quick_open.choose(row) {
+                    #[cfg(test)]
+                    self.palette_log.push(target.clone());
+                    self.go_to_palette_target(target, repaint);
+                }
+            }
+        }
+    }
+
+    #[cfg(test)]
     pub(crate) fn bulk_apply_enabled(&self) -> bool {
         self.bulk_rename.apply_enabled()
     }
@@ -1319,6 +1353,7 @@ impl ExplorerApp {
                 }
             }
             Command::ToggleSidebar => self.toggle_sidebar(),
+            Command::QuickOpen => self.open_quick_open(),
             Command::MoveSelection { down, extend } => {
                 if let Some(panel) = self.command_panel_mut(target) {
                     panel.move_selection(down, extend);
@@ -1491,7 +1526,6 @@ impl ExplorerApp {
     ///
     /// 열린 탭은 이번 실행에서 연 워크스페이스(`views`)의 **로컬 탭만**이다 — 저장 상태로만 있는
     /// 워크스페이스(`restored`)는 탭이 아직 없다. `views`는 해시라 사이드바·패널·탭 차례로 세운다
-    #[allow(dead_code)]
     fn open_quick_open(&mut self) {
         let mut tabs = Vec::new();
         for workspace in self.workspaces.items() {
@@ -1538,7 +1572,6 @@ impl ExplorerApp {
     ///
     /// **이 갈래 배선은 리뷰가 지키는 자리다** — `ExplorerApp`은 시험에서 만들 수 없다. 갈래 안의
     /// 판정(없는 패널·로컬/원격)은 `WorkspaceView::focus_tab`·`open_path`로 내려 시험이 덮는다
-    #[allow(dead_code)]
     fn go_to_palette_target(
         &mut self,
         target: crate::app::palette::Target,
@@ -1567,7 +1600,6 @@ impl ExplorerApp {
     }
 
     /// 그 워크스페이스의 사이드바 자리
-    #[allow(dead_code)]
     fn workspace_index(&self, id: WorkspaceId) -> Option<usize> {
         self.workspaces
             .items()
@@ -2778,6 +2810,88 @@ mod tests {
             "대상이 아닌 활성 패널이 닫혔다"
         );
         assert!(!view.panels.contains_key(&right), "닫힌 패널 상태가 남았다");
+    }
+
+    #[test]
+    fn focus_tab_은_그_패널을_활성으로_하고_탭을_바꾼다() {
+        let repaint = crate::ui::repaint::Repaint::noop();
+        let area = rect(0, 0, 1200, 800);
+        let mut view = WorkspaceView::new(PathBuf::from(r"C:\"));
+        let left = view.active;
+        let right = view
+            .layout
+            .split(left, SplitDir::Horizontal, SplitPlace::After, area)
+            .unwrap();
+        let mut panel = PanelState::new(PathBuf::from(r"D:\"));
+        panel.open_local_tab(PathBuf::from(r"D:\둘째"), &repaint);
+        view.panels.insert(right, panel);
+        view.active = left;
+
+        assert!(view.focus_tab(right, 0, &repaint));
+        assert_eq!(view.active, right, "그 패널이 활성이 되지 않았다");
+        assert_eq!(
+            view.panels[&right].active_tab(),
+            0,
+            "그 탭으로 바뀌지 않았다"
+        );
+    }
+
+    #[test]
+    fn 없는_패널이나_자리면_focus_tab_은_아무것도_하지_않는다() {
+        let repaint = crate::ui::repaint::Repaint::noop();
+        let mut view = WorkspaceView::new(PathBuf::from(r"C:\"));
+        let active = view.active;
+        assert!(!view.focus_tab(PanelId(99), 0, &repaint));
+        assert!(!view.focus_tab(active, 5, &repaint));
+        assert_eq!(view.active, active);
+    }
+
+    #[test]
+    fn open_path_는_로컬_탭이면_그_자리에서_옮긴다() {
+        let repaint = crate::ui::repaint::Repaint::noop();
+        let target = std::env::temp_dir();
+        let mut view = WorkspaceView::new(PathBuf::from(r"C:\"));
+        let active = view.active;
+        let mut icons = crate::fs::icons::IconCache::new();
+        let mut cache = crate::panel::dir_cache::DirCache::new();
+        view.panels
+            .get_mut(&active)
+            .expect("패널")
+            .poll(&repaint, &mut icons, &mut cache);
+        view.open_path(target.clone(), &repaint);
+        let panel = view.panels.get_mut(&active).expect("패널");
+        for _ in 0..500 {
+            panel.poll(&repaint, &mut icons, &mut cache);
+            if panel.dir() == target {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(panel.dir(), target, "그 탭에서 옮겨 가지 않았다");
+        assert_eq!(panel.tabs().len(), 1, "새 탭을 열었다");
+    }
+
+    #[test]
+    fn open_path_는_원격_탭이면_새_로컬_탭을_연다() {
+        let repaint = crate::ui::repaint::Repaint::noop();
+        let mut view = WorkspaceView::new(PathBuf::from(r"C:\"));
+        let active = view.active;
+        view.panels
+            .get_mut(&active)
+            .expect("패널")
+            .open_remote_tab(SiteId(1), RemotePath::new("/pub"));
+        view.open_path(PathBuf::from(r"C:\고른곳"), &repaint);
+        let panel = &view.panels[&active];
+        assert_eq!(
+            panel.tabs().len(),
+            3,
+            "원격 탭을 덮었거나 새 탭을 열지 않았다"
+        );
+        assert!(!panel.is_remote(), "새 로컬 탭이 활성이 아니다");
+        assert_eq!(
+            panel.tabs()[2].source.local_path(),
+            Some(std::path::Path::new(r"C:\고른곳"))
+        );
     }
 
     #[test]
