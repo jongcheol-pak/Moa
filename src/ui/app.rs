@@ -135,8 +135,6 @@ pub unsafe fn uninit_com(com: ComStatus) {
 /// - 사용자가 `종료` 토글을 켰다
 /// - 트레이 아이콘이 **실제로** 올라가 있다 — 없는데 숨기면 창을 되부를 방법이 사라진다
 /// - 트레이 메뉴 `종료`로 끝내는 중이 아니다 (그건 진짜 종료다)
-///
-/// 판정만 떼어 둔 이유: `ViewportCommand` 전송은 시험할 수 없지만 이 판정은 할 수 있다
 fn should_hide_on_close(tray_on_close: bool, tray_present: bool, quitting: bool) -> bool {
     tray_on_close && tray_present && !quitting
 }

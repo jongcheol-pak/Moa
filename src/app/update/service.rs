@@ -108,6 +108,15 @@ impl UpdateService {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn available_for_test(info: ReleaseInfo) -> UpdateService {
+        UpdateService {
+            enabled: true,
+            status: UpdateStatus::Available(info),
+            rx: None,
+        }
+    }
+
     pub fn status(&self) -> &UpdateStatus {
         &self.status
     }

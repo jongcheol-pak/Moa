@@ -188,30 +188,16 @@ impl MoaWindow {
 mod tests {
     use super::super::tests::{click, open};
     use super::*;
-    use crate::app::update::{ReleaseInfo, UpdateService, UpdateStatus};
+    use crate::app::update::{ReleaseInfo, UpdateService};
     use gpui::TestAppContext;
 
     fn available() -> UpdateService {
-        let mut service = UpdateService::new(true);
-        service.start_check_with(
-            || {
-                Ok(Some(ReleaseInfo {
-                    version: "99.0.0".to_owned(),
-                    asset_name: "MOA-Setup-99.0.0.exe".to_owned(),
-                    asset_url: "https://example.invalid/MOA-Setup-99.0.0.exe".to_owned(),
-                    sha256: "0".repeat(64),
-                }))
-            },
-            std::sync::Arc::new(|| {}),
-        );
-        for _ in 0..200 {
-            service.pump();
-            if matches!(service.status(), UpdateStatus::Available(_)) {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-        service
+        UpdateService::available_for_test(ReleaseInfo {
+            version: "99.0.0".to_owned(),
+            asset_name: "MOA-Setup-99.0.0.exe".to_owned(),
+            asset_url: "https://example.invalid/MOA-Setup-99.0.0.exe".to_owned(),
+            sha256: "0".repeat(64),
+        })
     }
 
     fn pick(view: &gpui::Entity<MoaWindow>, cx: &mut gpui::VisualTestContext, item: &'static str) {
