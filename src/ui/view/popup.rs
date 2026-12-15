@@ -22,6 +22,35 @@ pub fn menu_row(
     .on_click(on_click)
 }
 
+pub struct ColumnMenuRow {
+    pub key: String,
+    pub label: SharedString,
+    pub checked: bool,
+    pub enabled: bool,
+}
+
+pub type OnColumnPick = std::rc::Rc<dyn Fn(usize, &mut Window, &mut App)>;
+
+pub fn column_menu(
+    mut menu: gpui_component::menu::PopupMenu,
+    prefix: &'static str,
+    rows: Vec<ColumnMenuRow>,
+    on_pick: OnColumnPick,
+) -> gpui_component::menu::PopupMenu {
+    menu = menu.label(crate::i18n::menu_columns());
+    for (index, row) in rows.into_iter().enumerate() {
+        let on = on_pick.clone();
+        let selector = format!("{prefix}-{}", row.key);
+        menu = menu.item(
+            menu_row(selector, row.label, row.checked, move |_, window, cx| {
+                on(index, window, cx)
+            })
+            .disabled(!row.enabled),
+        );
+    }
+    menu
+}
+
 pub fn menu_item(
     selector: String,
     label: impl Into<SharedString>,

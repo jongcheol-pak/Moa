@@ -29,6 +29,7 @@ use crate::remote::ftp::FtpSession;
 use crate::remote::log::LogKind;
 use crate::remote::sftp::SftpSession;
 use crate::remote::sites::SiteStore;
+use crate::remote::tree_cache::TreeNode;
 use crate::remote::types::{LogonType, RemoteError, RemotePath, RemoteSession, SiteId};
 use crate::remote::url::RemoteUrl;
 use crate::ui::list_common::{DragItem, DropOutcome, DropTarget};
@@ -729,7 +730,7 @@ impl ExplorerApp {
     }
 
     /// 원격 단계 화면에서 고른 조치를 실행한다 (인벤토리 #18~21)
-    pub(super) fn apply_remote_action(&mut self, target: PanelId, action: RemoteAction) {
+    pub(crate) fn apply_remote_action(&mut self, target: PanelId, action: RemoteAction) {
         // `다시 연결`만은 **연결이 없을 때** 누르는 것이라 아래 연결 가드보다 앞에 둔다
         if action == RemoteAction::Reconnect {
             self.reconnect_panel(target);
@@ -916,6 +917,74 @@ impl ExplorerApp {
             panel.attach_conn(id);
         }
         Some(id)
+    }
+}
+
+pub struct RemoteTreeLine {
+    pub path: RemotePath,
+    pub label: String,
+    pub depth: usize,
+    pub expandable: bool,
+    pub expanded: bool,
+    pub chosen: bool,
+}
+
+impl ExplorerApp {
+    pub fn remote_tree_lines(&mut self, panel: PanelId) -> Option<Vec<RemoteTreeLine>> {
+        let id = self.workspaces.active().id;
+        let (conn, root) = self
+            .views
+            .get(&id)?
+            .panels
+            .get(&panel)?
+            .remote_tree_root()?;
+        let mut lines = Vec::new();
+        let mut requests = Vec::new();
+        let tree = self.views.get(&id)?.panels.get(&panel)?.tree();
+        let mut stack = vec![(root.clone(), 0usize)];
+        while let Some((path, depth)) = stack.pop() {
+            let node = self.tree_cache.node(conn, &path);
+            let empty = matches!(node, Some(TreeNode::Loaded(children)) if children.is_empty());
+            let expandable = crate::ui::tree::can_expand(depth) && !empty;
+            let expanded = expandable && tree.is_remote_open(&path, path == root);
+            lines.push(RemoteTreeLine {
+                label: crate::ui::tree::remote_display_name(&path),
+                depth,
+                expandable,
+                expanded,
+                chosen: tree.is_remote_chosen(&path),
+                path: path.clone(),
+            });
+            if !expanded {
+                continue;
+            }
+            if crate::ui::tree::needs_children(&self.tree_cache, conn, &path) {
+                requests.push(path.clone());
+                continue;
+            }
+            if let Some(TreeNode::Loaded(children)) = node {
+                for child in children.iter().rev() {
+                    stack.push((path.join(&child.name), depth + 1));
+                }
+            }
+        }
+        for path in requests {
+            self.request_tree_children(conn, path);
+        }
+        Some(lines)
+    }
+
+    pub fn toggle_remote_tree(&mut self, panel: PanelId, path: &RemotePath) {
+        if let Some(panel) = self.ensure_active_view().panels.get_mut(&panel) {
+            panel.tree_mut().toggle_remote(path);
+        }
+    }
+
+    pub fn choose_remote_tree(&mut self, panel: PanelId, path: RemotePath) {
+        if let Some(panel) = self.ensure_active_view().panels.get_mut(&panel) {
+            panel.tree_mut().choose_remote(&path);
+            panel.navigate_remote(path);
+        }
     }
 }
 

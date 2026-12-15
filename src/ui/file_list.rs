@@ -824,6 +824,14 @@ impl FileListView {
         }
     }
 
+    pub(crate) fn column_flags(&self) -> ColumnFlags {
+        self.column_flags
+    }
+
+    pub(crate) fn toggle_column(&mut self, kind: ColumnKind) {
+        self.column_flags.toggle(kind);
+    }
+
     pub(crate) fn display_columns(&self, viewport_width: f32) -> Vec<(ColumnKind, f32)> {
         let remote = matches!(self.model, ListModel::Remote(_));
         let flags = ColumnFlags {

@@ -66,7 +66,7 @@ pub const UNKNOWN_COUNT: &str = "—";
 
 // ── 화면 문구 (인벤토리 원문 그대로 — 여기서 다듬으면 화면과 명세가 갈린다) ──
 /// 미연결 탭 안내 첫 줄 (인벤토리 #14). `sftp://호스트`만 다른 색이라 셋으로 나눠 든다
-const EMPTY_HINT_SCHEME: &str = "sftp://호스트";
+pub(crate) const EMPTY_HINT_SCHEME: &str = "sftp://호스트";
 
 /// 원격 화면이 함께 보는 읽기 전용 상태 — 사이트 목록과 **지금 연결된 사이트들**.
 ///
@@ -108,6 +108,45 @@ pub fn badge_label(phase: &TabPhase, protocol: Protocol) -> &'static str {
         TabPhase::Connecting => crate::i18n::remote_connecting(),
         // 실패한 탭도 "연결이 없는" 상태다 — 사유는 본문이 보인다
         TabPhase::New | TabPhase::Error { .. } => crate::i18n::remote_not_connected(),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BadgeTone {
+    Live,
+    Busy,
+    Idle,
+}
+
+pub fn badge_tone(phase: &TabPhase) -> BadgeTone {
+    match phase {
+        TabPhase::Ok => BadgeTone::Live,
+        TabPhase::Connecting => BadgeTone::Busy,
+        TabPhase::New | TabPhase::Error { .. } => BadgeTone::Idle,
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum RemoteScreen {
+    Hint,
+    Reconnect,
+    Connecting,
+    Failed { detail: String, kind: FailureKind },
+    Loading,
+    List,
+}
+
+pub fn remote_screen(phase: Option<&TabPhase>, site_known: bool, loading: bool) -> RemoteScreen {
+    match phase {
+        Some(TabPhase::New) if site_known => RemoteScreen::Reconnect,
+        Some(TabPhase::New) => RemoteScreen::Hint,
+        Some(TabPhase::Connecting) => RemoteScreen::Connecting,
+        Some(TabPhase::Error { message, kind }) => RemoteScreen::Failed {
+            detail: failure_reason(message, *kind),
+            kind: *kind,
+        },
+        Some(TabPhase::Ok) | None if loading => RemoteScreen::Loading,
+        Some(TabPhase::Ok) | None => RemoteScreen::List,
     }
 }
 
@@ -192,6 +231,22 @@ impl HostKeyGate {
             // 앱이 닫히면 회신 통로가 끊겨 거절이 된다 (plan Edge Case: 대화 중 앱 종료 → 연결 취소)
             answer.recv().unwrap_or(HostKeyDecision::Reject)
         })
+    }
+
+    pub fn question(&mut self) -> Option<(String, HostKeyCheck)> {
+        if self.pending.is_none() {
+            self.pending = self.rx.try_recv().ok();
+        }
+        let request = self.pending.as_ref()?;
+        if request.check == HostKeyCheck::Match {
+            self.answer(HostKeyDecision::Accept);
+            return None;
+        }
+        Some((request.host.clone(), request.check.clone()))
+    }
+
+    pub fn answer(&mut self, decision: HostKeyDecision) {
+        let _ = self.resolve(|_, _| Some(decision));
     }
 
     /// 확인 대화가 떠 있는가 — 모달이 뜬 동안 단축키를 받지 않기 위해 호출부가 본다
@@ -400,5 +455,88 @@ mod tests {
         assert_eq!(SKELETON_BARS, 8);
         assert_eq!(SKELETON_BAR_HEIGHT, 12.0);
         assert_eq!(SKELETON_GAP, 6.0);
+    }
+
+    #[test]
+    fn 배지_색은_단계마다_다르다() {
+        let ok = badge_tone(&TabPhase::Ok);
+        let connecting = badge_tone(&TabPhase::Connecting);
+        let new = badge_tone(&TabPhase::New);
+        assert_ne!(ok, connecting);
+        assert_ne!(ok, new);
+        assert_ne!(connecting, new);
+        assert_eq!(
+            badge_tone(&TabPhase::Error {
+                message: "530".to_owned(),
+                kind: FailureKind::Auth,
+            }),
+            new,
+            "실패한 탭도 연결 없음과 같은 배지다"
+        );
+    }
+
+    #[test]
+    fn 단계마다_본문이_통째로_달라진다() {
+        assert_eq!(
+            remote_screen(Some(&TabPhase::New), true, false),
+            RemoteScreen::Reconnect
+        );
+        assert_eq!(
+            remote_screen(Some(&TabPhase::Connecting), true, false),
+            RemoteScreen::Connecting
+        );
+        let failed = remote_screen(
+            Some(&TabPhase::Error {
+                message: "530 Login incorrect".to_owned(),
+                kind: FailureKind::Auth,
+            }),
+            true,
+            false,
+        );
+        assert!(
+            matches!(&failed, RemoteScreen::Failed { detail, kind: FailureKind::Auth } if detail.contains("530 Login incorrect")),
+            "{failed:?}"
+        );
+        assert_eq!(
+            remote_screen(Some(&TabPhase::Ok), true, true),
+            RemoteScreen::Loading
+        );
+        assert_eq!(
+            remote_screen(Some(&TabPhase::Ok), true, false),
+            RemoteScreen::List
+        );
+    }
+
+    #[test]
+    fn 사이트를_아는_미연결_탭은_안내_대신_다시_연결을_보인다() {
+        assert_eq!(
+            remote_screen(Some(&TabPhase::New), true, false),
+            RemoteScreen::Reconnect
+        );
+    }
+
+    #[test]
+    fn 사이트를_찾을_수_없는_탭에는_주소_안내가_남는다() {
+        assert_eq!(
+            remote_screen(Some(&TabPhase::New), false, false),
+            RemoteScreen::Hint
+        );
+    }
+
+    #[test]
+    fn 지문이_같으면_묻지_않고_수락한다() {
+        let mut gate = HostKeyGate::new();
+        let mut prompt = gate.prompt("fake.invalid:22".to_owned());
+        let worker = std::thread::spawn(move || prompt(&HostKeyCheck::Match));
+        let mut asked = None;
+        for _ in 0..200 {
+            asked = gate.question();
+            if worker.is_finished() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(asked.is_none(), "같은 지문인데 물었다");
+        assert_eq!(worker.join().ok(), Some(HostKeyDecision::Accept));
     }
 }

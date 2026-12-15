@@ -170,7 +170,6 @@ strings! {
     titlebar_restore => "이전 크기로" / "Restore";
     titlebar_maximize => "최대화" / "Maximize";
     titlebar_minimize => "최소화" / "Minimize";
-    remote_tab_unavailable => "이 판에서는 원격 화면을 아직 쓸 수 없습니다" / "The remote view is not available in this build yet";
     /// 설정 메뉴 다섯 항목이 모두 동작한다 — `설정`은 FR-47, `업데이트`는 FR-62,
     /// `릴리즈 노트`는 FR-63, `오픈소스 라이선스`는 FR-57, `정보`는 FR-58이다
     /// (`오픈소스 라이선스`는 그 대화의 제목으로도 쓰인다)

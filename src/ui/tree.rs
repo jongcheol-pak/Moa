@@ -102,6 +102,7 @@ pub struct FolderTreeView {
     /// (어긋나면 첫 프레임마다 하위 목록을 통째로 버리고 다시 읽는다)
     show_system: bool,
     expanded: std::collections::HashSet<PathBuf>,
+    remote_toggled: std::collections::HashSet<RemotePath>,
 }
 
 impl Default for FolderTreeView {
@@ -115,6 +116,7 @@ impl FolderTreeView {
         let (tx, rx) = channel();
         FolderTreeView {
             expanded: std::collections::HashSet::new(),
+            remote_toggled: std::collections::HashSet::new(),
             nodes: HashMap::new(),
             selected: None,
             tx,
@@ -199,10 +201,22 @@ impl FolderTreeView {
         }
     }
 
-    #[allow(dead_code)]
-    fn select(&mut self, choice: TreeChoice, outcome: &mut TreeOutcome) {
-        self.selected = Some(choice.clone());
-        outcome.chosen = Some(choice);
+    pub(crate) fn toggle_remote(&mut self, path: &RemotePath) {
+        if !self.remote_toggled.remove(path) {
+            self.remote_toggled.insert(path.clone());
+        }
+    }
+
+    pub(crate) fn is_remote_open(&self, path: &RemotePath, is_root: bool) -> bool {
+        is_root != self.remote_toggled.contains(path)
+    }
+
+    pub(crate) fn choose_remote(&mut self, path: &RemotePath) {
+        self.selected = Some(TreeChoice::Remote(path.clone()));
+    }
+
+    pub(crate) fn is_remote_chosen(&self, path: &RemotePath) -> bool {
+        matches!(&self.selected, Some(TreeChoice::Remote(chosen)) if chosen == path)
     }
 }
 
@@ -211,26 +225,22 @@ impl FolderTreeView {
 /// **끊지 않으면 순환 심볼릭 링크에서 끝없이 깊어진다**(plan Edge Case) — 서버 쪽 링크는
 /// 목록만으로는 순환인지 알 수 없어(가리키는 곳을 따라가 봐야 안다) 깊이로 끊는다.
 /// 훑기(`ConnCommand::ListTree`)가 쓰는 상한과 같은 자리의 판단이다
-#[allow(dead_code)]
 const MAX_TREE_DEPTH: usize = 40;
 
 /// 이 깊이에서 더 내려가도 되는가 (plan Edge Case — 심볼릭 링크 순환)
-#[allow(dead_code)]
-fn can_expand(depth: usize) -> bool {
+pub(crate) fn can_expand(depth: usize) -> bool {
     depth < MAX_TREE_DEPTH
 }
 
 /// 이 폴더의 하위를 서버에 청해야 하는가 — 캐시가 아무것도 모를 때만이다.
 ///
 /// 그리기에서 떼어 둔 이유는 **판정만 따로 시험하기 위해서**다
-#[allow(dead_code)]
-fn needs_children(cache: &TreeCache, conn: ConnectionId, path: &RemotePath) -> bool {
+pub(crate) fn needs_children(cache: &TreeCache, conn: ConnectionId, path: &RemotePath) -> bool {
     cache.node(conn, path).is_none()
 }
 
 /// 원격 노드에 보일 이름 — 뿌리(`/`)는 이름이 없어 경로 자체를 쓴다
-#[allow(dead_code)]
-fn remote_display_name(path: &RemotePath) -> String {
+pub(crate) fn remote_display_name(path: &RemotePath) -> String {
     path.file_name()
         .map(str::to_owned)
         .unwrap_or_else(|| path.as_str().to_owned())

@@ -634,6 +634,10 @@ impl MoaWindow {
         let wake = self.repaint.wake();
         let repaint = self.repaint.clone();
         self.app.view_mut().set_active(id);
+        if self.on_remote_tree(id, &event) {
+            cx.notify();
+            return;
+        }
         if let Some(panel) = self.app.view_mut().panel_mut(id) {
             match event {
                 TreeEvent::Favorite(action) => {
@@ -937,6 +941,14 @@ impl MoaWindow {
     }
 
     fn tree_rows(&mut self, id: PanelId) -> Vec<TreeRow> {
+        if self
+            .app
+            .view_mut()
+            .panel(id)
+            .is_some_and(|panel| panel.is_remote())
+        {
+            return self.remote_tree_rows(id);
+        }
         let favorites = self.app.favorite_entries();
         let drives = self.app.drive_rows();
         let himl = self.app.icons_mut().himl();
@@ -1015,14 +1027,14 @@ impl MoaWindow {
                 TreeRowKind::Favorite { .. } if removable.get(row) == Some(&true) => {
                     TreeMenu::Remove
                 }
-                TreeRowKind::Favorite { .. } => TreeMenu::None,
+                TreeRowKind::Favorite { .. } | TreeRowKind::Remote => TreeMenu::None,
                 TreeRowKind::Drive { .. } | TreeRowKind::Folder => TreeMenu::Add {
                     enabled: !self.app.is_favorite(&path),
                 },
             };
             let reorder = match kind {
                 TreeRowKind::Favorite { .. } => crate::ui::tree::user_index(&favorites, row),
-                TreeRowKind::Drive { .. } | TreeRowKind::Folder => None,
+                TreeRowKind::Drive { .. } | TreeRowKind::Folder | TreeRowKind::Remote => None,
             };
             let index = icon.unwrap_or_else(|| {
                 self.app
@@ -1306,9 +1318,15 @@ impl MoaWindow {
             .map(|panel| panel.list().display_columns(list_width))
             .unwrap_or_default();
         let content_width: f32 = columns.iter().map(|(_, width)| width).sum();
-        let mut header = mode
-            .is_details()
-            .then(|| crate::ui::view::file_list::details_header(&columns, sort, on_header, cx));
+        let mut header = mode.is_details().then(|| {
+            crate::ui::view::file_list::details_header(
+                &columns,
+                sort,
+                on_header,
+                self.remote_column_menu(id, cx),
+                cx,
+            )
+        });
         self.row_editor(id, window, cx);
         let reveal = self
             .app
@@ -1558,6 +1576,7 @@ impl MoaWindow {
                     )
                     .into(),
                     remote: source.is_remote(),
+                    badge: self.tab_badge(source),
                 })
                 .collect();
             let on_tab = {
@@ -1568,18 +1587,16 @@ impl MoaWindow {
                     },
                 )
             };
-            let body = if remote_active {
-                div()
-                    .flex_1()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .text_sm()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(crate::i18n::remote_tab_unavailable())
-                    .into_any_element()
+            let screen = if remote_active {
+                self.app.remote_screen(id)
             } else {
-                self.pane_body(id, rect, window, cx)
+                None
+            };
+            let body = match screen {
+                Some(screen) if screen != crate::ui::remote_states::RemoteScreen::List => {
+                    self.remote_body(id, &screen, cx)
+                }
+                _ => self.pane_body(id, rect, window, cx),
             };
             let on_command = {
                 let entity = entity.clone();

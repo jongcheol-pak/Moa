@@ -222,11 +222,20 @@ fn clickable(
         })
 }
 
+pub type ColumnMenu = Rc<
+    dyn Fn(
+        gpui_component::menu::PopupMenu,
+        &mut Window,
+        &mut gpui::Context<gpui_component::menu::PopupMenu>,
+    ) -> gpui_component::menu::PopupMenu,
+>;
+
 /// 자세히 보기 머리글 (FR-4) — 열 이름을 누르면 그 열로 정렬한다
 pub fn details_header(
     columns: &[(ColumnKind, f32)],
     sort: (SortKey, bool),
     on: OnHeader,
+    column_menu: Option<ColumnMenu>,
     cx: &App,
 ) -> AnyElement {
     let theme = cx.theme();
@@ -329,7 +338,15 @@ pub fn details_header(
         .border_color(theme.border)
         .children(cells)
         .children(handles)
-        .into_any_element()
+        .map(|header| match column_menu {
+            Some(build) => {
+                use gpui_component::menu::ContextMenuExt;
+                header
+                    .context_menu(move |menu, window, cx| build(menu, window, cx))
+                    .into_any_element()
+            }
+            None => header.into_any_element(),
+        })
 }
 
 /// 자세히 보기 한 행 — 첫 칸 앞에 아이콘

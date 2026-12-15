@@ -3303,3 +3303,88 @@ fn 필터를_고치면_검색을_접고_같은_폴더로_돌아온다() {
         "검색 결과의 선택이 뿌리의 같은 이름 파일로 옮겨붙었다"
     );
 }
+
+#[test]
+fn 연결되지_않은_원격_패널은_항목_수를_모른다고_보인다() {
+    for phase in [
+        TabPhase::New,
+        TabPhase::Connecting,
+        TabPhase::Error {
+            message: "530".to_owned(),
+            kind: crate::remote::types::FailureKind::Auth,
+        },
+    ] {
+        let (panel, _) = remote_panel_in(phase.clone());
+        assert_eq!(
+            panel.status_summary(),
+            crate::ui::remote_states::UNKNOWN_COUNT,
+            "{phase:?}"
+        );
+    }
+    let (panel, _) = remote_panel_in(TabPhase::Ok);
+    assert_ne!(
+        panel.status_summary(),
+        crate::ui::remote_states::UNKNOWN_COUNT
+    );
+}
+
+#[test]
+fn 원격_탭에서는_셸_메뉴를_요청하지_않는다() {
+    let repaint = crate::ui::repaint::Repaint::noop();
+    let (mut panel, _) = remote_panel_in(TabPhase::Ok);
+    assert!(
+        panel
+            .context_menu(None, crate::ui::geom::Point::new(0.0, 0.0), &repaint)
+            .is_none()
+    );
+    assert!(
+        panel
+            .handle_list_action(FileListAction::Open(0), &repaint)
+            .is_none()
+    );
+    assert!(!panel.load.is_loading());
+}
+
+#[test]
+fn 원격_목록의_우클릭은_셸_메뉴를_띄우지_않는다() {
+    let repaint = crate::ui::repaint::Repaint::noop();
+    let mut local = PanelState::new(std::env::temp_dir());
+    let pos = crate::ui::geom::Point::new(120.0, 80.0);
+    assert!(
+        local.context_menu(None, pos, &repaint).is_some(),
+        "로컬 탭에서는 셸 메뉴를 청해야 한다"
+    );
+    let (mut remote, _) = remote_panel_in(TabPhase::Ok);
+    assert!(remote.context_menu(None, pos, &repaint).is_none());
+}
+
+#[test]
+fn 원격_탭에서는_필터_enter가_검색을_시작하지_않는다() {
+    let repaint = crate::ui::repaint::Repaint::noop();
+    let (mut panel, _) = remote_panel_in(TabPhase::Ok);
+    panel.list.set_filter("a");
+    panel.start_search(&repaint);
+    assert!(!panel.list.is_searching());
+    assert!(!panel.search.is_running());
+}
+
+#[test]
+fn 원격_탭을_여는_사이_도착한_로컬_열거는_버린다() {
+    let repaint = crate::ui::repaint::Repaint::noop();
+    let mut icons = IconCache::new();
+    let mut panel = PanelState::new(std::env::temp_dir());
+    panel.start_load(std::env::temp_dir(), PendingNav::Push, &repaint);
+    panel.open_remote_tab(SiteId(1), RemotePath::new("/var/www"));
+    assert!(panel.is_remote());
+    panel.apply_enumerated(
+        crate::fs::enumerate::EnumOutcome::Ok(Vec::new()),
+        &mut icons,
+        &mut crate::panel::dir_cache::DirCache::new(),
+        &repaint,
+    );
+    assert!(panel.is_remote(), "원격 탭이 로컬 탭으로 둔갑했다");
+    assert_eq!(
+        panel.tabs.active().source.remote_path().map(|p| p.as_str()),
+        Some("/var/www")
+    );
+}

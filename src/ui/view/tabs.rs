@@ -220,6 +220,7 @@ const TAB_MIN_WIDTH: f32 =
 pub struct TabRow {
     pub title: SharedString,
     pub remote: bool,
+    pub badge: Option<(SharedString, crate::ui::remote_states::BadgeTone)>,
 }
 
 /// 패널 하나의 탭 줄 (FR-3) — 고르기·닫기·새 탭. `panel` 은 요소 id 를 패널마다 가르는 데 쓴다
@@ -282,6 +283,23 @@ pub fn tab_strip(
                         .xsmall(),
                     ),
             )
+            .children(tab.badge.map(|(label, tone)| {
+                let color = crate::ui::view::remote::badge_color(tone, cx);
+                div()
+                    .debug_selector(move || format!("tab-badge-{index}"))
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .px_1()
+                    .rounded_sm()
+                    .border_1()
+                    .border_color(color)
+                    .text_xs()
+                    .text_color(color)
+                    .child(div().size(px(5.0)).rounded_full().bg(color))
+                    .child(label)
+            }))
             .child(
                 div()
                     .debug_selector(move || format!("tab-title-{index}"))

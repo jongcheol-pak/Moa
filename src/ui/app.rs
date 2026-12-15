@@ -1077,6 +1077,16 @@ impl ExplorerApp {
     }
 
     #[cfg(test)]
+    pub(crate) fn use_fast_retry(&mut self) {
+        let fast = crate::remote::connection::RetryPolicy {
+            base: std::time::Duration::from_millis(1),
+            max: std::time::Duration::from_millis(1),
+            attempts: 1,
+        };
+        self.manager = ConnectionManager::with_retry(self.repaint.clone(), fast);
+    }
+
+    #[cfg(test)]
     pub(crate) fn sites_mut(&mut self) -> &mut SiteStore {
         &mut self.sites
     }
@@ -1384,6 +1394,36 @@ impl ExplorerApp {
         &self.sites
     }
 
+    pub fn remote_screen(
+        &mut self,
+        panel: PanelId,
+    ) -> Option<crate::ui::remote_states::RemoteScreen> {
+        self.ensure_active_view();
+        let view = self.views.get(&self.workspaces.active().id)?;
+        view.panels.get(&panel)?.remote_screen(&self.sites)
+    }
+
+    pub fn hostkey_question(&mut self) -> Option<(String, crate::remote::hostkey::HostKeyCheck)> {
+        self.hostkey.question()
+    }
+
+    pub fn answer_hostkey(&mut self, accept: bool) {
+        self.hostkey.answer(if accept {
+            crate::remote::hostkey::HostKeyDecision::Accept
+        } else {
+            crate::remote::hostkey::HostKeyDecision::Reject
+        });
+    }
+
+    #[cfg(test)]
+    pub(crate) fn hostkey_prompt(&self, host: &str) -> crate::remote::sftp::HostKeyPrompt {
+        self.hostkey.prompt(host.to_owned())
+    }
+
+    pub fn site_protocol(&self, site: SiteId) -> Option<crate::remote::types::Protocol> {
+        self.sites.get(site).map(|record| record.protocol)
+    }
+
     pub fn selected_site(&self) -> Option<SiteId> {
         self.selected_site
     }
@@ -1466,7 +1506,7 @@ impl ExplorerApp {
                 }
             }
             Command::Refresh => self.refresh_panel(target, repaint),
-            Command::CloseTab => self.close_tab(target, repaint),
+            Command::CloseTab => self.close_tab(target, area, repaint),
             Command::Rename => {
                 if self.route_to_remote(command, target) {
                     return;
@@ -1987,14 +2027,23 @@ impl ExplorerApp {
     }
 
     /// 활성 탭을 닫는다 — 그 탭이 패널의 마지막 원격 탭이었으면 연결도 함께 접는다 (FR-32)
-    fn close_tab(&mut self, target: Option<PanelId>, repaint: &crate::ui::repaint::Repaint) {
+    fn close_tab(
+        &mut self,
+        target: Option<PanelId>,
+        area: LayoutRect,
+        repaint: &crate::ui::repaint::Repaint,
+    ) {
         let Some(panel) = self.command_panel_mut(target) else {
             return;
         };
-        if let Some(conn) = panel.close_tab(repaint) {
-            // 접기 전에 물어 둔 확인을 거둔다 — `release_conn`과 같은 이유다
+        let closed = panel.close_tab(repaint);
+        let close_panel = panel.take_close_request();
+        if let Some(conn) = closed {
             self.abandon_conflict_lists(conn);
             self.manager.close(conn);
+        }
+        if close_panel {
+            self.apply_command(Command::ClosePanel, target, area, repaint);
         }
     }
 

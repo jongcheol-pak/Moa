@@ -50,6 +50,7 @@ pub enum TreeRowKind {
     Favorite { missing: bool },
     Drive { offline: bool },
     Folder,
+    Remote,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

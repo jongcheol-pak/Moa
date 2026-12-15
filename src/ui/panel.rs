@@ -1189,6 +1189,10 @@ impl PanelState {
         self.handle_tab(TabAction::Close(self.tabs.active_index()), repaint)
     }
 
+    pub(crate) fn take_close_request(&mut self) -> bool {
+        std::mem::take(&mut self.close_requested)
+    }
+
     /// 그 사이트를 가리키는 원격 탭을 모두 닫는다 — 사이드바에서 사이트를 지웠을 때 (FR-29).
     ///
     /// **모든 탭이 그 사이트라 마지막 하나를 닫지 못했으면 `true`**다. 그때 패널을 닫을지
@@ -2382,7 +2386,27 @@ impl PanelState {
         }
     }
 
+    pub fn remote_screen(
+        &self,
+        sites: &crate::remote::sites::SiteStore,
+    ) -> Option<crate::ui::remote_states::RemoteScreen> {
+        let TabSource::Remote { phase, site, .. } = &self.tabs.active().source else {
+            return None;
+        };
+        Some(crate::ui::remote_states::remote_screen(
+            Some(phase),
+            sites.get(*site).is_some(),
+            self.shows_loading_placeholder(),
+        ))
+    }
+
     pub(crate) fn status_summary(&self) -> String {
+        if matches!(
+            &self.tabs.active().source,
+            TabSource::Remote { phase, .. } if *phase != TabPhase::Ok
+        ) {
+            return crate::ui::remote_states::UNKNOWN_COUNT.to_owned();
+        }
         if self.load.is_loading() || self.zip_load.is_loading() {
             return crate::i18n::tree_loading().to_owned();
         }
@@ -2419,8 +2443,7 @@ impl PanelState {
     ///
     /// 지금 보는 경로를 부모로 계속 거슬러 올라간 최상단이다. `/`로 못 박지 않는 이유는
     /// 루트가 `/`가 아닌 서버가 있기 때문이다 (plan Edge Case)
-    #[allow(dead_code)]
-    fn remote_tree_root(&self) -> Option<(ConnectionId, RemotePath)> {
+    pub(crate) fn remote_tree_root(&self) -> Option<(ConnectionId, RemotePath)> {
         let conn = self.active_conn()?;
         let mut root = self.tabs.active().source.remote_path()?.clone();
         while let Some(parent) = root.parent() {
@@ -2432,8 +2455,7 @@ impl PanelState {
     /// 트리에서 고른 원격 폴더로 목록을 옮긴다 (Acceptance ⑤).
     ///
     /// 상위 이동과 **같은 길**을 쓴다 — 옮기고 깃발을 세우면 앱이 다시 읽는다
-    #[allow(dead_code)]
-    fn navigate_remote(&mut self, path: RemotePath) {
+    pub(crate) fn navigate_remote(&mut self, path: RemotePath) {
         self.set_remote_path(path);
     }
 
