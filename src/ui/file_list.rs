@@ -798,6 +798,10 @@ impl FileListView {
         self.cursor = None;
     }
 
+    pub(crate) fn take_scroll_to(&mut self) -> Option<usize> {
+        self.scroll_to.take()
+    }
+
     pub(crate) fn thumb_target(&self, index: usize) -> Option<(PathBuf, FileStamp)> {
         let ListModel::Local(rows) = &self.model else {
             return None;

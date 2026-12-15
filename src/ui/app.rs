@@ -1029,6 +1029,19 @@ impl ExplorerApp {
         self.drives.replace(rows);
     }
 
+    pub(crate) fn notify(&mut self, text: String, now: f64) {
+        self.notice = Some((text, now + NOTICE_SECS));
+    }
+
+    pub fn notice(&mut self, now: f64) -> Option<(&str, f64)> {
+        if self.notice.as_ref().is_some_and(|(_, until)| now >= *until) {
+            self.notice = None;
+        }
+        self.notice
+            .as_ref()
+            .map(|(text, until)| (text.as_str(), until - now))
+    }
+
     /// 셸 연동 창 핸들 — 창을 얻지 못했으면 `None`
     pub fn shell(&self) -> Option<&ShellHost> {
         self.shell.as_ref()
@@ -1161,6 +1174,11 @@ impl ExplorerApp {
                 }
             }
             Command::ToggleSidebar => self.toggle_sidebar(),
+            Command::MoveSelection { down, extend } => {
+                if let Some(panel) = self.command_panel_mut(target) {
+                    panel.move_selection(down, extend);
+                }
+            }
             Command::Refresh => self.refresh_panel(target, repaint),
             Command::CloseTab => self.close_tab(target, repaint),
             Command::NewTab | Command::Back | Command::Forward | Command::Up => {
@@ -1549,7 +1567,7 @@ impl ExplorerApp {
             // 아이콘을 못 올렸으면 토글을 되돌린다 — 켜져 있다고 보이는데 아이콘이
             // 없으면 닫기를 눌렀을 때 앱을 되살릴 방법이 사라진다
             self.settings.tray_on_close = false;
-            self.notice = Some((crate::i18n::app_tray_failed().to_owned(), now + NOTICE_SECS));
+            self.notify(crate::i18n::app_tray_failed().to_owned(), now);
         }
     }
 
@@ -1766,7 +1784,7 @@ impl ExplorerApp {
                 }
                 (None, false, _) => continue,
             };
-            self.notice = Some((text, now + NOTICE_SECS));
+            self.notify(text, now);
         }
     }
 
@@ -1798,7 +1816,7 @@ impl ExplorerApp {
                 outcome.failed.len(),
                 &format!("{path}: {reason}"),
             );
-            self.notice = Some((text, now + NOTICE_SECS));
+            self.notify(text, now);
         }
     }
 
@@ -1983,7 +2001,7 @@ impl ExplorerApp {
             let Some(detail) = outcome.error else {
                 continue;
             };
-            self.notice = Some((detail, now + NOTICE_SECS));
+            self.notify(detail, now);
         }
     }
 
@@ -2022,7 +2040,7 @@ impl ExplorerApp {
             return;
         }
         let Some(entry) = self.undo_log.pop() else {
-            self.notice = Some((crate::i18n::undo_nothing().to_owned(), now + NOTICE_SECS));
+            self.notify(crate::i18n::undo_nothing().to_owned(), now);
             return;
         };
         let owner = self.owner_hwnd();
@@ -2039,7 +2057,7 @@ impl ExplorerApp {
                 Some(detail) => crate::i18n::dynamic::undo_failed(detail),
                 None => crate::i18n::dynamic::undo_done(outcome.done, outcome.skipped),
             };
-            self.notice = Some((text, now + NOTICE_SECS));
+            self.notify(text, now);
         }
     }
 

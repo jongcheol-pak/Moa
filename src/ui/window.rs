@@ -745,12 +745,39 @@ impl MoaWindow {
         let header = mode
             .is_details()
             .then(|| crate::ui::view::file_list::details_header(&columns, sort, on_header, cx));
+        let reveal = self
+            .app
+            .view_mut()
+            .panel_mut(id)
+            .and_then(|panel| panel.list_mut().take_scroll_to());
         let key = (self.app.workspace_list().active().id.0, id.0);
         let scroll = self.list_scrolls.entry(key).or_default();
         if scroll.seen != address.text {
             scroll.rows.scroll_to_item(0, gpui::ScrollStrategy::Top);
             scroll.columns.set_offset(gpui::Point::default());
             scroll.seen = address.text.clone();
+        }
+        if let Some(index) = reveal {
+            let line = index / per_line.max(1);
+            if mode.flow() == Flow::Vertical {
+                let left = span(line, cell.x) + if line > 0 { GRID_SPACING } else { 0.0 };
+                let right = left + cell.x;
+                let shown = -f32::from(scroll.columns.offset().x);
+                let to = if left < shown {
+                    Some(left)
+                } else if right > shown + list_width {
+                    Some(right - list_width)
+                } else {
+                    None
+                };
+                if let Some(to) = to {
+                    scroll.columns.set_offset(gpui::point(px(-to), px(0.0)));
+                }
+            } else {
+                scroll
+                    .rows
+                    .scroll_to_item(line, gpui::ScrollStrategy::Nearest);
+            }
         }
         let (rows, columns_scroll) = (scroll.rows.clone(), scroll.columns.clone());
         let scale = window.scale_factor();
@@ -1009,7 +1036,27 @@ impl Render for MoaWindow {
                 )
                 .child(panes),
         );
+        let notice = self.app.notice(now).map(|(text, left)| {
+            self.repaint
+                .request_after(Duration::from_secs_f64(left.max(0.0)));
+            SharedString::from(text.to_owned())
+        });
         let theme = cx.theme();
+        let notice = notice.map(|text| {
+            div()
+                .debug_selector(|| "notice-line".into())
+                .flex_none()
+                .h(px(24.0))
+                .px_3()
+                .flex()
+                .items_center()
+                .border_t_1()
+                .border_color(theme.border)
+                .bg(theme.secondary)
+                .text_sm()
+                .text_color(theme.muted_foreground)
+                .child(text)
+        });
         div()
             .size_full()
             .flex()
@@ -1054,6 +1101,7 @@ impl Render for MoaWindow {
                 }),
             ))
             .child(body)
+            .children(notice)
     }
 }
 
@@ -1235,6 +1283,78 @@ mod tests {
         assert!(
             !renaming(&view, cx),
             "파일 목록이 키를 쥐었는데 워크스페이스 이름 편집이 열렸다"
+        );
+    }
+
+    #[gpui::test]
+    fn 아래_화살표가_다음_줄을_고른다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("arrow-down", &["a.txt", "b.txt", "c.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let a = index_of(&view, cx, "a.txt");
+        click(cx, leak(format!("row-{a}")));
+        cx.simulate_keystrokes("down");
+        cx.run_until_parked();
+        assert_eq!(selected_names(&view, cx), vec!["b.txt".to_owned()]);
+    }
+
+    #[gpui::test]
+    fn shift_아래_화살표가_범위를_넓힌다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("arrow-shift", &["a.txt", "b.txt", "c.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let a = index_of(&view, cx, "a.txt");
+        click(cx, leak(format!("row-{a}")));
+        cx.simulate_keystrokes("shift-down shift-down");
+        cx.run_until_parked();
+        let mut names = selected_names(&view, cx);
+        names.sort();
+        assert_eq!(names, vec!["a.txt", "b.txt", "c.txt"]);
+    }
+
+    #[gpui::test]
+    fn 사이드바가_키를_쥐면_화살표가_목록을_건드리지_않는다(
+        cx: &mut TestAppContext,
+    ) {
+        let tree = TempTree::new("arrow-sidebar", &["a.txt", "b.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let a = index_of(&view, cx, "a.txt");
+        click(cx, leak(format!("row-{a}")));
+        click(cx, "workspace-0");
+        cx.simulate_keystrokes("down");
+        cx.run_until_parked();
+        assert_eq!(selected_names(&view, cx), vec!["a.txt".to_owned()]);
+    }
+
+    #[gpui::test]
+    fn 알림이_있으면_맨_아래_줄에_보이고_지나면_사라진다(
+        cx: &mut TestAppContext,
+    ) {
+        let (view, cx) = open(cx);
+        assert!(
+            cx.debug_bounds("notice-line").is_none(),
+            "알림 없이 줄이 섰다"
+        );
+        view.update(cx, |this, cx| {
+            let now = this.started.elapsed().as_secs_f64();
+            this.app.notify("되돌릴 작업이 없다".to_owned(), now);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let line = cx
+            .debug_bounds("notice-line")
+            .expect("알림이 있는데 맨 아래 줄이 서지 않았다");
+        let window = view.update(cx, |this, _| this.body.get());
+        assert!(
+            line.top() >= window.bottom() - px(1.0),
+            "알림 줄이 본문 아래에 서지 않았다: {line:?} / {window:?}"
+        );
+        view.update(cx, |this, cx| {
+            this.started -= Duration::from_secs(60);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds("notice-line").is_none(),
+            "만료된 알림이 남았다"
         );
     }
 
