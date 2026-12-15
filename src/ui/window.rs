@@ -35,6 +35,8 @@ use std::time::{Duration, Instant};
 
 pub type WakeReceiver = async_channel::Receiver<Option<Duration>>;
 
+const REMOVE_DIALOG_WIDTH: f32 = 380.0;
+
 const PANE_CHROME_HEIGHT: f32 = crate::ui::view::tabs::STRIP_HEIGHT + 32.0 + 28.0;
 
 struct HeaderDrag {
@@ -87,6 +89,11 @@ pub struct MoaWindow {
     drop_hover: Option<PanelId>,
     fav_insert: Option<usize>,
     ws_insert: Option<usize>,
+    bulk_inputs: Vec<(
+        crate::ui::bulk_rename_dialog::BulkField,
+        Entity<InputState>,
+        Subscription,
+    )>,
     _wake: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
@@ -144,6 +151,7 @@ impl MoaWindow {
             drop_hover: None,
             fav_insert: None,
             ws_insert: None,
+            bulk_inputs: Vec::new(),
             _wake: wake,
             _subscriptions: vec![bounds, quit, closed],
         }
@@ -257,6 +265,10 @@ impl MoaWindow {
             return;
         }
         let keystroke = &event.keystroke;
+        if keystroke.key == "escape" && self.dismiss_dialog(window, cx) {
+            cx.stop_propagation();
+            return;
+        }
         if keystroke.key == "escape" && self.app.shell_menu().is_some() {
             cx.stop_propagation();
             self.app
@@ -291,6 +303,9 @@ impl MoaWindow {
     }
 
     fn cancel_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.dismiss_dialog(window, cx) {
+            return;
+        }
         if self.rename.take().is_some() {
             window.focus(&self.focus, cx);
             cx.notify();
@@ -625,6 +640,115 @@ impl MoaWindow {
             }
         }
         cx.notify();
+    }
+
+    fn sync_bulk_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        use crate::ui::bulk_rename_dialog::BulkField;
+        if !self.app.bulk_rename().is_open() {
+            self.bulk_inputs.clear();
+            return;
+        }
+        if !self.bulk_inputs.is_empty() {
+            return;
+        }
+        for field in [
+            BulkField::Find,
+            BulkField::With,
+            BulkField::Prefix,
+            BulkField::Suffix,
+            BulkField::Start,
+            BulkField::Digits,
+            BulkField::Pattern,
+            BulkField::RegexWith,
+        ] {
+            let value = self.app.bulk_rename().field_value(field);
+            let input = cx.new(|cx| InputState::new(window, cx).default_value(value));
+            let subscription = cx.subscribe_in(&input, window, move |this, input, event, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    let value = input.read(cx).value().to_string();
+                    this.app.bulk_rename_mut().set_field(field, value);
+                    cx.notify();
+                }
+            });
+            self.bulk_inputs.push((field, input, subscription));
+        }
+    }
+
+    fn on_bulk(
+        &mut self,
+        event: crate::ui::bulk_rename_dialog::BulkEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.app.bulk_event(event);
+        if !self.app.bulk_rename().is_open() {
+            window.focus(&self.focus, cx);
+        }
+        cx.notify();
+    }
+
+    fn dismiss_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        use crate::ui::dialog::DialogEvent;
+        if self.app.bulk_rename().is_open() {
+            self.on_bulk(
+                crate::ui::bulk_rename_dialog::BulkEvent::Dialog(DialogEvent::Dismiss),
+                window,
+                cx,
+            );
+            return true;
+        }
+        if self.app.pending_remove_name().is_some() {
+            self.app.answer_remove(false);
+            cx.notify();
+            return true;
+        }
+        false
+    }
+
+    fn dialogs(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        use crate::ui::dialog::{ButtonSpec, Dialog, DialogEvent, modal};
+        self.sync_bulk_inputs(window, cx);
+        let entity = cx.entity().downgrade();
+        if self.app.bulk_rename().is_open() {
+            let inputs: crate::ui::bulk_rename_dialog::BulkInputs = self
+                .bulk_inputs
+                .iter()
+                .map(|(field, input, _)| (*field, input.clone()))
+                .collect();
+            let on: crate::ui::bulk_rename_dialog::OnBulk = Rc::new(move |event, window, cx| {
+                let _ = entity.update(cx, |this, cx| this.on_bulk(event, window, cx));
+            });
+            return crate::ui::bulk_rename_dialog::view(self.app.bulk_rename(), &inputs, on, cx);
+        }
+        let name = self.app.pending_remove_name()?;
+        let buttons = [
+            ButtonSpec::strong(crate::i18n::delete()),
+            ButtonSpec::plain(crate::i18n::cancel()),
+        ];
+        let body = div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .text_sm()
+            .child(crate::i18n::dynamic::workspace_delete_confirm(&name))
+            .child(crate::i18n::app_workspace_delete_detail())
+            .into_any_element();
+        Some(modal(
+            Dialog {
+                id: "workspace-delete",
+                title: crate::i18n::app_workspace_delete_title().into(),
+                width: REMOVE_DIALOG_WIDTH,
+                buttons: &buttons,
+            },
+            body,
+            Rc::new(move |event, _, cx| {
+                let _ = entity.update(cx, |this, cx| {
+                    this.app.answer_remove(event == DialogEvent::Button(0));
+                    cx.notify();
+                });
+            }),
+            cx,
+        ))
     }
 
     fn export_drag(&mut self, drag: &RowDrag, window: &mut Window, cx: &mut Context<Self>) {
@@ -1472,6 +1596,7 @@ impl Render for MoaWindow {
             crate::ui::view::shell_menu::shell_menu(&view, screen, on_menu, window, cx)
         });
         self.app.settle_shell_menu_open();
+        let dialogs = self.dialogs(window, cx);
         self.menu_bounds.clear();
         let menu = menu.map(|(layer, placed)| {
             self.menu_bounds.push(placed.main);
@@ -1553,6 +1678,7 @@ impl Render for MoaWindow {
             .child(body)
             .children(notice)
             .children(menu)
+            .children(dialogs)
     }
 }
 
@@ -4059,6 +4185,116 @@ mod tests {
             cx.debug_bounds(leak(format!("drop-target-{r}"))).is_none(),
             "놓은 뒤에도 강조가 남았다"
         );
+    }
+
+    fn select_two(view: &Entity<MoaWindow>, cx: &mut VisualTestContext, a: &str, b: &str) {
+        let id = view.update(cx, |this, _| this.app.view_mut().active().0);
+        let first = row_in(view, cx, id, a);
+        let second = row_in(view, cx, id, b);
+        cx.simulate_click(first, Modifiers::none());
+        cx.simulate_click(second, Modifiers::control());
+        cx.run_until_parked();
+    }
+
+    #[gpui::test]
+    fn 둘을_고르고_f2_를_누르면_일괄_이름_대화가_열린다(
+        cx: &mut TestAppContext,
+    ) {
+        let tree = TempTree::new("bulk-open", &["a.txt", "b.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        select_two(&view, cx, "a.txt", "b.txt");
+        cx.simulate_keystrokes("f2");
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds("bulk-rename").is_some(),
+            "일괄 이름 대화가 열리지 않았다"
+        );
+        assert!(!renaming_row(&view, cx), "줄 편집까지 열렸다");
+    }
+
+    fn renaming_row(view: &Entity<MoaWindow>, cx: &mut VisualTestContext) -> bool {
+        view.read_with(cx, |this, _| this.row_rename.is_some())
+    }
+
+    #[gpui::test]
+    fn 하나를_고르면_일괄_대화가_아니라_줄_편집이다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("bulk-single", &["a.txt", "b.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let id = view.update(cx, |this, _| this.app.view_mut().active().0);
+        let first = row_in(&view, cx, id, "a.txt");
+        cx.simulate_click(first, Modifiers::none());
+        cx.simulate_keystrokes("f2");
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("bulk-rename").is_none());
+        assert!(renaming_row(&view, cx), "줄 편집이 열리지 않았다");
+    }
+
+    #[gpui::test]
+    fn 일괄_이름_대화에서_적용하면_이름이_바뀐다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("bulk-apply", &["a1.txt", "a2.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        select_two(&view, cx, "a1.txt", "a2.txt");
+        cx.simulate_keystrokes("f2");
+        cx.run_until_parked();
+        click(cx, "bulk-field-find");
+        cx.simulate_input("a");
+        click(cx, "bulk-field-with");
+        cx.simulate_input("z");
+        assert!(
+            wait_until(&view, cx, |this| this.app.bulk_apply_enabled()),
+            "적용이 열리지 않았다"
+        );
+        click(cx, "bulk-rename-button-0");
+        assert!(
+            wait_for_path(&tree.0.join("z1.txt"), true),
+            "이름이 바뀌지 않았다"
+        );
+        assert!(wait_for_path(&tree.0.join("z2.txt"), true));
+        assert!(
+            cx.debug_bounds("bulk-rename").is_none(),
+            "적용한 뒤에도 대화가 남았다"
+        );
+    }
+
+    fn workspace_count(view: &Entity<MoaWindow>, cx: &mut VisualTestContext) -> usize {
+        view.update(cx, |this, _| this.app.workspace_list().len())
+    }
+
+    fn ask_delete_second(view: &Entity<MoaWindow>, cx: &mut VisualTestContext) {
+        click(cx, "sidebar-add");
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert_eq!(workspace_count(view, cx), 2);
+        let card = cx.debug_bounds("workspace-1").expect("둘째 카드");
+        right_click(cx, card.center());
+        click(cx, "workspace-menu-delete");
+        assert!(
+            cx.debug_bounds("workspace-delete").is_some(),
+            "확인 대화가 뜨지 않았다"
+        );
+        assert_eq!(workspace_count(view, cx), 2, "묻기 전에 지웠다");
+    }
+
+    #[gpui::test]
+    fn 워크스페이스_삭제는_확인한_뒤에만_지운다(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        ask_delete_second(&view, cx);
+        click(cx, "workspace-delete-button-0");
+        assert_eq!(workspace_count(&view, cx), 1);
+        assert!(cx.debug_bounds("workspace-delete").is_none());
+    }
+
+    #[gpui::test]
+    fn 확인_대화에서_esc_는_지우지_않는다(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        ask_delete_second(&view, cx);
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds("workspace-delete").is_none(),
+            "Esc 로 닫히지 않았다"
+        );
+        assert_eq!(workspace_count(&view, cx), 2, "Esc 인데 지웠다");
     }
 
     fn os_drop(cx: &mut VisualTestContext, at: gpui::Point<Pixels>, paths: Vec<PathBuf>) {

@@ -1266,11 +1266,7 @@ impl super::ExplorerApp {
                 }
             }
             shell_context_menu::AppMenuItem::Paste => self.clipboard_paste(None),
-            shell_context_menu::AppMenuItem::BulkRename => {
-                if let Some(panel) = self.command_panel_mut(None) {
-                    panel.begin_rename_selected();
-                }
-            }
+            shell_context_menu::AppMenuItem::BulkRename => self.open_bulk_rename(None),
             shell_context_menu::AppMenuItem::OpenInNewTab => {
                 if let Some(path) = open.new_tab.clone()
                     && let Some(panel) = self.command_panel_mut(None)

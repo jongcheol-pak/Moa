@@ -1,11 +1,13 @@
 use crate::app::workspace::WorkspaceList;
 use crate::ui::sidebar::SidebarAction;
+use crate::ui::view::popup::menu_item;
 use gpui::{
     AnyElement, App, AppContext, ElementId, Entity, InteractiveElement, IntoElement, ParentElement,
     SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
 };
 use gpui_component::button::{Button, ButtonVariants};
 use gpui_component::input::{Input, InputState};
+use gpui_component::menu::ContextMenuExt;
 use gpui_component::{ActiveTheme, IconName, Sizable};
 use std::rc::Rc;
 
@@ -83,6 +85,7 @@ pub fn sidebar(
             .map(|(_, input)| input.clone());
         let select = on_action.clone();
         let rename = on_rename.clone();
+        let (menu_rename, menu_remove) = (on_rename.clone(), on_action.clone());
         let (hover, drop) = (on_reorder.clone(), on_reorder.clone());
         let line = match insert_at {
             Some(slot) if slot == index => Some(true),
@@ -159,6 +162,23 @@ pub fn sidebar(
                     .text_color(theme.muted_foreground)
                     .child(subtitle),
             )
+            .context_menu(move |menu, _, _| {
+                let (rename, remove) = (menu_rename.clone(), menu_remove.clone());
+                menu.item(menu_item(
+                    "workspace-menu-rename".into(),
+                    crate::i18n::rename(),
+                    "",
+                    true,
+                    move |_, window, cx| rename(index, window, cx),
+                ))
+                .item(menu_item(
+                    "workspace-menu-delete".into(),
+                    crate::i18n::delete(),
+                    "",
+                    count > 1,
+                    move |_, window, cx| remove(SidebarAction::Remove(index), window, cx),
+                ))
+            })
     });
     div()
         .w(px(width))

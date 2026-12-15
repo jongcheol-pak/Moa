@@ -19,14 +19,36 @@ const BODY_WIDTH: f32 = 560.0;
 /// 미리보기 표의 최대 높이 — 넘으면 표 안에서 굴린다
 const TABLE_MAX_HEIGHT: f32 = 260.0;
 
-const TITLE_FONT_PX: f32 = 16.0;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BulkEvent {
+    Mode(Mode),
+    IncludeExt(bool),
+    KeepName(bool),
+    Dialog(crate::ui::dialog::DialogEvent),
+}
+
+pub type OnBulk = std::rc::Rc<dyn Fn(BulkEvent, &mut gpui::Window, &mut gpui::App)>;
+
+pub type BulkInputs = Vec<(BulkField, gpui::Entity<gpui_component::input::InputState>)>;
 
 /// 이름 짓는 방식 — 화면의 세 칸
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Mode {
+pub enum Mode {
     Replace,
     Number,
     Regex,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BulkField {
+    Find,
+    With,
+    Prefix,
+    Suffix,
+    Start,
+    Digits,
+    Pattern,
+    RegexWith,
 }
 
 /// 열려 있는 동안의 입력 상태
@@ -135,12 +157,290 @@ impl BulkRenameDialog {
         });
     }
 
+    pub fn open(&mut self, items: Vec<Item>, wake: crate::fs::file_op::Wake) {
+        let dirs: Vec<PathBuf> = items
+            .iter()
+            .filter_map(|item| item.path.parent().map(std::path::Path::to_path_buf))
+            .collect();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(scan_names(&dirs));
+            wake();
+        });
+        self.open_with(items, rx);
+    }
+
+    pub fn field_value(&self, field: BulkField) -> String {
+        let Some(open) = self.open.as_ref() else {
+            return String::new();
+        };
+        match field {
+            BulkField::Find => open.find.clone(),
+            BulkField::With => open.with.clone(),
+            BulkField::Prefix => open.prefix.clone(),
+            BulkField::Suffix => open.suffix.clone(),
+            BulkField::Start => open.start.to_string(),
+            BulkField::Digits => open.digits.to_string(),
+            BulkField::Pattern => open.pattern.clone(),
+            BulkField::RegexWith => open.regex_with.clone(),
+        }
+    }
+
+    pub fn apply(&mut self, event: BulkEvent) -> Option<Vec<(PathBuf, String)>> {
+        let open = self.open.as_mut()?;
+        match event {
+            BulkEvent::Mode(mode) => open.mode = mode,
+            BulkEvent::IncludeExt(on) => open.include_ext = on,
+            BulkEvent::KeepName(on) => open.keep_name = on,
+            BulkEvent::Dialog(crate::ui::dialog::DialogEvent::Button(0)) => {
+                let rows = open.rows();
+                if !open.can_apply(&rows) {
+                    return None;
+                }
+                let pairs = bulk_rename::pairs(&rows);
+                self.open = None;
+                return pairs;
+            }
+            BulkEvent::Dialog(_) => self.open = None,
+        }
+        None
+    }
+
+    pub fn poll(&mut self) -> bool {
+        let Some(open) = self.open.as_mut() else {
+            return false;
+        };
+        open.poll_names();
+        open.names_rx.is_some()
+    }
+
+    pub fn set_field(&mut self, field: BulkField, value: String) {
+        let Some(open) = self.open.as_mut() else {
+            return;
+        };
+        let number = |old: u32| value.trim().parse().unwrap_or(old);
+        match field {
+            BulkField::Find => open.find = value,
+            BulkField::With => open.with = value,
+            BulkField::Prefix => open.prefix = value,
+            BulkField::Suffix => open.suffix = value,
+            BulkField::Start => open.start = number(open.start).min(999_999),
+            BulkField::Digits => open.digits = number(open.digits).clamp(1, 9),
+            BulkField::Pattern => open.pattern = value,
+            BulkField::RegexWith => open.regex_with = value,
+        }
+    }
+
     /// 지금 `적용`을 누를 수 있는가 — 버튼의 흐림과 같은 판정이다
     pub fn apply_enabled(&self) -> bool {
         self.open
             .as_ref()
             .is_some_and(|open| open.can_apply(&open.rows()))
     }
+}
+
+fn field_selector(field: BulkField) -> &'static str {
+    match field {
+        BulkField::Find => "bulk-field-find",
+        BulkField::With => "bulk-field-with",
+        BulkField::Prefix => "bulk-field-prefix",
+        BulkField::Suffix => "bulk-field-suffix",
+        BulkField::Start => "bulk-field-start",
+        BulkField::Digits => "bulk-field-digits",
+        BulkField::Pattern => "bulk-field-pattern",
+        BulkField::RegexWith => "bulk-field-regex-with",
+    }
+}
+
+fn field_label(field: BulkField) -> &'static str {
+    match field {
+        BulkField::Find => crate::i18n::bulk_find(),
+        BulkField::With | BulkField::RegexWith => crate::i18n::bulk_with(),
+        BulkField::Prefix => crate::i18n::bulk_prefix(),
+        BulkField::Suffix => crate::i18n::bulk_suffix(),
+        BulkField::Start => crate::i18n::bulk_start(),
+        BulkField::Digits => crate::i18n::bulk_digits(),
+        BulkField::Pattern => crate::i18n::bulk_pattern(),
+    }
+}
+
+pub fn view(
+    dialog: &BulkRenameDialog,
+    inputs: &BulkInputs,
+    on: OnBulk,
+    cx: &gpui::App,
+) -> Option<gpui::AnyElement> {
+    use gpui::{
+        InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled, div, px,
+    };
+    use gpui_component::checkbox::Checkbox;
+    use gpui_component::input::Input;
+    use gpui_component::{ActiveTheme, Sizable};
+    let open = dialog.open.as_ref()?;
+    let theme = cx.theme();
+    let rows = open.rows();
+    let ready = open.ready();
+    let can_apply = open.can_apply(&rows);
+    let input = |field: BulkField| {
+        let state = inputs.iter().find(|(at, _)| *at == field)?;
+        let selector = field_selector(field);
+        Some(
+            div()
+                .flex_1()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(theme.muted_foreground)
+                        .child(field_label(field)),
+                )
+                .child(
+                    div()
+                        .debug_selector(move || selector.into())
+                        .child(Input::new(&state.1).small()),
+                ),
+        )
+    };
+    let pair = |left: BulkField, right: BulkField| {
+        div()
+            .flex()
+            .gap_3()
+            .children(input(left))
+            .children(input(right))
+    };
+    let modes = [
+        (Mode::Replace, crate::i18n::bulk_mode_replace()),
+        (Mode::Number, crate::i18n::bulk_mode_number()),
+        (Mode::Regex, crate::i18n::bulk_mode_regex()),
+    ]
+    .into_iter()
+    .map(|(mode, label)| {
+        use gpui_component::button::{Button, ButtonVariants};
+        let on = on.clone();
+        let button = Button::new(gpui::ElementId::Name(format!("bulk-mode-{mode:?}").into()))
+            .label(label)
+            .small()
+            .on_click(move |_, window, cx| on(BulkEvent::Mode(mode), window, cx));
+        if open.mode == mode {
+            button.primary()
+        } else {
+            button.ghost()
+        }
+    });
+    let fields = match open.mode {
+        Mode::Replace => pair(BulkField::Find, BulkField::With).into_any_element(),
+        Mode::Number => {
+            let keep = on.clone();
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(pair(BulkField::Prefix, BulkField::Suffix))
+                .child(pair(BulkField::Start, BulkField::Digits))
+                .child(
+                    Checkbox::new("bulk-keep-name")
+                        .label(crate::i18n::bulk_keep_name())
+                        .checked(open.keep_name)
+                        .on_click(move |checked, window, cx| {
+                            keep(BulkEvent::KeepName(*checked), window, cx)
+                        }),
+                )
+                .into_any_element()
+        }
+        Mode::Regex => pair(BulkField::Pattern, BulkField::RegexWith).into_any_element(),
+    };
+    let ext = on.clone();
+    let cell = |text: String, color: gpui::Hsla| {
+        div()
+            .flex_1()
+            .min_w_0()
+            .truncate()
+            .text_color(color)
+            .child(text)
+    };
+    let table_rows = rows.iter().enumerate().map(|(index, row)| {
+        let current = row
+            .from
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let (text, color) = match row.block {
+            Some(block) => (format!("{} — {}", row.to, block_text(block)), theme.danger),
+            None if row.unchanged() => (row.to.clone(), theme.muted_foreground),
+            None => (row.to.clone(), theme.foreground),
+        };
+        div()
+            .debug_selector(move || format!("bulk-row-{index}"))
+            .flex()
+            .gap_3()
+            .text_sm()
+            .child(cell(current, theme.foreground))
+            .child(cell(text, color))
+    });
+    let body = div()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .child(div().flex().gap_1().children(modes))
+        .child(fields)
+        .child(
+            Checkbox::new("bulk-include-ext")
+                .label(crate::i18n::bulk_include_ext())
+                .checked(open.include_ext)
+                .on_click(move |checked, window, cx| {
+                    ext(BulkEvent::IncludeExt(*checked), window, cx)
+                }),
+        )
+        .children((!ready).then(|| {
+            div()
+                .text_sm()
+                .text_color(theme.muted_foreground)
+                .child(crate::i18n::bulk_scanning())
+        }))
+        .child(
+            div()
+                .flex()
+                .gap_3()
+                .text_sm()
+                .text_color(theme.muted_foreground)
+                .child(cell(
+                    crate::i18n::bulk_col_current().to_owned(),
+                    theme.muted_foreground,
+                ))
+                .child(cell(
+                    crate::i18n::bulk_col_new().to_owned(),
+                    theme.muted_foreground,
+                )),
+        )
+        .child(
+            div()
+                .id("bulk-table")
+                .max_h(px(TABLE_MAX_HEIGHT))
+                .overflow_y_scroll()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .children(table_rows),
+        )
+        .into_any_element();
+    let buttons = [
+        crate::ui::dialog::ButtonSpec::strong(crate::i18n::bulk_apply()).enabled_if(can_apply),
+        crate::ui::dialog::ButtonSpec::plain(crate::i18n::cancel()),
+    ];
+    let dismiss = on.clone();
+    Some(crate::ui::dialog::modal(
+        crate::ui::dialog::Dialog {
+            id: "bulk-rename",
+            title: crate::i18n::bulk_rename_title().into(),
+            width: BODY_WIDTH,
+            buttons: &buttons,
+        },
+        body,
+        std::rc::Rc::new(move |event, window, cx| dismiss(BulkEvent::Dialog(event), window, cx)),
+        cx,
+    ))
 }
 
 fn block_text(block: Block) -> &'static str {
@@ -193,5 +493,37 @@ mod tests {
             names.iter().map(|name| name.to_lowercase()).collect(),
         );
         table
+    }
+
+    #[test]
+    fn 이름_목록이_오기_전에는_적용이_흐리다() {
+        let mut dialog = BulkRenameDialog::new();
+        let (tx, rx) = std::sync::mpsc::channel();
+        dialog.open_with(vec![파일(r"C:\w\a.txt"), 파일(r"C:\w\b.txt")], rx);
+        dialog.set_field(BulkField::Find, "a".to_owned());
+        dialog.set_field(BulkField::With, "z".to_owned());
+        assert!(dialog.poll(), "목록을 기다리는 중이다");
+        assert!(
+            !dialog.apply_enabled(),
+            "이름 목록이 오기 전에는 겹침을 가를 수 없다"
+        );
+        tx.send(이름표(r"C:\w", &["a.txt", "b.txt"]))
+            .expect("보내기");
+        assert!(!dialog.poll(), "목록이 왔다");
+        assert!(dialog.apply_enabled(), "목록이 오고 겹침이 없으면 열린다");
+    }
+
+    #[test]
+    fn 충돌이_있으면_적용이_흐리다() {
+        let mut dialog = BulkRenameDialog::new();
+        let (tx, rx) = std::sync::mpsc::channel();
+        dialog.open_with(vec![파일(r"C:\w\a.txt"), 파일(r"C:\w\b.txt")], rx);
+        dialog.set_field(BulkField::Find, "a".to_owned());
+        dialog.set_field(BulkField::With, "b".to_owned());
+        tx.send(이름표(r"C:\w", &["a.txt", "b.txt"]))
+            .expect("보내기");
+        dialog.poll();
+        assert!(dialog.is_open());
+        assert!(!dialog.apply_enabled(), "a→b 는 b 가 남아 있어 겹친다");
     }
 }

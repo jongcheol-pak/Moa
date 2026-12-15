@@ -944,6 +944,9 @@ impl ExplorerApp {
         self.pump_undo(now);
         self.pump_os_drop_scan();
         self.pump_shell_menu(repaint);
+        if self.bulk_rename.poll() {
+            repaint.request_after(std::time::Duration::from_millis(100));
+        }
         self.runner
             .start_ready(&mut self.queue, &self.manager, &self.sites, now);
         self.ensure_active_view();
@@ -1115,6 +1118,67 @@ impl ExplorerApp {
         self.favorites.entries()
     }
 
+    #[cfg(test)]
+    pub(crate) fn bulk_apply_enabled(&self) -> bool {
+        self.bulk_rename.apply_enabled()
+    }
+
+    pub(crate) fn bulk_rename(&self) -> &crate::ui::bulk_rename_dialog::BulkRenameDialog {
+        &self.bulk_rename
+    }
+
+    pub(crate) fn bulk_rename_mut(
+        &mut self,
+    ) -> &mut crate::ui::bulk_rename_dialog::BulkRenameDialog {
+        &mut self.bulk_rename
+    }
+
+    pub(super) fn open_bulk_rename(&mut self, target: Option<PanelId>) {
+        let wake = self.repaint.clone();
+        let Some(panel) = self.command_panel_mut(target) else {
+            return;
+        };
+        let selected = panel.selected_local();
+        if selected.len() < 2 {
+            panel.begin_rename_selected();
+            return;
+        }
+        let items = selected
+            .into_iter()
+            .map(|(path, is_dir)| crate::app::bulk_rename::Item { path, is_dir })
+            .collect();
+        self.bulk_rename.open(items, wake);
+    }
+
+    pub(crate) fn bulk_event(&mut self, event: crate::ui::bulk_rename_dialog::BulkEvent) {
+        if let Some(pairs) = self.bulk_rename.apply(event) {
+            self.start_rename_many(pairs);
+        }
+    }
+
+    pub(crate) fn pending_remove_name(&self) -> Option<String> {
+        let id = self.pending_remove?;
+        self.workspaces
+            .items()
+            .iter()
+            .find(|item| item.id == id)
+            .map(|item| item.name.clone())
+    }
+
+    pub(crate) fn answer_remove(&mut self, confirmed: bool) {
+        let Some(id) = self.pending_remove.take() else {
+            return;
+        };
+        let index = self
+            .workspaces
+            .items()
+            .iter()
+            .position(|item| item.id == id);
+        if let (true, Some(index)) = (confirmed, index) {
+            self.remove_workspace(index);
+        }
+    }
+
     pub(crate) fn begin_export(&mut self, drag: list_common::FileDrag) -> bool {
         let Some(sources) = drag
             .items
@@ -1266,9 +1330,7 @@ impl ExplorerApp {
                 if self.route_to_remote(command, target) {
                     return;
                 }
-                if let Some(panel) = self.command_panel_mut(target) {
-                    panel.begin_rename_selected();
-                }
+                self.open_bulk_rename(target);
             }
             Command::Delete { permanent } => {
                 if self.route_to_remote(command, target) {
@@ -1737,7 +1799,6 @@ impl ExplorerApp {
     }
 
     /// 워크스페이스와 그 탐색 상태(패널·탭·열거 스레드)를 함께 버린다
-    #[allow(dead_code)]
     fn remove_workspace(&mut self, index: usize) {
         let removed_id = self.workspaces.items().get(index).map(|item| item.id);
         if self.workspaces.remove(index).is_ok()
@@ -2094,7 +2155,6 @@ impl ExplorerApp {
     }
 
     /// 고른 것들의 이름을 셸에 한 번에 건다 (FR-73) — 결과는 이름 바꾸기와 같은 채널로 온다
-    #[allow(dead_code)]
     fn start_rename_many(&mut self, pairs: Vec<(std::path::PathBuf, String)>) {
         let owner = self.owner_hwnd();
         crate::fs::file_op::rename_many(

@@ -37,16 +37,8 @@ pub const BODY_MARGIN: i8 = 18;
 /// 구분선 굵기
 const DIVIDER: f32 = 1.0;
 
-/// 굵게 그릴 때 좌우로 벌리는 간격 — 얕게 둔다. 크게 하면 획이 겹쳐 뭉개진다
-const FAUX_BOLD_OFFSET: f32 = 0.6;
-
 /// 대화 뒤를 덮는 어둠
 const SCRIM_ALPHA: u8 = 140;
-
-/// 프레임 그림자 — 종전 설정·사이트 관리자가 쓰던 값을 그대로 가져왔다
-const SHADOW_OFFSET_Y: i8 = 18;
-const SHADOW_BLUR: u8 = 60;
-const SHADOW_ALPHA: u8 = 153;
 
 /// 하단 버튼 하나
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,16 +75,111 @@ impl<'a> ButtonSpec<'a> {
     }
 }
 
-/// 대화가 이번 프레임에 낸 반응.
-///
-/// `should_close`는 배경 클릭·`Esc`다 — 종전 대화들이 `ModalResponse::should_close()`로
-/// 받던 것과 같은 판정이며, 셸을 거쳐도 그 경로가 사라지지 않게 그대로 돌려준다
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Shell {
-    /// 눌린 하단 버튼의 자리 번호 (`buttons`에 준 순서)
-    pub clicked: Option<usize>,
-    /// 배경 클릭·`Esc`로 닫아야 하는가
-    pub should_close: bool,
+pub enum DialogEvent {
+    Button(usize),
+    Dismiss,
+}
+
+pub type OnDialog = std::rc::Rc<dyn Fn(DialogEvent, &mut gpui::Window, &mut gpui::App)>;
+
+pub struct Dialog<'a> {
+    pub id: &'static str,
+    pub title: gpui::SharedString,
+    pub width: f32,
+    pub buttons: &'a [ButtonSpec<'a>],
+}
+
+pub fn modal(
+    dialog: Dialog<'_>,
+    body: gpui::AnyElement,
+    on: OnDialog,
+    cx: &gpui::App,
+) -> gpui::AnyElement {
+    use gpui::{
+        InteractiveElement, IntoElement, ParentElement, Styled, div, prelude::FluentBuilder, px,
+    };
+    use gpui_component::button::{Button, ButtonVariants};
+    use gpui_component::{ActiveTheme, Disableable};
+    let theme = cx.theme();
+    let id = dialog.id;
+    let buttons = dialog.buttons.iter().enumerate().map(|(index, spec)| {
+        let on = on.clone();
+        let mark = (!spec.enabled).then(|| format!("{id}-button-{index}-disabled"));
+        div()
+            .debug_selector(move || format!("{id}-button-{index}"))
+            .child(
+                Button::new(gpui::ElementId::Name(format!("{id}-button-{index}").into()))
+                    .label(spec.label.to_owned())
+                    .when(spec.emphasis, |button| button.primary())
+                    .when(!spec.emphasis, |button| button.ghost())
+                    .disabled(!spec.enabled)
+                    .on_click(move |_, window, cx| on(DialogEvent::Button(index), window, cx)),
+            )
+            .when_some(mark, |cell, mark| {
+                cell.child(div().debug_selector(move || mark))
+            })
+    });
+    let dismiss = on.clone();
+    let scrim = gpui::black().opacity(SCRIM_ALPHA as f32 / 255.0);
+    div()
+        .id(id)
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .occlude()
+        .bg(scrim)
+        .flex()
+        .items_center()
+        .justify_center()
+        .on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
+            dismiss(DialogEvent::Dismiss, window, cx)
+        })
+        .child(
+            div()
+                .id(gpui::ElementId::Name(format!("{id}-frame").into()))
+                .debug_selector(move || id.into())
+                .occlude()
+                .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .w(px(dialog.width))
+                .flex()
+                .flex_col()
+                .bg(theme.popover)
+                .text_color(theme.popover_foreground)
+                .border_1()
+                .border_color(theme.border)
+                .rounded(theme.radius_lg)
+                .shadow_lg()
+                .child(
+                    div()
+                        .p(px(BODY_MARGIN as f32))
+                        .pb(px(BODY_GAP_BOTTOM))
+                        .flex()
+                        .flex_col()
+                        .gap_3()
+                        .child(
+                            div()
+                                .debug_selector(move || format!("{id}-title"))
+                                .text_lg()
+                                .child(dialog.title),
+                        )
+                        .child(body),
+                )
+                .child(
+                    div()
+                        .h(px(FOOTER_HEIGHT))
+                        .px(px(BODY_MARGIN as f32))
+                        .flex()
+                        .items_center()
+                        .justify_end()
+                        .gap_2()
+                        .border_t(px(DIVIDER))
+                        .border_color(theme.border)
+                        .children(buttons),
+                ),
+        )
+        .into_any_element()
 }
 
 #[cfg(test)]

@@ -7,9 +7,7 @@ pub mod about_dialog;
 pub mod address_bar;
 pub mod app;
 pub mod app_icon;
-#[allow(dead_code)]
 pub mod bulk_rename_dialog;
-#[allow(dead_code)]
 pub mod dialog;
 #[allow(dead_code)]
 pub mod dock;
