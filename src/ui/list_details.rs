@@ -326,27 +326,34 @@ impl Columns {
     }
 }
 
-/// 그 x가 화면에 보이는 열 가운데 몇째 위인가 — 표 밖이면 `None`
-#[allow(dead_code)]
-fn slot_at_x(left: f32, offsets: &[f32], widths: &[f32], x: f32) -> Option<usize> {
-    offsets
-        .iter()
-        .zip(widths)
-        .position(|(offset, width)| x >= left + offset && x < left + offset + width)
+const HEADER_DRAG_SLOP: f32 = 4.0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HeaderGesture {
+    Sort(ColumnKind),
+    Reorder(ColumnKind, ColumnKind),
+    Nothing,
 }
 
-/// 열 왼쪽 경계의 x 오프셋 (첫 열은 0). 헤더와 행이 같은 x를 쓰게 하는 계산의 정본
-#[allow(dead_code)]
-fn x_offsets(widths: &[f32]) -> Vec<f32> {
-    let mut acc = 0.0;
-    widths
-        .iter()
-        .map(|width| {
-            let offset = acc;
-            acc += width;
-            offset
-        })
-        .collect()
+pub(crate) fn header_gesture(
+    pressed: ColumnKind,
+    resize: bool,
+    moved: f32,
+    released: ColumnKind,
+) -> HeaderGesture {
+    if resize {
+        HeaderGesture::Nothing
+    } else if moved.abs() < HEADER_DRAG_SLOP {
+        if released == pressed {
+            HeaderGesture::Sort(pressed)
+        } else {
+            HeaderGesture::Nothing
+        }
+    } else if released != pressed {
+        HeaderGesture::Reorder(pressed, released)
+    } else {
+        HeaderGesture::Nothing
+    }
 }
 
 /// 자세히 보기가 그리는 데 필요한 목록 상태 — 소유하지 않고 빌려 쓴다
@@ -398,8 +405,7 @@ pub struct DetailsOutcome {
 }
 
 /// 폴더 행의 크기 칸 (FR-71) — 알면 그 값, 모르면 빈칸이고 그 경로를 이번 프레임의 요청에 담는다
-#[allow(dead_code)]
-fn folder_size_text(path: PathBuf, sizes: &mut DirSizes<'_>) -> String {
+pub(crate) fn folder_size_text(path: PathBuf, sizes: &mut DirSizes<'_>) -> String {
     match sizes.known.get(&path) {
         Some(&bytes) => format_size(bytes),
         None => {
@@ -623,12 +629,6 @@ mod tests {
     }
 
     #[test]
-    fn 열_오프셋은_앞_열_폭의_누적이다() {
-        let widths = [100.0, 50.0, 70.0, 30.0];
-        assert_eq!(x_offsets(&widths), vec![0.0, 100.0, 150.0, 220.0]);
-    }
-
-    #[test]
     fn 저장된_폭을_되살린다() {
         let saved = vec![200.0, 60.0, 120.0, 90.0, 80.0, 70.0, 240.0];
         assert_eq!(Columns::from_saved(&saved).to_saved(), saved);
@@ -790,16 +790,6 @@ mod tests {
             Some(&ColumnKind::Owner),
             "켜면 옮겨 둔 자리에 선다"
         );
-    }
-
-    #[test]
-    fn 표_밖의_x는_어느_열도_가리키지_않는다() {
-        let widths = [100.0, 50.0, 80.0];
-        let offsets = x_offsets(&widths);
-        assert_eq!(slot_at_x(10.0, &offsets, &widths, 5.0), None);
-        assert_eq!(slot_at_x(10.0, &offsets, &widths, 10.0), Some(0));
-        assert_eq!(slot_at_x(10.0, &offsets, &widths, 115.0), Some(1));
-        assert_eq!(slot_at_x(10.0, &offsets, &widths, 240.0), None);
     }
 
     #[test]

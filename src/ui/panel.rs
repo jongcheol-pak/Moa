@@ -2462,6 +2462,37 @@ impl PanelState {
         }
     }
 
+    pub(crate) fn details_row(
+        &self,
+        index: usize,
+        kinds: &[crate::ui::list_details::ColumnKind],
+        wanted: &mut Vec<PathBuf>,
+    ) -> Option<crate::ui::file_list::RowView> {
+        let mut row = self.list.row_view(index, kinds)?;
+        if let Some(path) = self.list.folder_path(index)
+            && let Some(slot) = kinds
+                .iter()
+                .position(|kind| *kind == crate::ui::list_details::ColumnKind::Size)
+        {
+            let mut sizes = crate::ui::list_common::DirSizes {
+                known: self.sizes.known(),
+                wanted: std::mem::take(wanted),
+            };
+            row.cells[slot] = crate::ui::list_details::folder_size_text(path, &mut sizes);
+            *wanted = sizes.wanted;
+        }
+        Some(row)
+    }
+
+    pub(crate) fn request_folder_sizes(&mut self, wanted: Vec<PathBuf>, repaint: &Repaint) {
+        self.sizes.request(wanted, repaint);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn know_folder_size_for_test(&mut self, path: PathBuf, size: u64) {
+        self.sizes.know_for_test(path, size);
+    }
+
     pub(crate) fn take_observed_drive(&mut self) -> Option<(PathBuf, bool)> {
         self.observed_drive.take()
     }

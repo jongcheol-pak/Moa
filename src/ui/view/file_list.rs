@@ -6,8 +6,9 @@ use crate::ui::list_grid::{
 };
 use crate::ui::view_mode::{GRID_NAME_ROWS, GRID_SPACING};
 use gpui::{
-    AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderImage,
-    SharedString, StatefulInteractiveElement, Styled, Window, div, img, prelude::FluentBuilder, px,
+    AnyElement, App, ElementId, InteractiveElement, IntoElement, MouseButton, ParentElement,
+    RenderImage, SharedString, StatefulInteractiveElement, Styled, Window, div, img,
+    prelude::FluentBuilder, px,
 };
 use gpui_component::{ActiveTheme, Icon, IconName, Sizable};
 use std::rc::Rc;
@@ -35,6 +36,23 @@ pub enum ListEvent {
 }
 
 pub type OnList = Rc<dyn Fn(ListEvent, &mut Window, &mut App)>;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum HeaderEvent {
+    Press {
+        kind: ColumnKind,
+        resize: bool,
+        x: f32,
+    },
+    Release {
+        kind: ColumnKind,
+        x: f32,
+    },
+}
+
+pub type OnHeader = Rc<dyn Fn(HeaderEvent, &mut Window, &mut App)>;
+
+const HANDLE_WIDTH: f32 = 6.0;
 
 fn modifiers(m: gpui::Modifiers) -> crate::ui::geom::Modifiers {
     let mut out = crate::ui::geom::Modifiers::NONE;
@@ -76,12 +94,57 @@ fn clickable(
 pub fn details_header(
     columns: &[(ColumnKind, f32)],
     sort: (SortKey, bool),
-    on: OnList,
+    on: OnHeader,
     cx: &App,
 ) -> AnyElement {
     let theme = cx.theme();
+    let last = columns.len().saturating_sub(1);
+    let mut edge = 0.0;
+    let handles: Vec<AnyElement> = columns
+        .iter()
+        .enumerate()
+        .map(|(slot, (kind, width))| {
+            edge += width;
+            let on = on.clone();
+            let kind = *kind;
+            div()
+                .debug_selector(move || format!("column-handle-{slot}"))
+                .absolute()
+                .top_0()
+                .h_full()
+                .left(px(edge - HANDLE_WIDTH / 2.0))
+                .w(px(HANDLE_WIDTH))
+                .flex()
+                .justify_center()
+                .cursor_col_resize()
+                .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+                    cx.stop_propagation();
+                    let x = f32::from(event.position.x);
+                    on(
+                        HeaderEvent::Press {
+                            kind,
+                            resize: true,
+                            x,
+                        },
+                        window,
+                        cx,
+                    );
+                })
+                .when(slot < last, |handle| {
+                    handle.child(
+                        div()
+                            .debug_selector(move || format!("column-sep-{slot}"))
+                            .w(px(1.0))
+                            .h_full()
+                            .bg(theme.border),
+                    )
+                })
+                .into_any_element()
+        })
+        .collect();
     let cells = columns.iter().map(|(kind, width)| {
-        let on = on.clone();
+        let press = on.clone();
+        let release = on.clone();
         let kind = *kind;
         let arrow = (kind.sort_key() == Some(sort.0)).then(|| {
             Icon::new(if sort.1 {
@@ -100,11 +163,27 @@ pub fn details_header(
             .items_center()
             .gap_1()
             .hover(|cell| cell.bg(theme.list_hover))
-            .on_click(move |_, window, cx| on(ListEvent::Sort(kind), window, cx))
+            .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+                let x = f32::from(event.position.x);
+                press(
+                    HeaderEvent::Press {
+                        kind,
+                        resize: false,
+                        x,
+                    },
+                    window,
+                    cx,
+                );
+            })
+            .on_mouse_up(MouseButton::Left, move |event, window, cx| {
+                let x = f32::from(event.position.x);
+                release(HeaderEvent::Release { kind, x }, window, cx);
+            })
             .child(div().truncate().child(kind.label()))
             .children(arrow)
     });
     div()
+        .relative()
         .h(px(HEADER_HEIGHT))
         .flex()
         .items_center()
@@ -113,6 +192,7 @@ pub fn details_header(
         .border_b_1()
         .border_color(theme.border)
         .children(cells)
+        .children(handles)
         .into_any_element()
 }
 

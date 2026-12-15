@@ -2813,3 +2813,58 @@ fn 열어_본_결과를_닿았는가로_갈라_올린다() {
         );
     }
 }
+
+fn sized_rows(panel: &PanelState, wanted: &mut Vec<std::path::PathBuf>) -> Vec<(String, String)> {
+    use crate::ui::list_details::ColumnKind;
+    (0..panel.list.len())
+        .filter_map(|index| {
+            let row = panel.details_row(index, &[ColumnKind::Name, ColumnKind::Size], wanted)?;
+            Some((row.cells[0].clone(), row.cells[1].clone()))
+        })
+        .collect()
+}
+
+fn docs_with_folder(icons: &mut IconCache) -> PanelState {
+    let mut panel = PanelState::new(std::path::PathBuf::from(r"C:\Users"));
+    panel.pending_dir = std::path::PathBuf::from(r"C:\Docs");
+    panel.pending_nav = PendingNav::None;
+    let mut 파일 = local_entry("a.txt", false);
+    파일.size = 10;
+    enumerated(
+        &mut panel,
+        EnumOutcome::Ok(vec![local_entry("사진", true), 파일]),
+        icons,
+    );
+    panel
+}
+
+#[test]
+fn 알려진_폴더_크기가_크기_칸에_선다() {
+    let mut icons = IconCache::new();
+    let mut panel = docs_with_folder(&mut icons);
+    panel.know_folder_size_for_test(std::path::PathBuf::from(r"C:\Docs\사진"), 2048);
+    let mut wanted = Vec::new();
+    let rows = sized_rows(&panel, &mut wanted);
+    assert!(
+        rows.iter()
+            .any(|(name, size)| name == "사진" && size == "2.00 KB"),
+        "폴더 크기가 없다: {rows:?}"
+    );
+    assert!(
+        wanted.is_empty(),
+        "이미 아는 폴더를 다시 요청했다: {wanted:?}"
+    );
+}
+
+#[test]
+fn 크기를_모르는_보이는_폴더만_요청에_든다() {
+    let mut icons = IconCache::new();
+    let panel = docs_with_folder(&mut icons);
+    let mut wanted = Vec::new();
+    let rows = sized_rows(&panel, &mut wanted);
+    assert!(
+        rows.iter().any(|(name, _)| name == ".."),
+        "상위 이동 줄이 없다: {rows:?}"
+    );
+    assert_eq!(wanted, vec![std::path::PathBuf::from(r"C:\Docs\사진")]);
+}

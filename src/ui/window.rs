@@ -10,7 +10,7 @@ use crate::ui::shell_host::ShellHost;
 use crate::ui::sidebar::SidebarAction;
 use crate::ui::tabs::TabAction;
 use crate::ui::view::address_bar::{AddressEvent, OnAddress};
-use crate::ui::view::file_list::{ItemView, ListEvent, OnList};
+use crate::ui::view::file_list::{HeaderEvent, ItemView, ListEvent, OnHeader, OnList};
 use crate::ui::view::status_bar::{OnStatus, StatusEvent, StatusLine};
 use crate::ui::view::tabs::TabRow;
 use crate::ui::view::tree::{OnTree, TREE_WIDTH, TreeEvent, TreeRow, TreeRowKind};
@@ -36,6 +36,14 @@ pub type WakeReceiver = async_channel::Receiver<Option<Duration>>;
 
 const PANE_CHROME_HEIGHT: f32 = crate::ui::view::tabs::STRIP_HEIGHT + 32.0 + 28.0;
 
+struct HeaderDrag {
+    panel: PanelId,
+    kind: crate::ui::list_details::ColumnKind,
+    resize: bool,
+    start_x: f32,
+    last_x: f32,
+}
+
 #[derive(Default)]
 struct ListScroll {
     rows: gpui::UniformListScrollHandle,
@@ -59,6 +67,7 @@ pub struct MoaWindow {
     focus: FocusHandle,
     body: Rc<Cell<Bounds<Pixels>>>,
     drag: Option<SplitterRect>,
+    header: Option<HeaderDrag>,
     rename: Option<(usize, Entity<InputState>, Subscription)>,
     address_inputs: HashMap<(u32, u32), (Entity<InputState>, Subscription)>,
     address_editing: Option<(u32, u32)>,
@@ -110,6 +119,7 @@ impl MoaWindow {
             focus,
             body: Rc::default(),
             drag: None,
+            header: None,
             rename: None,
             address_inputs: HashMap::new(),
             address_editing: None,
@@ -240,7 +250,54 @@ impl MoaWindow {
         cx.notify();
     }
 
+    fn on_header(&mut self, id: PanelId, event: HeaderEvent, cx: &mut Context<Self>) {
+        use crate::ui::list_details::{HeaderGesture, header_gesture};
+        match event {
+            HeaderEvent::Press { kind, resize, x } => {
+                self.header = Some(HeaderDrag {
+                    panel: id,
+                    kind,
+                    resize,
+                    start_x: x,
+                    last_x: x,
+                });
+            }
+            HeaderEvent::Release { kind, x } => {
+                let Some(drag) = self.header.take().filter(|drag| drag.panel == id) else {
+                    return;
+                };
+                match header_gesture(drag.kind, drag.resize, x - drag.start_x, kind) {
+                    HeaderGesture::Sort(kind) => {
+                        return self.on_list(id, ListEvent::Sort(kind), cx);
+                    }
+                    HeaderGesture::Reorder(moved, target) => {
+                        if let Some(panel) = self.app.view_mut().panel_mut(id) {
+                            panel.list_mut().move_column(moved, target);
+                        }
+                    }
+                    HeaderGesture::Nothing => {}
+                }
+            }
+        }
+        cx.notify();
+    }
+
     fn on_drag(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
+        if let Some(header) = self.header.as_mut() {
+            if event.pressed_button != Some(MouseButton::Left) {
+                self.header = None;
+                return;
+            }
+            let x = f32::from(event.position.x);
+            if header.resize
+                && let Some(panel) = self.app.view_mut().panel_mut(header.panel)
+            {
+                panel.list_mut().drag_column(header.kind, x - header.last_x);
+            }
+            header.last_x = x;
+            cx.notify();
+            return;
+        }
         let Some(splitter) = self.drag else {
             return;
         };
@@ -497,14 +554,16 @@ impl MoaWindow {
             .app
             .icons_mut()
             .himl_for(crate::fs::icons::IconSize::for_px(icon_px));
-        let item = |this: &mut MoaWindow, index: usize| -> Option<ItemView> {
+        let details = mode.is_details();
+        let mut wanted = Vec::new();
+        let mut item = |this: &mut MoaWindow, index: usize| -> Option<ItemView> {
             let icon = this.app.resolve_row_icon(id, index);
-            let row = this
-                .app
-                .view_mut()
-                .panel(id)?
-                .list()
-                .row_view(index, &kinds)?;
+            let panel = this.app.view_mut().panel(id)?;
+            let row = if details {
+                panel.details_row(index, &kinds, &mut wanted)
+            } else {
+                panel.list().row_view(index, &kinds)
+            }?;
             Some(ItemView {
                 icon: icon.and_then(|icon| this.icon_images.get(himl, icon)),
                 cells: row.cells.into_iter().map(SharedString::from).collect(),
@@ -519,7 +578,7 @@ impl MoaWindow {
                 let Some(view) = item(self, index) else {
                     continue;
                 };
-                out.push(if mode.is_details() {
+                out.push(if details {
                     crate::ui::view::file_list::details_row(index, view, &widths, on.clone(), cx)
                 } else {
                     crate::ui::view::file_list::content_row(
@@ -531,6 +590,12 @@ impl MoaWindow {
                         cx,
                     )
                 });
+            }
+            if !wanted.is_empty() {
+                let repaint = self.repaint.clone();
+                if let Some(panel) = self.app.view_mut().panel_mut(id) {
+                    panel.request_folder_sizes(wanted, &repaint);
+                }
             }
             return out;
         }
@@ -613,10 +678,10 @@ impl MoaWindow {
                 let _ = entity.update(cx, |this, cx| this.on_tree(id, event, cx));
             })
         };
-        let on_list: OnList = {
+        let on_header: OnHeader = {
             let entity = entity.clone();
             Rc::new(move |event, _, cx| {
-                let _ = entity.update(cx, |this, cx| this.on_list(id, event, cx));
+                let _ = entity.update(cx, |this, cx| this.on_header(id, event, cx));
             })
         };
         let tree = tree_on.then(|| {
@@ -633,7 +698,7 @@ impl MoaWindow {
         let lines = len.div_ceil(per_row);
         let header = mode
             .is_details()
-            .then(|| crate::ui::view::file_list::details_header(&columns, sort, on_list, cx));
+            .then(|| crate::ui::view::file_list::details_header(&columns, sort, on_header, cx));
         let key = (self.app.workspace_list().active().id.0, id.0);
         let scroll = self.list_scrolls.entry(key).or_default();
         if scroll.seen != address.text {
@@ -903,7 +968,10 @@ impl Render for MoaWindow {
             )
             .on_mouse_up(
                 MouseButton::Left,
-                cx.listener(|this, _, _, _| this.drag = None),
+                cx.listener(|this, _, _, _| {
+                    this.drag = None;
+                    this.header = None;
+                }),
             )
             .on_mouse_down(
                 MouseButton::Navigate(gpui::NavigationDirection::Back),
@@ -1547,6 +1615,158 @@ mod tests {
             "열지 못한 드라이브가 끊김으로 반영되지 않았다"
         );
         assert!(cx.debug_bounds(leak(format!("tree-badge-{q}"))).is_some());
+    }
+
+    fn active_columns(
+        view: &Entity<MoaWindow>,
+        cx: &mut VisualTestContext,
+    ) -> Vec<(crate::ui::list_details::ColumnKind, f32)> {
+        view.update(cx, |this, _| {
+            let view = this.app.view_mut();
+            let active = view.active();
+            view.panel(active)
+                .map(|panel| panel.list().visible_columns())
+                .unwrap_or_default()
+        })
+    }
+
+    fn drag_header(cx: &mut VisualTestContext, from: gpui::Point<Pixels>, to: gpui::Point<Pixels>) {
+        cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+        cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
+        cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+        cx.run_until_parked();
+    }
+
+    #[gpui::test]
+    fn 머리글_열_경계마다_구분선이_선다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("header-sep", &["a.txt"]);
+        let (_view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        for (index, key) in ["name", "size", "type"].into_iter().enumerate() {
+            let cell = cx
+                .debug_bounds(leak(format!("column-{key}")))
+                .expect("머리글 칸이 없다");
+            let line = cx
+                .debug_bounds(leak(format!("column-sep-{index}")))
+                .unwrap_or_else(|| panic!("{index} 번 경계에 구분선이 없다"));
+            let edge = f32::from(cell.origin.x + cell.size.width);
+            let at = f32::from(line.center().x);
+            assert!(
+                (edge - at).abs() <= 1.0,
+                "구분선 {at} 이 경계 {edge} 에 있지 않다"
+            );
+        }
+        assert!(
+            cx.debug_bounds("column-sep-3").is_none(),
+            "마지막 열 오른쪽 끝에 구분선을 그었다"
+        );
+    }
+
+    #[gpui::test]
+    fn 머리글_가운데를_끌면_차례가_바뀐다(cx: &mut TestAppContext) {
+        use crate::ui::list_details::ColumnKind;
+        let tree = TempTree::new("header-move", &["a.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let before = active_columns(&view, cx);
+        let from = cx
+            .debug_bounds("column-modified")
+            .expect("수정일 머리글")
+            .center();
+        let to = cx
+            .debug_bounds("column-size")
+            .expect("크기 머리글")
+            .center();
+        drag_header(cx, from, to);
+        let after = active_columns(&view, cx);
+        assert_eq!(
+            after.iter().map(|(kind, _)| *kind).collect::<Vec<_>>(),
+            vec![
+                ColumnKind::Name,
+                ColumnKind::Modified,
+                ColumnKind::Size,
+                ColumnKind::Type
+            ],
+            "가운데를 끌었는데 차례가 그대로다"
+        );
+        for (kind, width) in &before {
+            assert_eq!(
+                after
+                    .iter()
+                    .find(|(other, _)| other == kind)
+                    .map(|(_, w)| *w),
+                Some(*width),
+                "차례를 바꾸는 끌기가 {kind:?} 폭까지 건드렸다"
+            );
+        }
+    }
+
+    #[gpui::test]
+    fn 머리글_경계를_끌면_폭만_바뀐다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("header-resize", &["a.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let before = active_columns(&view, cx);
+        let sort = |view: &Entity<MoaWindow>, cx: &mut VisualTestContext| {
+            view.update(cx, |this, _| {
+                let view = this.app.view_mut();
+                let active = view.active();
+                view.panel(active).map(|panel| panel.list().sort())
+            })
+        };
+        let sort_before = sort(&view, cx);
+        let from = cx
+            .debug_bounds("column-handle-0")
+            .expect("경계 손잡이")
+            .center();
+        let to = point(from.x + gpui::px(50.0), from.y);
+        drag_header(cx, from, to);
+        let after = active_columns(&view, cx);
+        assert_eq!(
+            after.iter().map(|(kind, _)| *kind).collect::<Vec<_>>(),
+            before.iter().map(|(kind, _)| *kind).collect::<Vec<_>>(),
+            "경계를 끌었는데 차례가 바뀌었다"
+        );
+        assert!(
+            (after[0].1 - before[0].1 - 50.0).abs() <= 1.0,
+            "경계를 끌었는데 폭이 {} → {}",
+            before[0].1,
+            after[0].1
+        );
+        assert_eq!(
+            sort(&view, cx),
+            sort_before,
+            "경계를 끌었는데 정렬이 바뀌었다"
+        );
+    }
+
+    #[gpui::test]
+    fn 자세히_보기는_보이는_폴더의_크기를_재어_크기_칸에_채운다(
+        cx: &mut TestAppContext,
+    ) {
+        use crate::ui::list_details::ColumnKind;
+        let tree = TempTree::new("folder-size", &[]);
+        let inner = tree.0.join("안쪽");
+        std::fs::create_dir_all(&inner).expect("시험 폴더");
+        std::fs::write(inner.join("b.bin"), vec![0u8; 2048]).expect("시험 파일");
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let size_of_inner = |this: &mut MoaWindow| {
+            let view = this.app.view_mut();
+            let active = view.active();
+            let panel = view.panel(active)?;
+            let mut ignored = Vec::new();
+            (0..panel.list().len()).find_map(|index| {
+                let row = panel.details_row(
+                    index,
+                    &[ColumnKind::Name, ColumnKind::Size],
+                    &mut ignored,
+                )?;
+                (row.cells[0] == "안쪽").then(|| row.cells[1].clone())
+            })
+        };
+        assert!(
+            wait_until(&view, cx, |this| size_of_inner(this).as_deref()
+                == Some("2.00 KB")),
+            "폴더 크기가 채워지지 않았다: {:?}",
+            view.update(cx, |this, _| size_of_inner(this))
+        );
     }
 
     struct SkeletonProbe;

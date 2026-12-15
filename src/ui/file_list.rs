@@ -780,6 +780,28 @@ impl FileListView {
         (self.dir_count, self.file_count)
     }
 
+    pub(crate) fn drag_column(&mut self, kind: ColumnKind, delta: f32) {
+        self.columns.apply_drag(kind, delta);
+    }
+
+    pub(crate) fn move_column(&mut self, moved: ColumnKind, target: ColumnKind) {
+        let (from, to) = (
+            self.columns.order_index(moved),
+            self.columns.order_index(target),
+        );
+        self.columns.reorder(from, to);
+    }
+
+    pub(crate) fn folder_path(&self, index: usize) -> Option<PathBuf> {
+        match &self.model {
+            ListModel::Local(rows) => rows
+                .get(index)
+                .filter(|row| row.is_dir() && !row.is_parent())
+                .map(|row| row.path_in(&self.dir)),
+            ListModel::Remote(_) | ListModel::Zip(_) => None,
+        }
+    }
+
     pub(crate) fn visible_columns(&self) -> Vec<(ColumnKind, f32)> {
         let remote = matches!(self.model, ListModel::Remote(_));
         let kinds = self.columns.visible(remote, self.column_flags);
