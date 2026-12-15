@@ -61,6 +61,8 @@ $a   = @('--app', "pid:$($run.pid)", '--window-id', "$($run.windowId)", '--no-sc
 - 입력란 글자 입력은 `type-text` 를 쓴다. `paste-text` 는 사용자 클립보드를 거치므로 쓰지 않는다.
 - 팝업 메뉴는 `Escape` 로 닫는다.
 - **Karina CLI 가 없으면** PowerShell Win32 로 같은 조작을 한다 — 스크립트 첫머리에 `SetThreadDpiAwarenessContext(-4)`(모니터별 DPI 인식)를 불러 좌표를 물리 픽셀로 맞추고, `run.json` 의 창 id(그때는 HWND)의 `GetWindowRect` 왼쪽 위에 캡처 픽셀 좌표를 더해 `SetCursorPos`·`mouse_event` 로 누르며, 키는 `SetForegroundWindow` 뒤 `System.Windows.Forms.SendKeys` 로 보낸다. `launch.ps1`·`shot.ps1`·`doctor.ps1`·`stop.ps1` 은 Karina 없이도 돈다.
+  - **배율이 다른 모니터가 둘 이상이면 첫 조작 전에 창을 한 모니터에 고정한다** — 2026-12-16 실측(150%·100% 두 모니터): 첫 클릭 뒤 창이 다른 배율 모니터로 밀려 캡처 크기가 1116→1595→2393 으로 바뀌어 좌표가 어긋났다. `SetWindowPos` 로 창을 `(200,100,1116x708)` 에 두는 호출을 **두 번** 보내면(첫 호출은 DPI 재조정으로 크기가 줄어든다) 그 뒤 크기가 고정된다.
+  - **앱을 `launch.ps1` 없이 다시 띄웠으면**(예: 실행 사본 옆 설정을 준비한 뒤 같은 `app\moa.exe` 를 `Start-Process -PassThru` 로 재기동) `Find-MainWindow -ProcessId <새 PID>` 결과의 `.id` 를 `run.json` 의 `windowId` 에, 새 PID 를 `pid` 에 써야 `shot.ps1`·`doctor.ps1`·`stop.ps1` 이 그 창을 찾는다 — 결과 객체를 통째로 넣으면 변환에 실패한다.
 - 기능별 조작법은 `features/README.md` 색인에서 고른다.
 
 ## Evidence
