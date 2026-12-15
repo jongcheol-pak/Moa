@@ -1707,6 +1707,15 @@ impl Render for MoaWindow {
                 cx,
             )
         });
+        let shell_notice = (!self.app.shell_available()).then(|| {
+            div()
+                .debug_selector(|| "shell-unavailable".into())
+                .px_3()
+                .py_1()
+                .text_sm()
+                .text_color(cx.theme().muted_foreground)
+                .child(crate::i18n::app_shell_menu_unavailable())
+        });
         let panes = self.panes(window, cx);
         let store = self.body.clone();
         let on_resize: crate::ui::preview::OnResize = {
@@ -1834,6 +1843,7 @@ impl Render for MoaWindow {
                     cx.notify();
                 }),
             ))
+            .children(shell_notice)
             .child(body)
             .children(notice)
             .children(menu)
@@ -4705,6 +4715,15 @@ mod tests {
         assert!(
             cx.debug_bounds("panel-menu-compare-1").is_some(),
             "하위 메뉴에 후보 패널이 없다"
+        );
+    }
+
+    #[gpui::test]
+    fn 셸_메뉴를_쓸_수_없으면_본문_위에_알린다(cx: &mut TestAppContext) {
+        let (_view, cx) = open(cx);
+        assert!(
+            cx.debug_bounds("shell-unavailable").is_some(),
+            "COM 이 없는데 셸 메뉴 알림이 없다"
         );
     }
 

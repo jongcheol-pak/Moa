@@ -1642,8 +1642,7 @@ impl ExplorerApp {
     }
 
     /// 셸 메뉴를 쓸 수 있는가 — COM STA와 창 핸들이 모두 있어야 한다
-    #[allow(dead_code)]
-    fn shell_available(&self) -> bool {
+    pub(crate) fn shell_available(&self) -> bool {
         self.com.is_available() && self.shell.is_some()
     }
 
