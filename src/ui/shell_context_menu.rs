@@ -9,17 +9,18 @@ pub const MENU_MIN_WIDTH: f32 = 260.0;
 
 /// 아이콘 줄의 높이 — 일반 줄보다 조금 높다(기준 이미지가 그렇다)
 /// 아이콘 줄 라벨 글자 크기 — 항목 줄보다 작게 둔다(아이콘이 주인공이고 라벨은 이름표다)
-const ACTION_LABEL_PX: f32 = 12.0;
+pub(crate) const ACTION_LABEL_PX: f32 = 12.0;
 /// 아이콘과 그 아래 라벨 사이
-const ACTION_LABEL_GAP: f32 = 3.0;
+pub(crate) const ACTION_LABEL_GAP: f32 = 3.0;
 /// 라벨이 칸 좌우 끝에 닿지 않게 두는 여백 — 옆 칸 이름과 붙어 보이지 않게 한다
-const ACTION_LABEL_PAD_X: f32 = 3.0;
+pub(crate) const ACTION_LABEL_PAD_X: f32 = 3.0;
 /// 아이콘 줄 높이 — **아이콘 아래에 이름이 붙는다**(2026-08-22 사용자 요청, 기준 이미지와 같다).
 /// 종전에는 아이콘만 두고 이름을 툴팁으로만 보였는데, 무엇인지 알려면 하나씩 올려 봐야 했다
-const ACTION_ROW_HEIGHT: f32 = ACTION_ICON_PX + ACTION_LABEL_GAP + ACTION_LABEL_PX + 12.0;
+pub(crate) const ACTION_ROW_HEIGHT: f32 =
+    ACTION_ICON_PX + ACTION_LABEL_GAP + ACTION_LABEL_PX + 12.0;
 
 /// 아이콘 줄에서 아이콘 글자 크기
-const ACTION_ICON_PX: f32 = 16.0;
+pub(crate) const ACTION_ICON_PX: f32 = 16.0;
 
 /// **앱이 모은 하위 메뉴**의 종류 (FR-8).
 ///
@@ -51,12 +52,22 @@ pub enum VirtualSubmenu {
 
 impl VirtualSubmenu {
     /// 그 줄에 적을 문구
-    fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             VirtualSubmenu::Extensions => crate::i18n::menu_app_extensions(),
             VirtualSubmenu::Compress => crate::i18n::menu_compress_to(),
             VirtualSubmenu::Extract => crate::i18n::menu_extract_to(),
             VirtualSubmenu::Upload => crate::i18n::menu_upload(),
+        }
+    }
+
+    pub(crate) fn glyph(self) -> crate::ui::icon::Icon {
+        use crate::ui::icon::Icon;
+        match self {
+            VirtualSubmenu::Extensions => Icon::PuzzlePiece,
+            VirtualSubmenu::Compress => Icon::FileZip,
+            VirtualSubmenu::Extract => Icon::FileArchive,
+            VirtualSubmenu::Upload => Icon::UploadSimple,
         }
     }
 }
@@ -155,6 +166,16 @@ impl AppMenuItem {
             AppMenuItem::BulkRename => crate::i18n::menu_bulk_rename(),
         }
     }
+
+    pub(crate) fn glyph(self) -> crate::ui::icon::Icon {
+        use crate::ui::icon::Icon;
+        match self {
+            AppMenuItem::OpenInNewTab => Icon::ArrowSquareOut,
+            AppMenuItem::AddFavorite => Icon::Star,
+            AppMenuItem::Paste => Icon::Clipboard,
+            AppMenuItem::BulkRename => Icon::PencilLine,
+        }
+    }
 }
 
 /// 메뉴에 그릴 줄 하나 (FR-8 재개정).
@@ -241,12 +262,22 @@ impl MenuAction {
     ];
 
     /// 마우스를 얹으면 뜨는 이름 — 라벨이 없는 줄이라 이것이 유일한 설명이다
-    fn tooltip(self) -> &'static str {
+    pub(crate) fn tooltip(self) -> &'static str {
         match self {
             MenuAction::Cut => crate::i18n::menu_cut(),
             MenuAction::Copy => crate::i18n::menu_copy(),
             MenuAction::Rename => crate::i18n::rename(),
             MenuAction::Delete => crate::i18n::delete(),
+        }
+    }
+
+    pub(crate) fn glyph(self) -> crate::ui::icon::Icon {
+        use crate::ui::icon::Icon;
+        match self {
+            MenuAction::Cut => Icon::Scissors,
+            MenuAction::Copy => Icon::Copy,
+            MenuAction::Rename => Icon::Pencil,
+            MenuAction::Delete => Icon::Trash,
         }
     }
 }
@@ -309,7 +340,7 @@ fn pick_for(
 ///
 /// 글꼴에 기대지 않는 순수 셈이라 이 함수만으로 규칙을 고정할 수 있다 — `menu_width`는
 /// 글꼴이 있어야 돌고, 시험 환경의 기본 글꼴에는 한글이 없어 실제 폭이 나오지 않는다
-fn width_for(가장_긴_이름: f32) -> f32 {
+pub(crate) fn width_for(가장_긴_이름: f32) -> f32 {
     let 필요한_칸 = 가장_긴_이름 + ACTION_LABEL_PAD_X * 2.0;
     (필요한_칸 * MenuAction::ALL.len() as f32)
         .max(MENU_MIN_WIDTH)
@@ -317,7 +348,7 @@ fn width_for(가장_긴_이름: f32) -> f32 {
 }
 
 /// 그릴 줄을 `(항목 수, 구분선 수)`로 센다 — 구분선만 높이가 다르다
-fn count_rows(rows: &[ShellMenuRow]) -> (usize, usize) {
+pub(crate) fn count_rows(rows: &[ShellMenuRow]) -> (usize, usize) {
     let separators = rows
         .iter()
         .filter(|row| matches!(row, ShellMenuRow::Separator))
@@ -330,7 +361,7 @@ fn count_rows(rows: &[ShellMenuRow]) -> (usize, usize) {
 /// 놓이는 위젯은 **아이콘 줄 1 + 구분선 1 + 항목 `rows` + 셸 구분선 `separators` +
 /// 구분선 1 + `기본 메뉴` 1**이고, 간격은 그 사이사이(개수 − 1)에 들어간다.
 /// Win32 호출이 없어 이 계산만 따로 시험할 수 있게 떼어 두었다
-fn menu_height(rows: usize, separators: usize, gap: f32) -> f32 {
+pub(crate) fn menu_height(rows: usize, separators: usize, gap: f32) -> f32 {
     let widgets = rows + separators + 4;
     ACTION_ROW_HEIGHT
         + SEPARATOR_HEIGHT * 2.0
@@ -341,7 +372,100 @@ fn menu_height(rows: usize, separators: usize, gap: f32) -> f32 {
 
 /// 구분선 한 줄이 차지하는 높이.
 /// **위젯 사이 간격은 여기 포함되지 않는다** — 그것은 `menu_height`가 따로 더한다
-const SEPARATOR_HEIGHT: f32 = 6.0;
+pub(crate) const SEPARATOR_HEIGHT: f32 = 6.0;
+
+pub enum MenuRowIcon {
+    Image(std::sync::Arc<gpui::RenderImage>),
+    Glyph(crate::ui::icon::Icon),
+    Blank,
+}
+
+#[derive(Default)]
+pub struct MenuIcons {
+    images: Vec<Option<std::sync::Arc<gpui::RenderImage>>>,
+}
+
+impl MenuIcons {
+    pub fn build(items: &[ShellMenuItem]) -> MenuIcons {
+        let images = items
+            .iter()
+            .map(|item| {
+                let (width, height, bgra) = item.icon.clone()?;
+                crate::ui::icon_tex::gdi_image(width, height, bgra)
+            })
+            .collect();
+        MenuIcons { images }
+    }
+
+    pub fn row(&self, index: usize, glyph: Option<crate::ui::icon::Icon>) -> MenuRowIcon {
+        match (self.images.get(index).and_then(Option::as_ref), glyph) {
+            (Some(image), _) => MenuRowIcon::Image(image.clone()),
+            (None, Some(glyph)) => MenuRowIcon::Glyph(glyph),
+            (None, None) => MenuRowIcon::Blank,
+        }
+    }
+
+    pub fn subset(&self, origins: &[usize]) -> MenuIcons {
+        MenuIcons {
+            images: origins
+                .iter()
+                .map(|&origin| self.images.get(origin).cloned().flatten())
+                .collect(),
+        }
+    }
+}
+
+pub(crate) fn row_pick(row: &ShellMenuRow, hovered: bool, clicked: bool) -> Option<ShellMenuPick> {
+    let hit = |enabled: bool| widgets::MenuRowHit {
+        clicked: clicked && enabled,
+        hovered,
+        top: 0.0,
+    };
+    match row {
+        ShellMenuRow::Separator | ShellMenuRow::Loading => None,
+        ShellMenuRow::Shell { item, .. } => {
+            let expand = item
+                .submenu
+                .filter(|_| item.enabled)
+                .map(ShellMenuPick::Expand);
+            pick_for(hit(item.enabled), expand, ShellMenuPick::Command(item.id))
+        }
+        ShellMenuRow::App { item, enabled } => {
+            pick_for(hit(*enabled), None, ShellMenuPick::App(*item))
+        }
+        ShellMenuRow::Virtual { kind, enabled } => {
+            let expand = enabled.then_some(ShellMenuPick::ExpandVirtual(*kind));
+            pick_for(hit(*enabled), expand, ShellMenuPick::ExpandVirtual(*kind))
+        }
+    }
+}
+
+pub(crate) fn sub_row_pick(item: &ShellMenuItem, clicked: bool) -> Option<ShellMenuPick> {
+    (clicked && item.enabled && !item.separator).then_some(ShellMenuPick::Command(item.id))
+}
+
+fn row_height(row: &ShellMenuRow) -> f32 {
+    match row {
+        ShellMenuRow::Separator => SEPARATOR_HEIGHT,
+        _ => theme::MENU_ITEM_HEIGHT,
+    }
+}
+
+pub(crate) fn row_tops(rows: &[ShellMenuRow]) -> Vec<f32> {
+    rows.iter()
+        .scan(0.0, |top, row| {
+            let this = *top;
+            *top += row_height(row);
+            Some(this)
+        })
+        .collect()
+}
+
+pub(crate) fn submenu_height(zip_row: bool, items: &[ShellMenuItem]) -> f32 {
+    let separators = items.iter().filter(|item| item.separator).count();
+    let rows = items.len() - separators + usize::from(zip_row);
+    theme::MENU_ITEM_HEIGHT * rows as f32 + SEPARATOR_HEIGHT * separators as f32
+}
 
 #[cfg(test)]
 mod tests {
@@ -594,5 +718,158 @@ mod tests {
                 칸(이름)
             );
         }
+    }
+
+    #[test]
+    fn 그리는_자리가_펼침을_실제로_내보낸다() {
+        assert_eq!(
+            row_pick(
+                &ShellMenuRow::Virtual {
+                    kind: VirtualSubmenu::Extensions,
+                    enabled: true
+                },
+                true,
+                false
+            ),
+            Some(ShellMenuPick::ExpandVirtual(VirtualSubmenu::Extensions)),
+            "`앱 확장`에 마우스를 올렸는데 펼침이 나오지 않았다"
+        );
+        let mut item = 줄("보내기");
+        item.submenu = Some(SubmenuHandle::for_test(7, 3));
+        let 펼침 = row_pick(
+            &ShellMenuRow::Shell {
+                item,
+                origin: 0,
+                glyph: None,
+            },
+            true,
+            false,
+        );
+        assert!(
+            matches!(펼침, Some(ShellMenuPick::Expand(_))),
+            "하위 메뉴가 있는 셸 줄에 마우스를 올렸는데 {펼침:?}가 나왔다"
+        );
+    }
+
+    #[test]
+    fn 불러오는_중_줄은_얹혀도_아무것도_고르지_않는다() {
+        assert_eq!(row_pick(&ShellMenuRow::Loading, true, false), None);
+        assert_eq!(row_pick(&ShellMenuRow::Loading, true, true), None);
+    }
+
+    #[test]
+    fn 불러오는_중_하위_줄은_눌러도_실행하지_않는다() {
+        assert_eq!(sub_row_pick(&loading_submenu_item(), true), None);
+        assert_eq!(
+            sub_row_pick(&줄("열기"), true),
+            Some(ShellMenuPick::Command(1)),
+            "활성 줄은 눌리면 실행한다 — 짝이 없으면 이 시험이 죽은 채 통과한다"
+        );
+    }
+
+    #[test]
+    fn 불러오는_중_하위_줄은_한_줄_높이로_센다() {
+        assert_eq!(
+            submenu_height(false, &[loading_submenu_item()]),
+            submenu_height(false, &[줄("열기")])
+        );
+    }
+
+    #[test]
+    fn zip_줄이_서면_메뉴_높이에_한_줄이_든다() {
+        let items = [줄("7-Zip"), 줄("WinRAR")];
+        assert_eq!(
+            submenu_height(true, &items),
+            submenu_height(false, &items) + theme::MENU_ITEM_HEIGHT
+        );
+    }
+
+    #[test]
+    fn 흐린_줄은_얹혀도_펼치지_않는다() {
+        let mut item = 줄("보내기");
+        item.enabled = false;
+        item.submenu = Some(SubmenuHandle::for_test(7, 3));
+        assert_eq!(
+            row_pick(
+                &ShellMenuRow::Shell {
+                    item,
+                    origin: 0,
+                    glyph: None,
+                },
+                true,
+                false
+            ),
+            Some(ShellMenuPick::CollapseSubmenu),
+            "흐린 줄이 펼침을 냈다 — 하위 메뉴가 열려 그 안의 항목이 실행될 수 있다"
+        );
+    }
+
+    #[test]
+    fn 펼침은_그_줄의_높이를_함께_알린다() {
+        let rows = [
+            ShellMenuRow::Virtual {
+                kind: VirtualSubmenu::Extensions,
+                enabled: true,
+            },
+            ShellMenuRow::Separator,
+            ShellMenuRow::Virtual {
+                kind: VirtualSubmenu::Compress,
+                enabled: true,
+            },
+        ];
+        assert_eq!(
+            row_tops(&rows),
+            vec![
+                0.0,
+                theme::MENU_ITEM_HEIGHT,
+                theme::MENU_ITEM_HEIGHT + SEPARATOR_HEIGHT
+            ]
+        );
+    }
+
+    #[test]
+    fn 셸이_준_그림이_앱_글리프보다_앞선다() {
+        let items = vec![
+            ShellMenuItem {
+                icon: Some((1, 1, vec![10, 10, 10, 255])),
+                ..줄("그림 있는 줄")
+            },
+            줄("그림 없는 줄"),
+        ];
+        let icons = MenuIcons::build(&items);
+        let 글리프 = Some(crate::ui::icon::Icon::FolderOpen);
+        assert!(
+            matches!(icons.row(0, 글리프), MenuRowIcon::Image(_)),
+            "셸이 준 그림이 있는데 앱 글리프가 이겼다"
+        );
+        assert!(
+            matches!(icons.row(1, 글리프), MenuRowIcon::Glyph(_)),
+            "그림이 없으면 글리프가 그 자리를 채워야 한다"
+        );
+        assert!(
+            matches!(icons.row(1, None), MenuRowIcon::Blank),
+            "둘 다 없으면 열만 남긴다"
+        );
+    }
+
+    #[test]
+    fn 확장_아이콘은_원래_자리로_찾는다() {
+        let 그림 = |값: u8| Some((1, 1, vec![값, 값, 값, 255]));
+        let items = vec![
+            ShellMenuItem {
+                icon: 그림(10),
+                ..줄("첫째")
+            },
+            줄("둘째"),
+            ShellMenuItem {
+                icon: 그림(30),
+                ..줄("셋째")
+            },
+        ];
+        let icons = MenuIcons::build(&items);
+        let 부분 = icons.subset(&[2, 1]);
+        assert!(matches!(부분.row(0, None), MenuRowIcon::Image(_)));
+        assert!(matches!(부분.row(1, None), MenuRowIcon::Blank));
+        assert!(matches!(icons.row(2, None), MenuRowIcon::Image(_)));
     }
 }

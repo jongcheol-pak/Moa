@@ -51,8 +51,7 @@ mod autosave;
 mod compare;
 #[allow(dead_code)]
 mod remote;
-#[allow(dead_code)]
-mod shell_menu;
+pub(crate) mod shell_menu;
 #[allow(dead_code)]
 mod transfer_conflict;
 #[allow(dead_code)]
@@ -465,7 +464,6 @@ impl WorkspaceView {
     ///
     /// `sites`를 인자로 받는 이유: 탭 순회에 필요한 `panels`는 여기(`WorkspaceView`)에 있고
     /// 사이트 이름은 `ExplorerApp`이 든다 — 한 쪽만으로는 라벨을 만들 수 없다
-    #[allow(dead_code)]
     fn upload_menu_targets(&self, sites: &SiteStore) -> Vec<UploadTarget> {
         self.layout
             .panel_ids()
@@ -507,7 +505,6 @@ pub(super) struct UploadTarget {
 ///
 /// 빠지는 것 셋: 로컬 탭 · **연결이 없는 원격 탭**(보낼 수 없다 — `upload_dir`의 기존 기준) ·
 /// 사이트가 사라진 탭(보낼 곳을 모른다)
-#[allow(dead_code)]
 fn upload_target_of(source: &TabSource, sites: &SiteStore) -> Option<UploadTarget> {
     let &TabSource::Remote {
         site,
@@ -689,6 +686,7 @@ pub struct ExplorerApp {
     menu_worker: Option<crate::fs::shell_menu_worker::ShellMenuWorker>,
     /// 메뉴 한 판마다 새로 매기는 번호 — 늦게 온 옛 판의 응답을 가려낸다
     menu_ticket: u64,
+    shell_menu: Option<shell_menu::OpenShellMenu>,
     /// 이름 바꾸기·삭제의 결과를 받는 자리 (FR-64) — 복사와 같은 방식이다
     file_op_tx: std::sync::mpsc::Sender<crate::fs::file_op::FileOpOutcome>,
     file_op_rx: std::sync::mpsc::Receiver<crate::fs::file_op::FileOpOutcome>,
@@ -835,6 +833,7 @@ impl ExplorerApp {
             next_conflict: 0,
             menu_worker: None,
             menu_ticket: 0,
+            shell_menu: None,
             file_op_tx,
             file_op_rx,
             undo_log: crate::fs::undo::UndoLog::default(),
@@ -938,6 +937,7 @@ impl ExplorerApp {
         self.pump_file_op(now);
         self.pump_undo(now);
         self.pump_os_drop_scan();
+        self.pump_shell_menu(repaint);
         self.runner
             .start_ready(&mut self.queue, &self.manager, &self.sites, now);
         self.ensure_active_view();
@@ -1107,6 +1107,14 @@ impl ExplorerApp {
 
     pub(crate) fn favorite_entries(&self) -> Vec<crate::app::favorites::FavoriteEntry> {
         self.favorites.entries()
+    }
+
+    pub(crate) fn is_favorite(&self, path: &Path) -> bool {
+        self.favorites.contains(path)
+    }
+
+    pub(crate) fn apply_favorite(&mut self, action: crate::app::favorites::FavoriteAction) {
+        self.favorites.apply(action);
     }
 
     pub(crate) fn drive_rows(&self) -> Vec<crate::fs::drives::DriveRow> {
@@ -1479,7 +1487,6 @@ impl ExplorerApp {
     /// 지금 워크스페이스의 업로드 하위 메뉴 대상들 (FR-8·FR-39).
     ///
     /// 사이트 이름이 `ExplorerApp`에 있어(`self.sites`) 여기서 뷰에 넘긴다
-    #[allow(dead_code)]
     pub(super) fn upload_menu_targets(&self) -> Vec<UploadTarget> {
         self.views
             .get(&self.workspaces.active().id)

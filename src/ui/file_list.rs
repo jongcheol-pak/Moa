@@ -905,6 +905,12 @@ impl FileListView {
         self.select(index, modifiers);
     }
 
+    pub(crate) fn context_row(&mut self, index: usize) {
+        if !self.selection.contains(&index) {
+            self.select(index, crate::ui::geom::Modifiers::NONE);
+        }
+    }
+
     pub(crate) fn sort_by_column(&mut self, kind: ColumnKind) {
         if let Some(key) = kind.sort_key() {
             self.apply_sort(key);

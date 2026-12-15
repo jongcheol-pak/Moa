@@ -47,7 +47,7 @@ fn main() {
     let bounds = start_bounds(&explorer);
     let font_family = explorer.font_family();
     gpui_platform::application()
-        .with_assets(gpui_kit_assets::Assets)
+        .with_assets(moa::ui::icon::Assets)
         .run(move |cx| {
             gpui_component::init(cx);
             gpui_component::Theme::change(gpui_component::ThemeMode::Dark, None, cx);

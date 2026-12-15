@@ -6,6 +6,7 @@ use crate::ui::icon_tex::IconImages;
 use crate::ui::menu::KeyOwner;
 use crate::ui::panel::ListArea;
 use crate::ui::repaint::Repaint;
+use crate::ui::shell_context_menu::ShellMenuPick;
 use crate::ui::shell_host::ShellHost;
 use crate::ui::sidebar::SidebarAction;
 use crate::ui::tabs::TabAction;
@@ -13,7 +14,7 @@ use crate::ui::view::address_bar::{AddressEvent, OnAddress};
 use crate::ui::view::file_list::{HeaderEvent, ItemView, ListEvent, OnHeader, OnList};
 use crate::ui::view::status_bar::{OnStatus, StatusEvent, StatusLine};
 use crate::ui::view::tabs::TabRow;
-use crate::ui::view::tree::{OnTree, TREE_WIDTH, TreeEvent, TreeRow, TreeRowKind};
+use crate::ui::view::tree::{OnTree, TREE_WIDTH, TreeEvent, TreeMenu, TreeRow, TreeRowKind};
 use crate::ui::view_mode::{self, Flow, GRID_SPACING, ViewMode, span};
 use crate::ui::window_start::StartRect;
 use gpui::{
@@ -82,6 +83,7 @@ pub struct MoaWindow {
     address_editing: Option<(u32, u32)>,
     list_scrolls: HashMap<(u32, u32), ListScroll>,
     icon_images: IconImages,
+    menu_bounds: Vec<Bounds<Pixels>>,
     _wake: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
@@ -135,6 +137,7 @@ impl MoaWindow {
             address_editing: None,
             list_scrolls: HashMap::new(),
             icon_images: IconImages::new(icon_wake),
+            menu_bounds: Vec::new(),
             _wake: wake,
             _subscriptions: vec![bounds, quit, closed],
         }
@@ -248,6 +251,13 @@ impl MoaWindow {
             return;
         }
         let keystroke = &event.keystroke;
+        if keystroke.key == "escape" && self.app.shell_menu().is_some() {
+            cx.stop_propagation();
+            self.app
+                .shell_menu_frame(None, false, true, false, &self.repaint);
+            cx.notify();
+            return;
+        }
         let Some(key) = geom_key(&keystroke.key) else {
             return;
         };
@@ -530,6 +540,11 @@ impl MoaWindow {
         self.app.view_mut().set_active(id);
         if let Some(panel) = self.app.view_mut().panel_mut(id) {
             match event {
+                TreeEvent::Favorite(action) => {
+                    self.app.apply_favorite(action);
+                    cx.notify();
+                    return;
+                }
                 TreeEvent::Toggle(path) => panel.tree_mut().toggle_local(&path, wake),
                 TreeEvent::Choose(path) => {
                     panel.tree_mut().choose_local(&path);
@@ -544,14 +559,34 @@ impl MoaWindow {
         let repaint = self.repaint.clone();
         self.app.set_key_owner(KeyOwner::FileList);
         self.app.view_mut().set_active(id);
+        let mut menu = None;
         if let Some(panel) = self.app.view_mut().panel_mut(id) {
             match event {
                 ListEvent::Sort(kind) => panel.list_mut().sort_by_column(kind),
                 ListEvent::Click(index, modifiers) => panel.list_mut().click_row(index, modifiers),
                 ListEvent::Open(index) => panel.open_row(index, &repaint),
                 ListEvent::ClearSelection => panel.list_mut().clear_selection(),
+                ListEvent::Context(index, at) => menu = panel.context_menu(index, at, &repaint),
             }
         }
+        if let Some(request) = menu {
+            self.app.open_shell_menu(request);
+        }
+        cx.notify();
+    }
+
+    fn on_menu(&mut self, pick: ShellMenuPick, top: Option<f32>, cx: &mut Context<Self>) {
+        self.app
+            .shell_menu_frame(Some((pick, top)), false, false, false, &self.repaint);
+        cx.notify();
+    }
+
+    fn menu_press(&mut self, at: gpui::Point<Pixels>, cx: &mut Context<Self>) {
+        if self.app.shell_menu().is_none() || self.menu_bounds.iter().any(|b| b.contains(&at)) {
+            return;
+        }
+        self.app
+            .shell_menu_frame(None, true, false, false, &self.repaint);
         cx.notify();
     }
 
@@ -626,9 +661,19 @@ impl MoaWindow {
                 (expandable, expanded, tree.is_chosen(path))
             })
             .collect();
-        for ((path, label, depth, icon, kind), (expandable, expanded, chosen)) in
-            paths.into_iter().zip(looks)
+        let removable: Vec<bool> = favorites.iter().map(|entry| entry.removable).collect();
+        for (row, ((path, label, depth, icon, kind), (expandable, expanded, chosen))) in
+            paths.into_iter().zip(looks).enumerate()
         {
+            let menu = match kind {
+                TreeRowKind::Favorite { .. } if removable.get(row) == Some(&true) => {
+                    TreeMenu::Remove
+                }
+                TreeRowKind::Favorite { .. } => TreeMenu::None,
+                TreeRowKind::Drive { .. } | TreeRowKind::Folder => TreeMenu::Add {
+                    enabled: !self.app.is_favorite(&path),
+                },
+            };
             let index = icon.unwrap_or_else(|| {
                 self.app
                     .icons_mut()
@@ -643,6 +688,7 @@ impl MoaWindow {
                 expanded,
                 chosen,
                 kind,
+                menu,
             });
         }
         out
@@ -1023,6 +1069,15 @@ impl MoaWindow {
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.on_list(id, ListEvent::ClearSelection, cx)
                             }))
+                            .on_aux_click(cx.listener(
+                                move |this, event: &gpui::ClickEvent, _, cx| {
+                                    if let Some(at) =
+                                        crate::ui::view::file_list::secondary_point(event)
+                                    {
+                                        this.on_list(id, ListEvent::Context(None, at), cx)
+                                    }
+                                },
+                            ))
                             .children(header)
                             .child(list)
                             .children(hint),
@@ -1206,6 +1261,24 @@ impl Render for MoaWindow {
                 .request_after(Duration::from_secs_f64(left.max(0.0)));
             SharedString::from(text.to_owned())
         });
+        let on_menu: crate::ui::view::shell_menu::OnMenu = {
+            let entity = entity.clone();
+            Rc::new(move |pick, top, _, cx| {
+                let _ = entity.update(cx, |this, cx| this.on_menu(pick, top, cx));
+            })
+        };
+        let viewport = window.viewport_size();
+        let screen = (f32::from(viewport.width), f32::from(viewport.height));
+        let menu = self.app.shell_menu().map(|view| {
+            crate::ui::view::shell_menu::shell_menu(&view, screen, on_menu, window, cx)
+        });
+        self.app.settle_shell_menu_open();
+        self.menu_bounds.clear();
+        let menu = menu.map(|(layer, placed)| {
+            self.menu_bounds.push(placed.main);
+            self.menu_bounds.extend(placed.sub);
+            layer
+        });
         let theme = cx.theme();
         let notice = notice.map(|text| {
             div()
@@ -1224,9 +1297,13 @@ impl Render for MoaWindow {
         });
         div()
             .size_full()
+            .relative()
             .flex()
             .flex_col()
             .track_focus(&self.focus)
+            .capture_any_mouse_down(cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
+                this.menu_press(event.position, cx)
+            }))
             .on_key_down(
                 cx.listener(|this, event: &KeyDownEvent, window, cx| {
                     this.on_key(event, window, cx)
@@ -1267,6 +1344,7 @@ impl Render for MoaWindow {
             ))
             .child(body)
             .children(notice)
+            .children(menu)
     }
 }
 
@@ -3202,5 +3280,419 @@ mod tests {
                 "{index} 번 탭 제목과 닫기가 겹친다"
             );
         }
+    }
+
+    fn menu_tree(tag: &str) -> TempTree {
+        let tree = TempTree::new(tag, &["가.txt", "나.txt"]);
+        std::fs::create_dir_all(tree.0.join("폴더")).expect("시험 하위 폴더");
+        tree
+    }
+
+    fn open_menu_at<'a>(
+        cx: &'a mut TestAppContext,
+        root: &std::path::Path,
+    ) -> (Entity<MoaWindow>, &'a mut VisualTestContext) {
+        let (view, cx) = open_at(cx, root, ViewMode::Details);
+        view.update(cx, |this, _| {
+            this.app
+                .set_menu_worker(crate::fs::shell_menu_worker::ShellMenuWorker::spawn(0))
+        });
+        (view, cx)
+    }
+
+    fn right_click(cx: &mut VisualTestContext, at: gpui::Point<Pixels>) {
+        cx.simulate_event(gpui::MouseDownEvent {
+            button: MouseButton::Right,
+            position: at,
+            modifiers: Modifiers::none(),
+            click_count: 1,
+            first_mouse: false,
+        });
+        cx.simulate_event(gpui::MouseUpEvent {
+            button: MouseButton::Right,
+            position: at,
+            modifiers: Modifiers::none(),
+            click_count: 1,
+        });
+        cx.run_until_parked();
+    }
+
+    fn row_center(
+        view: &Entity<MoaWindow>,
+        cx: &mut VisualTestContext,
+        name: &str,
+    ) -> gpui::Point<Pixels> {
+        let index = index_of(view, cx, name);
+        cx.debug_bounds(leak(format!("row-{index}")))
+            .unwrap_or_else(|| panic!("{name} 줄이 그려지지 않았다"))
+            .center()
+    }
+
+    fn menu_open(cx: &mut VisualTestContext) -> bool {
+        cx.debug_bounds("shell-menu").is_some()
+    }
+
+    #[gpui::test]
+    fn 파일_줄을_우클릭하면_뼈대_메뉴가_곧바로_선다(cx: &mut TestAppContext) {
+        let tree = menu_tree("menu-skeleton");
+        let (view, cx) = open_menu_at(cx, &tree.0);
+        let at = row_center(&view, cx, "가.txt");
+        right_click(cx, at);
+        assert!(menu_open(cx), "메뉴가 서지 않았다");
+        assert!(
+            cx.debug_bounds("shell-menu-loading").is_some(),
+            "셸 항목을 기다리는 줄이 없다"
+        );
+        assert!(
+            cx.debug_bounds("shell-menu-action-0-disabled").is_none(),
+            "고른 파일이 있는데 잘라내기가 흐리다"
+        );
+        assert!(
+            cx.debug_bounds("shell-menu-app-AddFavorite-disabled")
+                .is_some(),
+            "파일에는 즐겨찾기 줄이 흐려야 한다"
+        );
+        assert!(cx.debug_bounds("shell-menu-default").is_some());
+        assert_eq!(selected_names(&view, cx), ["가.txt"]);
+    }
+
+    #[gpui::test]
+    fn 빈_자리를_우클릭하면_붙여넣기_줄이_서고_아이콘_줄은_흐리다(
+        cx: &mut TestAppContext,
+    ) {
+        let tree = menu_tree("menu-background");
+        let (view, cx) = open_menu_at(cx, &tree.0);
+        let id = view.update(cx, |this, _| this.app.view_mut().active().0);
+        let area = cx
+            .debug_bounds(leak(format!("list-area-{id}")))
+            .expect("목록 자리");
+        right_click(
+            cx,
+            gpui::point(area.origin.x + px(40.0), area.bottom() - px(40.0)),
+        );
+        assert!(menu_open(cx));
+        assert!(cx.debug_bounds("shell-menu-app-Paste").is_some());
+        assert!(cx.debug_bounds("shell-menu-action-0-disabled").is_some());
+        assert!(selected_names(&view, cx).is_empty());
+    }
+
+    #[gpui::test]
+    fn 줄에_마우스를_얹으면_하위_메뉴가_펼쳐진다(cx: &mut TestAppContext) {
+        let tree = menu_tree("menu-hover");
+        let (view, cx) = open_menu_at(cx, &tree.0);
+        let at = row_center(&view, cx, "가.txt");
+        right_click(cx, at);
+        assert!(cx.debug_bounds("shell-submenu").is_none());
+        let row = cx
+            .debug_bounds("shell-menu-virtual-Compress")
+            .expect("압축 묶음 줄");
+        cx.simulate_mouse_move(row.center(), None, Modifiers::none());
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds("shell-submenu-zip").is_some(),
+            "얹었는데 압축 하위 메뉴가 펼쳐지지 않았다"
+        );
+        let other = cx.debug_bounds("shell-menu-default").expect("기본 메뉴 줄");
+        cx.simulate_mouse_move(other.center(), None, Modifiers::none());
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds("shell-submenu").is_none(),
+            "하위 메뉴 없는 줄로 옮겼는데 펼친 것이 남았다"
+        );
+    }
+
+    #[gpui::test]
+    fn 펼친_하위_메뉴는_그_줄_높이에_선다(cx: &mut TestAppContext) {
+        let tree = menu_tree("menu-anchor");
+        let (view, cx) = open_menu_at(cx, &tree.0);
+        let at = row_center(&view, cx, "가.txt");
+        right_click(cx, at);
+        let row = cx
+            .debug_bounds("shell-menu-virtual-Compress")
+            .expect("압축 묶음 줄");
+        cx.simulate_mouse_move(row.center(), None, Modifiers::none());
+        cx.run_until_parked();
+        let sub = cx.debug_bounds("shell-submenu").expect("하위 메뉴");
+        let first = cx.debug_bounds("shell-submenu-zip").expect("하위 첫 줄");
+        assert_eq!(
+            sub.origin.y, row.origin.y,
+            "하위 팝업이 펼친 줄 높이에 서지 않았다"
+        );
+        assert!(first.origin.y >= sub.origin.y);
+        let main = cx.debug_bounds("shell-menu").expect("메뉴");
+        assert!(
+            sub.origin.x >= main.right() || sub.right() <= main.origin.x,
+            "하위 팝업이 부모를 덮는다"
+        );
+    }
+
+    #[gpui::test]
+    fn 바깥을_누르거나_esc를_치면_메뉴가_닫힌다(cx: &mut TestAppContext) {
+        let tree = menu_tree("menu-close");
+        let (view, cx) = open_menu_at(cx, &tree.0);
+        let at = row_center(&view, cx, "가.txt");
+        right_click(cx, at);
+        assert!(menu_open(cx));
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(!menu_open(cx), "Esc 로 닫히지 않았다");
+        right_click(cx, at);
+        assert!(menu_open(cx));
+        let menu = cx.debug_bounds("shell-menu").expect("메뉴");
+        press(cx, gpui::point(menu.origin.x - px(30.0), menu.origin.y), 1);
+        assert!(!menu_open(cx), "바깥을 눌렀는데 닫히지 않았다");
+        right_click(cx, at);
+        let inside = cx.debug_bounds("shell-menu-action-0").expect("잘라내기 칸");
+        cx.simulate_event(gpui::MouseDownEvent {
+            button: MouseButton::Left,
+            position: inside.center(),
+            modifiers: Modifiers::none(),
+            click_count: 1,
+            first_mouse: false,
+        });
+        cx.run_until_parked();
+        assert!(menu_open(cx), "메뉴 안을 눌렀는데 닫혔다");
+    }
+
+    #[gpui::test]
+    fn 화면_가장자리에서_연_메뉴가_그_자리에서_닫히지_않는다(
+        cx: &mut TestAppContext,
+    ) {
+        let tree = menu_tree("menu-edge");
+        let (view, cx) = open_menu_at(cx, &tree.0);
+        let id = view.update(cx, |this, _| this.app.view_mut().active().0);
+        let area = cx
+            .debug_bounds(leak(format!("list-area-{id}")))
+            .expect("목록 자리");
+        let corner = gpui::point(area.right() - px(4.0), area.bottom() - px(4.0));
+        right_click(cx, corner);
+        view.update(cx, |_, cx| cx.notify());
+        cx.run_until_parked();
+        assert!(menu_open(cx), "가장자리에서 연 메뉴가 곧바로 닫혔다");
+        let menu = cx.debug_bounds("shell-menu").expect("메뉴");
+        let size = cx.update(|window, _| window.viewport_size());
+        assert!(menu.right() <= size.width && menu.bottom() <= size.height);
+        assert!(menu.origin.x < corner.x, "안으로 당겨지지 않았다");
+    }
+
+    #[gpui::test]
+    fn 아이콘_줄_이름이_칸_안에_들어간다(cx: &mut TestAppContext) {
+        let tree = menu_tree("menu-labels");
+        let (view, cx) = open_menu_at(cx, &tree.0);
+        let at = row_center(&view, cx, "가.txt");
+        right_click(cx, at);
+        for index in 0..4 {
+            let cell = cx
+                .debug_bounds(leak(format!("shell-menu-action-{index}")))
+                .expect("아이콘 칸");
+            let label = cx
+                .debug_bounds(leak(format!("shell-menu-action-label-{index}")))
+                .expect("아이콘 칸 이름");
+            assert!(
+                label.size.width > px(0.0),
+                "{index} 칸 이름 폭을 재지 못했다"
+            );
+            assert!(
+                label.size.width <= cell.size.width,
+                "{index} 칸 이름 {:?} 이 칸 {:?} 을 넘는다",
+                label.size.width,
+                cell.size.width
+            );
+        }
+    }
+
+    #[gpui::test]
+    fn 메뉴의_새_탭에서_열기는_그_폴더를_새_탭으로_연다(
+        cx: &mut TestAppContext,
+    ) {
+        let tree = menu_tree("menu-newtab");
+        let (view, cx) = open_menu_at(cx, &tree.0);
+        let before = tab_count(&view, cx);
+        let at = row_center(&view, cx, "폴더");
+        right_click(cx, at);
+        click(cx, "shell-menu-app-OpenInNewTab");
+        assert!(!menu_open(cx), "고른 뒤에도 메뉴가 남았다");
+        assert_eq!(tab_count(&view, cx), before + 1);
+    }
+
+    fn tree_menu_on(view: &Entity<MoaWindow>, cx: &mut VisualTestContext, path: &std::path::Path) {
+        let index = tree_index(view, cx, path);
+        let row = cx
+            .debug_bounds(leak(format!("tree-row-{index}")))
+            .expect("트리 줄");
+        right_click(cx, row.center());
+    }
+
+    fn favorites_now(view: &Entity<MoaWindow>, cx: &mut VisualTestContext) -> Vec<PathBuf> {
+        view.update(cx, |this, _| {
+            this.app
+                .favorite_entries()
+                .into_iter()
+                .map(|entry| entry.path)
+                .collect()
+        })
+    }
+
+    #[gpui::test]
+    fn 트리_노드를_우클릭하면_즐겨찾기_메뉴가_뜬다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("tree-menu-node", &[]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        tree_setup(&view, cx, &[], vec![drive(r"C:\", false, false)]);
+        tree_menu_on(&view, cx, std::path::Path::new(r"C:\"));
+        assert!(
+            cx.debug_bounds("tree-menu-add").is_some(),
+            "메뉴가 뜨지 않았다"
+        );
+        assert!(cx.debug_bounds("tree-menu-add-disabled").is_none());
+        click(cx, "tree-menu-add");
+        assert_eq!(favorites_now(&view, cx), [PathBuf::from(r"C:\")]);
+    }
+
+    #[gpui::test]
+    fn 즐겨찾기_줄의_메뉴는_해제다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("tree-menu-remove", &[]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        tree_setup(
+            &view,
+            cx,
+            std::slice::from_ref(&tree.0),
+            vec![drive(r"C:\", false, false)],
+        );
+        tree_menu_on(&view, cx, &tree.0);
+        assert!(cx.debug_bounds("tree-menu-add").is_none());
+        click(cx, "tree-menu-remove");
+        assert!(favorites_now(&view, cx).is_empty(), "해제했는데 남았다");
+    }
+
+    #[gpui::test]
+    fn 이미_담긴_폴더는_즐겨찾기_줄이_비활성이다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("tree-menu-dup", &[]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        tree_setup(
+            &view,
+            cx,
+            &[PathBuf::from(r"C:\")],
+            vec![drive(r"C:\", false, false)],
+        );
+        let rows = view.update(cx, |this, _| {
+            let active = this.app.view_mut().active();
+            this.tree_rows(active)
+        });
+        let drive_row = rows
+            .iter()
+            .position(|row| {
+                row.path == std::path::Path::new(r"C:\")
+                    && matches!(row.kind, TreeRowKind::Drive { .. })
+            })
+            .expect("드라이브 줄");
+        let at = cx
+            .debug_bounds(leak(format!("tree-row-{drive_row}")))
+            .expect("드라이브 줄")
+            .center();
+        right_click(cx, at);
+        assert!(
+            cx.debug_bounds("tree-menu-add-disabled").is_some(),
+            "이미 담긴 폴더인데 즐겨찾기 줄이 눌린다"
+        );
+    }
+
+    #[gpui::test]
+    fn 기본_항목_줄은_우클릭해도_메뉴가_뜨지_않는다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("tree-menu-default", &[]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        tree_setup(&view, cx, &[], vec![drive(r"C:\", false, false)]);
+        view.update(cx, |this, cx| {
+            *this.app.favorites_mut_for_test() =
+                crate::app::favorites::FavoriteStore::with_defaults(
+                    vec![(tree.0.clone(), "바탕 화면".to_owned())],
+                    Vec::new(),
+                );
+            cx.notify();
+        });
+        cx.run_until_parked();
+        tree_menu_on(&view, cx, &tree.0);
+        assert!(cx.debug_bounds("tree-menu-add").is_none());
+        assert!(cx.debug_bounds("tree-menu-remove").is_none());
+    }
+
+    #[gpui::test]
+    fn 트리를_감추면_열린_메뉴가_닫힌다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("tree-menu-hide", &[]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        tree_setup(&view, cx, &[], vec![drive(r"C:\", false, false)]);
+        tree_menu_on(&view, cx, std::path::Path::new(r"C:\"));
+        assert!(cx.debug_bounds("tree-menu-add").is_some());
+        view.update(cx, |this, cx| {
+            let view = this.app.view_mut();
+            let active = view.active();
+            if let Some(panel) = view.panel_mut(active) {
+                panel.toggle_tree();
+            }
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds("tree-menu-add").is_none(),
+            "트리를 감췄는데 메뉴가 남았다"
+        );
+        show_tree(&view, cx);
+        assert!(
+            cx.debug_bounds("tree-menu-add").is_none(),
+            "다시 펼치니 메뉴가 되살아났다"
+        );
+    }
+
+    #[gpui::test]
+    fn 팝업에_가린_누름은_아래_패널을_활성으로_만들지_않는다(
+        cx: &mut TestAppContext,
+    ) {
+        let tree = menu_tree("menu-occlude");
+        let (view, cx) = open_menu_at(cx, &tree.0);
+        cx.simulate_keystrokes("ctrl-alt-right");
+        cx.run_until_parked();
+        let ids: Vec<u32> = view.update(cx, |this, _| {
+            let mut ids: Vec<u32> = this
+                .app
+                .view_mut()
+                .layout()
+                .panel_ids()
+                .iter()
+                .map(|id| id.0)
+                .collect();
+            ids.sort();
+            ids
+        });
+        let (left, right) = (ids[0], ids[1]);
+        let left_area = cx
+            .debug_bounds(leak(format!("list-area-{left}")))
+            .expect("왼쪽 목록");
+        let right_area = cx
+            .debug_bounds(leak(format!("list-area-{right}")))
+            .expect("오른쪽 목록");
+        right_click(
+            cx,
+            gpui::point(left_area.right() - px(20.0), left_area.bottom() - px(300.0)),
+        );
+        assert!(menu_open(cx));
+        let menu = cx.debug_bounds("shell-menu").expect("메뉴");
+        let over = gpui::point(
+            (menu.right() - px(8.0)).max(right_area.origin.x + px(4.0)),
+            menu.origin.y + px(40.0),
+        );
+        assert!(right_area.contains(&over) && menu.contains(&over));
+        cx.simulate_event(gpui::MouseDownEvent {
+            button: MouseButton::Left,
+            position: over,
+            modifiers: Modifiers::none(),
+            click_count: 1,
+            first_mouse: false,
+        });
+        cx.run_until_parked();
+        assert_eq!(
+            view.update(cx, |this, _| this.app.view_mut().active().0),
+            left,
+            "메뉴 위의 누름이 아래 패널을 활성으로 만들었다"
+        );
+        assert!(menu_open(cx));
     }
 }

@@ -245,6 +245,13 @@ impl ThumbImages {
     }
 }
 
+pub fn gdi_image(width: i32, height: i32, bgra: Vec<u8>) -> Option<Arc<RenderImage>> {
+    if width <= 0 || height <= 0 {
+        return None;
+    }
+    render_image(width as u32, height as u32, straight_bgra(bgra))
+}
+
 fn render_image(width: u32, height: u32, bgra: Vec<u8>) -> Option<Arc<RenderImage>> {
     let buffer = image::RgbaImage::from_raw(width, height, bgra)?;
     Some(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))

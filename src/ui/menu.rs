@@ -8,6 +8,7 @@
 //! 실행은 `ui::app`이 한다(패널·워크스페이스 소유자가 거기이기 때문).
 use crate::app::layout::{PanelId, SplitDir, SplitPlace};
 use crate::remote::types::SiteId;
+use crate::ui::geom::Point;
 
 // ── 열 메뉴 시각 토큰 (원본 `FileExplorer-FTP.dc.html:337-342`) ──
 
@@ -440,10 +441,68 @@ pub fn shortcut_command(
         .map(|(_, _, command)| command)
 }
 
+pub(crate) fn clamp_menu_pos(screen: (f32, f32), at: Point, size: (f32, f32)) -> Point {
+    Point::new(
+        at.x.min(screen.0 - size.0).max(0.0),
+        at.y.min(screen.1 - size.1).max(0.0),
+    )
+}
+
+pub(crate) fn submenu_pos(
+    screen: (f32, f32),
+    parent_x: (f32, f32),
+    top: f32,
+    size: (f32, f32),
+) -> Point {
+    let (left, right) = parent_x;
+    let x = if right + size.0 > screen.0 && left - size.0 >= 0.0 {
+        left - size.0
+    } else {
+        right
+    };
+    clamp_menu_pos(screen, Point::new(x, top), size)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::ui::geom::{Key, Modifiers};
+
+    #[test]
+    fn 가장자리에서_연_메뉴는_화면_안으로_당겨진다() {
+        let screen = (1200.0, 800.0);
+        let size = (200.0, 240.0);
+        assert_eq!(
+            clamp_menu_pos(screen, Point::new(100.0, 100.0), size),
+            Point::new(100.0, 100.0)
+        );
+        assert_eq!(
+            clamp_menu_pos(screen, Point::new(1150.0, 780.0), size),
+            Point::new(1000.0, 560.0)
+        );
+        assert_eq!(
+            clamp_menu_pos(screen, Point::new(600.0, 400.0), (2000.0, 2000.0)),
+            Point::new(0.0, 0.0),
+            "화면보다 큰 메뉴는 왼쪽 위를 맞춘다 — 아래가 잘려도 첫 줄은 보인다"
+        );
+    }
+
+    #[test]
+    fn 오른쪽이_넘치면_하위_메뉴는_부모_왼쪽에_선다() {
+        let screen = (1200.0, 800.0);
+        let sub = (250.0, 200.0);
+        assert_eq!(
+            submenu_pos(screen, (100.0, 400.0), 300.0, sub),
+            Point::new(400.0, 300.0)
+        );
+        let at = submenu_pos(screen, (900.0, 1200.0), 300.0, sub);
+        assert_eq!(at, Point::new(650.0, 300.0));
+        assert_eq!(
+            submenu_pos(screen, (100.0, 1100.0), 700.0, sub),
+            Point::new(950.0, 600.0),
+            "양쪽 다 자리가 없으면 화면 안으로 당긴다"
+        );
+    }
 
     #[test]
     fn 키_조합은_표의_명령으로_바뀐다() {

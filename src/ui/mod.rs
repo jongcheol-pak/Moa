@@ -44,7 +44,6 @@ pub mod repaint;
 pub mod session;
 #[allow(dead_code)]
 pub mod settings_dialog;
-#[allow(dead_code)]
 pub mod shell_context_menu;
 pub mod shell_host;
 pub mod sidebar;

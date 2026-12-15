@@ -36,6 +36,14 @@ pub enum ListEvent {
     Click(usize, crate::ui::geom::Modifiers),
     Open(usize),
     ClearSelection,
+    Context(Option<usize>, crate::ui::geom::Point),
+}
+
+pub fn secondary_point(event: &gpui::ClickEvent) -> Option<crate::ui::geom::Point> {
+    event.is_secondary().then(|| {
+        let at = event.position();
+        crate::ui::geom::Point::new(f32::from(at.x), f32::from(at.y))
+    })
 }
 
 pub type OnList = Rc<dyn Fn(ListEvent, &mut Window, &mut App)>;
@@ -80,18 +88,26 @@ fn clickable(
     index: usize,
     on: OnList,
 ) -> gpui::Stateful<gpui::Div> {
-    element.on_click(move |event, window, cx| {
-        cx.stop_propagation();
-        if event.click_count() >= 2 {
-            on(ListEvent::Open(index), window, cx);
-        } else {
-            on(
-                ListEvent::Click(index, modifiers(event.modifiers())),
-                window,
-                cx,
-            );
-        }
-    })
+    let context = on.clone();
+    element
+        .on_aux_click(move |event, window, cx| {
+            if let Some(at) = secondary_point(event) {
+                cx.stop_propagation();
+                context(ListEvent::Context(Some(index), at), window, cx);
+            }
+        })
+        .on_click(move |event, window, cx| {
+            cx.stop_propagation();
+            if event.click_count() >= 2 {
+                on(ListEvent::Open(index), window, cx);
+            } else {
+                on(
+                    ListEvent::Click(index, modifiers(event.modifiers())),
+                    window,
+                    cx,
+                );
+            }
+        })
 }
 
 /// 자세히 보기 머리글 (FR-4) — 열 이름을 누르면 그 열로 정렬한다

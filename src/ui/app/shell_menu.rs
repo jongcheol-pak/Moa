@@ -558,6 +558,7 @@ fn should_close(just_opened: bool, clicked_outside: bool, escape: bool) -> bool 
 /// - 프레임 N+2 — 띄운다. 이때 화면에 올라가 있는 것이 N+1(메뉴 없는 화면)이다
 ///
 /// **1이면 부족하다** — 그때 표시돼 있는 것은 메뉴가 그려진 N이라 증상이 그대로다
+#[allow(dead_code)]
 const SHOW_MORE_SKIP_FRAMES: u8 = 2;
 
 /// 펼치라는 신호가 가리키는 하위 메뉴 — [`already_expanded`]의 입력 (FR-8 재개정)
@@ -768,6 +769,442 @@ fn hidden_verb(verb: &str) -> bool {
         .iter()
         .chain(HIDDEN_VERBS.iter())
         .any(|known| known.eq_ignore_ascii_case(verb))
+}
+
+pub(super) struct OpenShellMenu {
+    ticket: u64,
+    shell: ShellState,
+    requested_at: std::time::Instant,
+    submenu_loading: bool,
+    app_rows: Vec<(shell_context_menu::AppMenuItem, bool)>,
+    background: bool,
+    rows: Vec<shell_context_menu::ShellMenuRow>,
+    extensions: Vec<(crate::fs::shell_menu::ShellMenuItem, usize)>,
+    extractions: Vec<crate::fs::shell_menu::ShellMenuItem>,
+    compressions: Vec<crate::fs::shell_menu::ShellMenuItem>,
+    icons: shell_context_menu::MenuIcons,
+    submenu: Option<OpenSubmenu>,
+    submenu_icons: shell_context_menu::MenuIcons,
+    submenu_top: f32,
+    pos: crate::ui::geom::Point,
+    folder: std::path::PathBuf,
+    targets: Vec<(std::path::PathBuf, bool)>,
+    uploads: Vec<super::UploadTarget>,
+    favorite: Option<std::path::PathBuf>,
+    new_tab: Option<std::path::PathBuf>,
+    state: shell_context_menu::MenuState,
+    just_opened: bool,
+}
+
+pub(crate) enum SubmenuView<'a> {
+    Items {
+        zip_row: bool,
+        items: &'a [crate::fs::shell_menu::ShellMenuItem],
+        icons: &'a shell_context_menu::MenuIcons,
+    },
+    Upload(Vec<&'a str>),
+}
+
+pub(crate) struct MenuView<'a> {
+    pub rows: &'a [shell_context_menu::ShellMenuRow],
+    pub icons: &'a shell_context_menu::MenuIcons,
+    pub state: shell_context_menu::MenuState,
+    pub pos: crate::ui::geom::Point,
+    pub submenu: Option<SubmenuView<'a>>,
+    pub submenu_top: f32,
+}
+
+impl OpenShellMenu {
+    fn fill(
+        &mut self,
+        items: Vec<crate::fs::shell_menu::ShellMenuItem>,
+        verbs: Vec<Option<String>>,
+    ) {
+        let verb_of = |id: u32| {
+            items
+                .iter()
+                .position(|item| !item.separator && item.id == id)
+                .and_then(|index| verbs.get(index).cloned().flatten())
+        };
+        let arranged = arrange(
+            &items,
+            verb_of,
+            self.background,
+            &self.app_rows,
+            !self.uploads.is_empty(),
+        );
+        self.icons = shell_context_menu::MenuIcons::build(&items);
+        self.rows = arranged.rows;
+        self.extensions = arranged.extensions;
+        self.compressions = arranged.compressions;
+        self.extractions = arranged.extractions;
+        self.shell = ShellState::Ready;
+        self.submenu = settle_submenu(self.submenu.take());
+    }
+
+    fn fail(&mut self) {
+        self.rows = without_loading(std::mem::take(&mut self.rows));
+        self.shell = ShellState::Failed;
+    }
+
+    fn view(&self) -> MenuView<'_> {
+        let submenu = match &self.submenu {
+            Some(OpenSubmenu::Upload(labels)) => Some(SubmenuView::Upload(
+                labels.iter().map(String::as_str).collect(),
+            )),
+            Some(open) => open.rows().map(|items| SubmenuView::Items {
+                zip_row: matches!(
+                    open,
+                    OpenSubmenu::Virtual(shell_context_menu::VirtualSubmenu::Compress, _)
+                ),
+                items,
+                icons: &self.submenu_icons,
+            }),
+            None => None,
+        };
+        MenuView {
+            rows: &self.rows,
+            icons: &self.icons,
+            state: self.state,
+            pos: self.pos,
+            submenu,
+            submenu_top: self.submenu_top,
+        }
+    }
+}
+
+impl super::ExplorerApp {
+    pub(crate) fn shell_menu(&self) -> Option<MenuView<'_>> {
+        self.shell_menu.as_ref().map(OpenShellMenu::view)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_menu_worker(
+        &mut self,
+        worker: Option<crate::fs::shell_menu_worker::ShellMenuWorker>,
+    ) {
+        self.menu_worker = worker;
+    }
+
+    pub(crate) fn open_shell_menu(&mut self, request: crate::ui::panel::MenuRequest) {
+        let Some(worker) = self.menu_worker.as_ref() else {
+            return;
+        };
+        self.menu_ticket = self.menu_ticket.wrapping_add(1);
+        let ticket = self.menu_ticket;
+        let paths: Vec<std::path::PathBuf> = request
+            .targets
+            .iter()
+            .map(|(path, _)| path.clone())
+            .collect();
+        worker.open(ticket, request.folder.clone(), paths);
+        let background = request.targets.is_empty();
+        let favorites = &self.favorites;
+        let favorite = favorite_target(&request.folder, &request.targets, |path| {
+            favorites.contains(path)
+        })
+        .map(std::path::Path::to_path_buf);
+        let new_tab = new_tab_target(&request.targets).map(std::path::Path::to_path_buf);
+        let paste_enabled = crate::fs::clipboard::take().is_some();
+        let mut app_rows = vec![
+            (
+                shell_context_menu::AppMenuItem::AddFavorite,
+                favorite.is_some(),
+            ),
+            (shell_context_menu::AppMenuItem::Paste, paste_enabled),
+        ];
+        if new_tab.is_some() {
+            app_rows.push((shell_context_menu::AppMenuItem::OpenInNewTab, true));
+        }
+        app_rows.extend(bulk_rename_row(request.targets.len()));
+        let uploads = if background {
+            Vec::new()
+        } else {
+            self.upload_menu_targets()
+        };
+        let arranged = arrange(&[], |_| None, background, &app_rows, !uploads.is_empty());
+        self.shell_menu = Some(OpenShellMenu {
+            ticket,
+            shell: ShellState::Loading,
+            requested_at: std::time::Instant::now(),
+            submenu_loading: false,
+            app_rows,
+            background,
+            uploads,
+            rows: skeleton_rows(arranged.rows),
+            extensions: arranged.extensions,
+            compressions: arranged.compressions,
+            extractions: arranged.extractions,
+            icons: shell_context_menu::MenuIcons::default(),
+            submenu: None,
+            submenu_icons: shell_context_menu::MenuIcons::default(),
+            submenu_top: request.pos.y,
+            pos: request.pos,
+            folder: request.folder,
+            new_tab,
+            state: shell_context_menu::MenuState {
+                selected: request.targets.len(),
+                can_rename: true,
+            },
+            targets: request.targets,
+            favorite,
+            just_opened: true,
+        });
+    }
+
+    pub(super) fn pump_shell_menu(&mut self, repaint: &crate::ui::repaint::Repaint) {
+        let viewing = self
+            .views
+            .get(&self.workspaces.active().id)
+            .and_then(|view| view.active_dir());
+        if let Some(open) = self.shell_menu.as_ref()
+            && viewing.is_some_and(|dir| dir != open.folder)
+        {
+            self.close_shell_menu();
+        }
+        let Some(worker) = self.menu_worker.as_ref() else {
+            return;
+        };
+        while let Some(response) = worker.try_recv() {
+            let Some(open) = self.shell_menu.as_mut() else {
+                continue;
+            };
+            if matches!(
+                response,
+                crate::fs::shell_menu_worker::Response::Expanded { .. }
+            ) {
+                if let Some(items) = accept_expanded(open.ticket, open.submenu.as_ref(), response)
+                    && let Some(OpenSubmenu::Shell(handle, _)) = open.submenu.take()
+                {
+                    open.submenu_icons = shell_context_menu::MenuIcons::build(&items);
+                    open.submenu = Some(OpenSubmenu::Shell(handle, items));
+                    open.submenu_loading = false;
+                }
+                continue;
+            }
+            match accept_opened(open.ticket, open.shell, response) {
+                Arrival::Fill { items, verbs } => open.fill(items, verbs),
+                Arrival::Fail => open.fail(),
+                Arrival::Ignore => {}
+            }
+        }
+        let Some(open) = self.shell_menu.as_mut() else {
+            return;
+        };
+        if open.shell == ShellState::Loading && loading_expired(open.requested_at.elapsed()) {
+            open.fail();
+        }
+        open.submenu_loading = submenu_still_loading(open.submenu_loading, open.submenu.as_ref());
+        if open.shell == ShellState::Loading || open.submenu_loading {
+            repaint.request_after(std::time::Duration::from_millis(30));
+        }
+    }
+
+    pub(crate) fn close_shell_menu(&mut self) {
+        if let Some(open) = self.shell_menu.take()
+            && let Some(worker) = self.menu_worker.as_ref()
+        {
+            worker.close(open.ticket);
+        }
+    }
+
+    pub(crate) fn shell_menu_frame(
+        &mut self,
+        picked: Option<(shell_context_menu::ShellMenuPick, Option<f32>)>,
+        clicked_outside: bool,
+        escape: bool,
+        pointer_in_submenu: bool,
+        repaint: &crate::ui::repaint::Repaint,
+    ) {
+        let Some(open) = self.shell_menu.as_mut() else {
+            return;
+        };
+        let just_opened = std::mem::take(&mut open.just_opened);
+        let row_top = picked.as_ref().and_then(|(_, top)| *top);
+        match resolve_frame(
+            picked.map(|(pick, _)| pick),
+            should_close(just_opened, clicked_outside, escape),
+            pointer_in_submenu,
+        ) {
+            FrameOutcome::Close => self.close_shell_menu(),
+            FrameOutcome::Apply(pick) => self.apply_shell_menu_pick(pick, row_top, repaint),
+            FrameOutcome::Nothing => {}
+        }
+    }
+
+    pub(crate) fn settle_shell_menu_open(&mut self) {
+        if let Some(open) = self.shell_menu.as_mut() {
+            open.just_opened = false;
+        }
+    }
+
+    fn apply_shell_menu_pick(
+        &mut self,
+        pick: shell_context_menu::ShellMenuPick,
+        row_top: Option<f32>,
+        repaint: &crate::ui::repaint::Repaint,
+    ) {
+        use shell_context_menu::ShellMenuPick as Pick;
+        let closes = !matches!(
+            pick,
+            Pick::Expand(_) | Pick::ExpandVirtual(_) | Pick::CollapseSubmenu | Pick::Command(_)
+        );
+        if closes
+            && let (Some(open), Some(worker)) =
+                (self.shell_menu.as_ref(), self.menu_worker.as_ref())
+        {
+            worker.close(open.ticket);
+        }
+        let Some(open) = self.shell_menu.as_mut() else {
+            return;
+        };
+        open.submenu_top = submenu_anchor(open.submenu_top, &pick, row_top);
+        match pick {
+            Pick::Expand(handle) => {
+                if already_expanded(open.submenu.as_ref(), ExpandTarget::Shell(handle)) {
+                    return;
+                }
+                if let Some(worker) = self.menu_worker.as_ref() {
+                    worker.expand(open.ticket, handle);
+                }
+                open.submenu = Some(OpenSubmenu::Shell(
+                    handle,
+                    vec![shell_context_menu::loading_submenu_item()],
+                ));
+                open.submenu_icons = shell_context_menu::MenuIcons::default();
+                open.submenu_loading = true;
+            }
+            Pick::CollapseSubmenu => open.submenu = None,
+            Pick::ExpandVirtual(kind) => {
+                if already_expanded(open.submenu.as_ref(), ExpandTarget::Virtual(kind)) {
+                    return;
+                }
+                let (rows, icons) = match kind {
+                    shell_context_menu::VirtualSubmenu::Extensions => {
+                        let (rows, origins): (Vec<_>, Vec<_>) =
+                            open.extensions.iter().cloned().unzip();
+                        let icons = open.icons.subset(&origins);
+                        (rows, icons)
+                    }
+                    shell_context_menu::VirtualSubmenu::Compress => {
+                        let rows = open.compressions.clone();
+                        let icons = shell_context_menu::MenuIcons::build(&rows);
+                        (rows, icons)
+                    }
+                    shell_context_menu::VirtualSubmenu::Extract => {
+                        let rows = open.extractions.clone();
+                        let icons = shell_context_menu::MenuIcons::build(&rows);
+                        (rows, icons)
+                    }
+                    shell_context_menu::VirtualSubmenu::Upload => {
+                        open.submenu = Some(OpenSubmenu::Upload(
+                            open.uploads.iter().map(|t| t.label.clone()).collect(),
+                        ));
+                        return;
+                    }
+                };
+                open.submenu = Some(OpenSubmenu::Virtual(kind, rows));
+                open.submenu_icons = icons;
+            }
+            Pick::UploadTo(index) => {
+                let Some(open) = self.shell_menu.take() else {
+                    return;
+                };
+                if let Some(drop) = upload_drop_outcome(open.uploads.get(index), &open.targets) {
+                    self.start_transfer(drop);
+                }
+            }
+            Pick::CompressZip => {
+                let Some(open) = self.shell_menu.take() else {
+                    return;
+                };
+                let paths: Vec<std::path::PathBuf> =
+                    open.targets.into_iter().map(|(path, _)| path).collect();
+                crate::fs::zip_shell::compress_to_zip(&paths);
+            }
+            Pick::App(item) => {
+                let Some(open) = self.shell_menu.take() else {
+                    return;
+                };
+                self.apply_app_menu_item(item, &open, repaint);
+            }
+            Pick::Command(id) => {
+                let Some(open) = self.shell_menu.take() else {
+                    return;
+                };
+                if let Some(worker) = self.menu_worker.as_ref() {
+                    worker.invoke(open.ticket, id);
+                }
+            }
+            Pick::ShowMore => self.shell_menu = None,
+            Pick::Action(action) => {
+                let Some(open) = self.shell_menu.take() else {
+                    return;
+                };
+                self.apply_menu_action(action, &open);
+            }
+        }
+    }
+
+    fn apply_menu_action(&mut self, action: shell_context_menu::MenuAction, open: &OpenShellMenu) {
+        use shell_context_menu::MenuAction;
+        let paths: Vec<std::path::PathBuf> =
+            open.targets.iter().map(|(path, _)| path.clone()).collect();
+        match action {
+            MenuAction::Copy => {
+                if crate::fs::clipboard::put(&paths, false) {
+                    self.clear_cut_marks();
+                }
+            }
+            MenuAction::Cut => {
+                if crate::fs::clipboard::put(&paths, true) {
+                    self.set_cut_marks(&paths);
+                }
+            }
+            MenuAction::Delete => {
+                crate::fs::file_op::delete_items(
+                    paths,
+                    false,
+                    self.owner_hwnd(),
+                    self.file_op_tx.clone(),
+                    self.repaint.clone(),
+                );
+            }
+            MenuAction::Rename => {
+                if let Some(panel) = self.command_panel_mut(None) {
+                    panel.begin_rename_selected();
+                }
+            }
+        }
+    }
+
+    fn apply_app_menu_item(
+        &mut self,
+        item: shell_context_menu::AppMenuItem,
+        open: &OpenShellMenu,
+        repaint: &crate::ui::repaint::Repaint,
+    ) {
+        match item {
+            shell_context_menu::AppMenuItem::AddFavorite => {
+                if let Some(action) = favorite_action_for(item, open.favorite.as_deref()) {
+                    self.favorites.apply(action);
+                }
+            }
+            shell_context_menu::AppMenuItem::Paste => self.clipboard_paste(None),
+            shell_context_menu::AppMenuItem::BulkRename => {
+                if let Some(panel) = self.command_panel_mut(None) {
+                    panel.begin_rename_selected();
+                }
+            }
+            shell_context_menu::AppMenuItem::OpenInNewTab => {
+                if let Some(path) = open.new_tab.clone()
+                    && let Some(panel) = self.command_panel_mut(None)
+                {
+                    panel.open_local_tab(path, repaint);
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -2112,6 +2549,59 @@ mod tests {
         let 손잡이 = crate::fs::shell_menu::SubmenuHandle::for_test(7, 3);
         let 펼침 = OpenSubmenu::Shell(손잡이, vec![shell_context_menu::loading_submenu_item()]);
         assert!(already_expanded(Some(&펼침), ExpandTarget::Shell(손잡이)));
+    }
+
+    #[test]
+    fn 열기_응답은_번호가_같을_때만_받는다() {
+        use crate::fs::shell_menu_worker::Response;
+        let opened = |ticket| Response::Opened {
+            ticket,
+            items: vec![줄(1, "열기")],
+            verbs: vec![Some("open".into())],
+        };
+        assert_eq!(
+            accept_opened(2, ShellState::Loading, opened(1)),
+            Arrival::Ignore
+        );
+        assert_eq!(
+            accept_opened(1, ShellState::Loading, opened(1)),
+            Arrival::Fill {
+                items: vec![줄(1, "열기")],
+                verbs: vec![Some("open".into())],
+            }
+        );
+        assert_eq!(
+            accept_opened(1, ShellState::Loading, Response::OpenFailed { ticket: 1 }),
+            Arrival::Fail
+        );
+        assert!(matches!(
+            accept_opened(1, ShellState::Failed, opened(1)),
+            Arrival::Fill { .. }
+        ));
+        assert_eq!(
+            accept_opened(1, ShellState::Ready, opened(1)),
+            Arrival::Ignore
+        );
+    }
+
+    #[test]
+    fn 펼치기_응답은_지금_펼친_손잡이일_때만_받는다() {
+        use crate::fs::shell_menu_worker::Response;
+        let 손잡이 = crate::fs::shell_menu::SubmenuHandle::for_test(7, 3);
+        let 다른것 = crate::fs::shell_menu::SubmenuHandle::for_test(8, 4);
+        let 펼침 = OpenSubmenu::Shell(손잡이, vec![shell_context_menu::loading_submenu_item()]);
+        let expanded = |ticket, handle| Response::Expanded {
+            ticket,
+            handle,
+            items: vec![줄(5, "텍스트 문서")],
+        };
+        assert_eq!(
+            accept_expanded(1, Some(&펼침), expanded(1, 손잡이)),
+            Some(vec![줄(5, "텍스트 문서")])
+        );
+        assert_eq!(accept_expanded(1, Some(&펼침), expanded(2, 손잡이)), None);
+        assert_eq!(accept_expanded(1, Some(&펼침), expanded(1, 다른것)), None);
+        assert_eq!(accept_expanded(1, None, expanded(1, 손잡이)), None);
     }
 
     #[test]

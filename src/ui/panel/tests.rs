@@ -2463,6 +2463,17 @@ fn zip_탭_새로_고침은_zip을_다시_읽는다() {
 }
 
 #[test]
+fn zip_탭에서_우클릭은_메뉴를_세우지_않는다() {
+    let (mut panel, dir, _archive, ctx, ..) = entered_zip("context");
+    for index in [None, Some(1)] {
+        let request = panel.context_menu(index, crate::ui::geom::Point::default(), &ctx);
+        assert!(request.is_none(), "셸 메뉴를 청했다");
+        assert!(panel.remote_menu_at.is_none(), "원격 메뉴 자리를 세웠다");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn zip_탭에서_새_폴더는_만들지_않는다() {
     let (mut panel, dir, _archive, ctx, ..) = entered_zip("new_folder");
     panel.new_folder(&ctx);

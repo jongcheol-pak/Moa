@@ -2334,6 +2334,18 @@ impl PanelState {
         let _ = self.handle_list_action(FileListAction::Open(index), repaint);
     }
 
+    pub(crate) fn context_menu(
+        &mut self,
+        index: Option<usize>,
+        pos: Point,
+        repaint: &Repaint,
+    ) -> Option<MenuRequest> {
+        if let Some(index) = index {
+            self.list.context_row(index);
+        }
+        self.handle_list_action(FileListAction::Context { index, pos }, repaint)
+    }
+
     pub(crate) fn address_view(&self) -> AddressView {
         let tab = self.tabs.active();
         let (target, can_back, can_forward) = match &tab.source {

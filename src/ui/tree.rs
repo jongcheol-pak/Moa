@@ -72,17 +72,6 @@ pub struct TreeOutcome {
     pub favorite: Option<FavoriteAction>,
 }
 
-/// 트리 우클릭 메뉴가 다루는 줄 — 어디서 열렸는지에 따라 메뉴 항목이 갈린다
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[allow(dead_code)]
-enum MenuTarget {
-    /// 드라이브·하위 폴더 줄 — `즐겨찾기`가 뜬다(이미 담긴 폴더면 비활성)
-    Node(PathBuf),
-    /// 즐겨찾기 줄 — `해제`가 뜬다. 여기에 `즐겨찾기`를 함께 두지 않는 이유는
-    /// 이미 담겨 있다는 것이 그 자리 자체로 자명하기 때문이다
-    Favorite(PathBuf),
-}
-
 /// 노드의 하위 폴더 상태. 열거 실패(접근 거부·삭제)도 빈 `Loaded`로 수렴한다 —
 /// 트리에서 사용자에게 알릴 것이 없고, 화살표만 사라지면 충분하다
 enum Node {
@@ -104,18 +93,6 @@ pub struct FolderTreeView {
     selected: Option<TreeChoice>,
     tx: Sender<(PathBuf, Vec<PathBuf>)>,
     rx: Receiver<(PathBuf, Vec<PathBuf>)>,
-    /// 우클릭 메뉴가 열린 자리와 그 대상 — `None`이면 닫혀 있다 (FR-56).
-    ///
-    /// **트리를 감출 때 패널이 `close_menu`로 비운다** — 트리가 그려지지 않는 프레임에는
-    /// 이 안의 어떤 코드도 돌지 않아 스스로 닫을 수 없기 때문이다
-    menu_at: Option<(crate::ui::geom::Point, MenuTarget)>,
-    /// 메뉴를 **이번 프레임에 막 열었는가** — 그 프레임의 닫기 판정을 건너뛰는 데 쓴다.
-    ///
-    /// 메뉴는 우클릭을 받은 **그 프레임에** 그려지는데 그 프레임의 `any_click()`은 방금 그
-    /// 우클릭이다. 그대로 판정하면 **자기를 연 클릭을 바깥 클릭으로 세어** 열리자마자 닫힌다
-    /// (2026-08-17 사용자 보고 — 화면 가장자리라 메뉴가 안으로 당겨져 클릭 자리를 품지 못할 때 드러났다).
-    /// 원격 목록 메뉴가 멀쩡한 것은 그쪽이 그리기가 끝난 뒤 자리를 세워 **다음 프레임부터** 그리기 때문이다
-    menu_opened_this_frame: bool,
     /// 숨김 속성 폴더를 보일지 (FR-13) — 목록과 같은 값을 받는다.
     ///
     /// 트리만 따로 두면 같은 창에서 목록의 숨긴 폴더는 사라지는데 트리에는 남아,
@@ -140,8 +117,6 @@ impl FolderTreeView {
             expanded: std::collections::HashSet::new(),
             nodes: HashMap::new(),
             selected: None,
-            menu_at: None,
-            menu_opened_this_frame: false,
             tx,
             rx,
             show_hidden: true,
@@ -162,15 +137,6 @@ impl FolderTreeView {
         self.show_system = show_system;
         self.nodes.clear();
         true
-    }
-
-    /// 우클릭 메뉴를 닫는다 — **트리를 감출 때 패널이 부른다**.
-    ///
-    /// 트리가 그려지지 않는 프레임에는 `show`가 통째로 건너뛰어져 스스로 닫을 수 없다.
-    /// 비우지 않으면 트리를 다시 켤 때 옛 메뉴가 그대로 떠 있다
-    pub fn close_menu(&mut self) {
-        self.menu_at = None;
-        self.menu_opened_this_frame = false;
     }
 
     pub(crate) fn toggle_local(&mut self, path: &Path, wake: crate::fs::file_op::Wake) {

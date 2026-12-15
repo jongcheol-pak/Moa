@@ -3,6 +3,7 @@ use gpui::{
     AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderImage,
     SharedString, StatefulInteractiveElement, Styled, Window, div, img, prelude::FluentBuilder, px,
 };
+use gpui_component::menu::ContextMenuExt;
 use gpui_component::{ActiveTheme, Icon, IconName, Sizable};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -25,6 +26,14 @@ pub struct TreeRow {
     pub expanded: bool,
     pub chosen: bool,
     pub kind: TreeRowKind,
+    pub menu: TreeMenu,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TreeMenu {
+    None,
+    Add { enabled: bool },
+    Remove,
 }
 
 /// 줄이 즐겨찾기인지 드라이브(와 그 하위)인지 — 제목·구분선·흐림·배지가 여기서 갈린다
@@ -39,6 +48,7 @@ pub enum TreeRowKind {
 pub enum TreeEvent {
     Toggle(PathBuf),
     Choose(PathBuf),
+    Favorite(crate::app::favorites::FavoriteAction),
 }
 
 pub type OnTree = Rc<dyn Fn(TreeEvent, &mut Window, &mut App)>;
@@ -100,6 +110,9 @@ fn tree_row(panel: u32, index: usize, row: TreeRow, on: &OnTree, cx: &App) -> An
     let choose = on.clone();
     let toggle_path = row.path.clone();
     let choose_path = row.path.clone();
+    let menu = row.menu;
+    let menu_path = row.path.clone();
+    let favorite = on.clone();
     let missing = matches!(row.kind, TreeRowKind::Favorite { missing: true });
     let offline = matches!(row.kind, TreeRowKind::Drive { offline: true });
     let icon = match row.icon {
@@ -121,7 +134,7 @@ fn tree_row(panel: u32, index: usize, row: TreeRow, on: &OnTree, cx: &App) -> An
             .text_color(gpui::white())
             .child(Icon::new(IconName::Close).size(px(BADGE_PX * 0.8)))
     });
-    div()
+    let line = div()
         .id(ElementId::Name(format!("tree-{panel}-{index}").into()))
         .debug_selector(move || format!("tree-row-{index}"))
         .h(px(ROW_HEIGHT))
@@ -177,6 +190,32 @@ fn tree_row(panel: u32, index: usize, row: TreeRow, on: &OnTree, cx: &App) -> An
                     label.debug_selector(move || format!("tree-missing-{index}"))
                 })
                 .child(row.label),
-        )
-        .into_any_element()
+        );
+    let (selector, label, enabled, action) = match menu {
+        TreeMenu::None => return line.into_any_element(),
+        TreeMenu::Add { enabled } => (
+            "tree-menu-add",
+            crate::i18n::tree_favorite_add(),
+            enabled,
+            crate::app::favorites::FavoriteAction::Add(menu_path),
+        ),
+        TreeMenu::Remove => (
+            "tree-menu-remove",
+            crate::i18n::tree_favorite_remove(),
+            true,
+            crate::app::favorites::FavoriteAction::Remove(menu_path),
+        ),
+    };
+    line.context_menu(move |menu, _, _| {
+        let favorite = favorite.clone();
+        let action = action.clone();
+        menu.item(crate::ui::view::popup::menu_item(
+            selector.into(),
+            label,
+            "",
+            enabled,
+            move |_, window, cx| favorite(TreeEvent::Favorite(action.clone()), window, cx),
+        ))
+    })
+    .into_any_element()
 }
