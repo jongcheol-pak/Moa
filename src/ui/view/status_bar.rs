@@ -18,7 +18,6 @@ pub enum StatusEvent {
 
 pub type OnStatus = Rc<dyn Fn(StatusEvent, &mut Window, &mut App)>;
 
-/// 패널 상태 줄 — 트리 토글·보기 팝업·알림 문구, 오른쪽 끝에 항목 수
 pub struct StatusLine {
     pub tree_on: bool,
     pub tree_tip: &'static str,

@@ -2457,13 +2457,17 @@ mod tests {
             let active = view.active();
             (active, view.panel(active).map(|panel| panel.view_mode()))
         });
+        assert!(current.is_some(), "활성 패널을 찾지 못했다");
         click(cx, leak(format!("view-mode-{}", active.0)));
+        let mut checked_rows = 0;
         for mode in ViewMode::ALL {
             let row = leak(format!("view-mode-item-{}", mode.as_key()));
             assert!(cx.debug_bounds(row).is_some(), "팝업에 {row} 행이 없다");
             let checked = cx.debug_bounds(leak(format!("{row}-checked"))).is_some();
             assert_eq!(checked, Some(mode) == current, "{row} 의 표시가 틀렸다");
+            checked_rows += usize::from(checked);
         }
+        assert_eq!(checked_rows, 1, "체크된 행이 하나가 아니다");
     }
 
     #[gpui::test]
