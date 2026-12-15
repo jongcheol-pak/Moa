@@ -858,7 +858,6 @@ mod tests {
     #[test]
     fn 무수식_키는_정해진_것뿐이다() {
         // 수식 키 없이 받는 키는 이 목록뿐이다 (FR-12·FR-77). 글자 키를 여기 더하면
-        // 이름 편집 중 텍스트 입력을 가로챈다 — 화살표·`F2`·`Delete`는 글자가 아니다
         let 무수식: Vec<crate::ui::geom::Key> = shortcut_table()
             .into_iter()
             .filter(|(modifiers, ..)| *modifiers == crate::ui::geom::Modifiers::NONE)

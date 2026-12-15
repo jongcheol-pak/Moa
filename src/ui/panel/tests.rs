@@ -2061,7 +2061,6 @@ fn 로컬_탭의_local_dir은_그_폴더다() {
 
 #[test]
 fn 썸네일을_기다리는_동안은_스스로_깨어난다() {
-    // 썸네일 워커는 `fs` 계층이라 UI를 모른다 — 결과가 채널에 들어와도 앱은 알 수 없다.
     // 이 신호가 없으면 사진이 사용자가 마우스를 움직일 때까지 안 나타난다(F-8 실측)
     let mut panel = PanelState::new(std::path::PathBuf::from(r"C:\Users"));
     panel.thumbs.request(

@@ -167,7 +167,6 @@ impl WorkspaceView {
         &self.layout
     }
 
-    /// 스플리터 끌기 (FR-1) — 최소 패널 크기 클램프는 `set_ratio`가 축 길이로 한다
     pub(crate) fn set_ratio(&mut self, path: crate::app::layout::NodePath, ratio: f32, axis: i32) {
         let _ = self.layout.set_ratio(path, ratio, axis);
     }
@@ -889,7 +888,7 @@ impl ExplorerApp {
         &self.window
     }
 
-    /// 창이 옮겨지거나 크기가 바뀌었을 때 — 최대화가 아닐 때만 일반 크기를 갱신한다
+    /// 창이 옮겨지거나 크기가 바뀌었을 때 — 최대화가 아닐 때만 일반 크기를 갱신하고, 창을 숨긴 동안은 아무것도 적지 않는다
     pub fn observe_window(
         &mut self,
         rect: Option<crate::ui::window_start::StartRect>,
@@ -2175,7 +2174,6 @@ impl ExplorerApp {
                 self.saver.save(session);
             }
         }
-        // 아직 적지 못한 변화가 있으면 화면을 깨워 둔다 — GPUI는 할 일이 없으면 프레임을
         // 그리지 않아, 그러지 않으면 마지막 변화가 다음 조작 때까지 파일에 닿지 못한다
         if self.autosave.pending() {
             repaint.request_after(std::time::Duration::from_secs_f64(autosave::QUIET_SECS));

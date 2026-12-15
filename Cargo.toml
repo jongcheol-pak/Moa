@@ -83,8 +83,6 @@ raw-window-handle = "0.6"
 # CPU에서 줄인 뒤** 텍스처로 올린다. GPU 선형 필터는 인접 네 텍셀만 보므로 크게 줄이면
 # 가장자리가 자글거린다. 생성기(`examples/gen_app_icon.rs`)도 같은 크레이트를 쓴다.
 #
-# gpui-pre 가 이것을 링크하지만 전이 의존에 기대면 상위가 그것을 끊는 순간 조용히 깨진다.
-# 그래서 명시로 올린다.
 image = { version = "0.25", default-features = false, features = ["png"] }
 # 일괄 이름 바꾸기의 정규식 방식 (FR-73 — `app::bulk_rename`). suppaftp → lazy-regex 가 이미 같은
 # 판을 링크하고 있어(`cargo tree -i regex`) 패키지 집합은 그대로다 — 전이 의존에 기대지 않으려고

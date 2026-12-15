@@ -1,7 +1,4 @@
-//! 자유 분할 레이아웃 — 분할 트리를 화면에 배치하고 스플리터를 드래그한다 (FR-1·FR-2).
-//!
-//! 배치 계산은 `app::layout::LayoutTree`(순수 로직·단위 테스트 완비)가 그대로 하고,
-//! 이 파일은 그 결과를 화면 좌표로 옮겨 그리고 입력을 되돌려주는 일만 한다.
+//! 분할 패널의 `비교` 줄 상태 판정 (FR-79) — 분할 배치와 스플리터 그리기는 `ui::view::splitter` 가 한다.
 use crate::app::layout::PanelId;
 use crate::ui::menu::CompareMenu;
 
