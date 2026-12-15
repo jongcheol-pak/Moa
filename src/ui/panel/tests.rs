@@ -1787,25 +1787,71 @@ fn 한_프레임에_쌓인_배치를_합쳐_반영해도_목록이_온전하다(
 }
 
 #[test]
+fn 우클릭_요청은_폴더_여부를_목록과_같은_차례로_싣는다() {
+    let dir = std::path::PathBuf::from(r"C:\테스트");
+    let repaint = crate::ui::repaint::Repaint::noop();
+    let mut icons = IconCache::new();
+    let mut panel = PanelState::new(dir.clone());
+    panel.list_mut().set_entries(
+        dir.clone(),
+        vec![
+            local_entry("하위", true),
+            local_entry("보고서.txt", false),
+            local_entry("자료", true),
+        ],
+        &mut icons,
+    );
+    let mut ctrl = crate::ui::geom::Modifiers::NONE;
+    ctrl.ctrl = true;
+    panel
+        .list_mut()
+        .click_row(0, crate::ui::geom::Modifiers::NONE);
+    panel.list_mut().click_row(1, ctrl);
+    panel.list_mut().click_row(2, ctrl);
+    let 고른것 = panel.selected_local();
+    assert_eq!(고른것.len(), 3, "세 줄을 골랐다");
+
+    let request = panel
+        .handle_list_action(
+            FileListAction::Context {
+                index: Some(1),
+                pos: crate::ui::geom::Point::default(),
+            },
+            &repaint,
+        )
+        .expect("로컬 탭에서는 요청이 만들어져야 한다");
+    assert_eq!(request.targets, 고른것);
+
+    let 배경 = panel
+        .handle_list_action(
+            FileListAction::Context {
+                index: None,
+                pos: crate::ui::geom::Point::default(),
+            },
+            &repaint,
+        )
+        .expect("배경 메뉴도 요청은 만들어진다");
+    assert!(배경.targets.is_empty(), "빈 곳 우클릭은 대상이 없다");
+}
+
+#[test]
 fn 여러_폴더에_걸친_선택의_셸_메뉴는_첫_항목의_폴더로_좁힌다() {
-    let (folder, items, dirs) = narrow_to_first_folder(
+    let (folder, targets) = narrow_to_first_folder(
         std::path::PathBuf::from(r"C:\Docs"),
         vec![
-            std::path::PathBuf::from(r"C:\Docs\sub\a.txt"),
-            std::path::PathBuf::from(r"C:\Docs\b.txt"),
-            std::path::PathBuf::from(r"C:\Docs\sub\c"),
+            (std::path::PathBuf::from(r"C:\Docs\sub\a.txt"), false),
+            (std::path::PathBuf::from(r"C:\Docs\b.txt"), false),
+            (std::path::PathBuf::from(r"C:\Docs\sub\c"), true),
         ],
-        vec![false, false, true],
     );
     assert_eq!(folder, std::path::PathBuf::from(r"C:\Docs\sub"));
     assert_eq!(
-        items,
+        targets,
         vec![
-            std::path::PathBuf::from(r"C:\Docs\sub\a.txt"),
-            std::path::PathBuf::from(r"C:\Docs\sub\c"),
+            (std::path::PathBuf::from(r"C:\Docs\sub\a.txt"), false),
+            (std::path::PathBuf::from(r"C:\Docs\sub\c"), true),
         ]
     );
-    assert_eq!(dirs, vec![false, true]);
 }
 
 #[test]

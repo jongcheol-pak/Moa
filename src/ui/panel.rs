@@ -228,16 +228,10 @@ pub enum RemoteAction {
 }
 
 /// 셸 컨텍스트 메뉴 요청 — 그리기가 모두 끝난 뒤 앱이 실행한다.
-/// `items`가 비면 폴더 배경 메뉴다
+/// `targets`가 비면 폴더 배경 메뉴다
 pub struct MenuRequest {
     pub folder: PathBuf,
-    pub items: Vec<PathBuf>,
-    /// `items`와 **같은 차례로** 그 항목이 폴더인가 (FR-8 재개정).
-    ///
-    /// 메뉴의 `즐겨찾기에 추가`·`새 탭에서 열기`가 폴더에만 열리는데, 받는 쪽에서
-    /// `is_dir()`을 부르면 UI 스레드가 파일시스템을 묻게 된다. 목록은 열거할 때 이미
-    /// 그 값을 쥐고 있어 실어 보내면 그만이다
-    pub dirs: Vec<bool>,
+    pub targets: Vec<(PathBuf, bool)>,
     /// 논리 좌표 — 화면 좌표 변환은 실행 시점에 한다
     pub pos: Point,
 }
@@ -2262,34 +2256,22 @@ impl PanelState {
                 None
             }
             FileListAction::Context { index, pos } => {
-                // 행 메뉴는 선택 전체가 대상이다 — 여러 항목을 골라 한 번에 복사·삭제할 수 있다.
-                // 빈 영역이면 항목 없이 요청해 폴더 배경 메뉴("새로 만들기")를 띄운다.
-                //
-                // **폴더 여부를 함께 싣는다** — 메뉴의 `즐겨찾기에 추가`·`새 탭에서 열기`가
-                // 폴더에만 열리는데, 받는 쪽에서 `is_dir()`을 부르면 UI 스레드가 매번
-                // 파일시스템을 묻게 된다(AGENTS 「UI 스레드에서 파일시스템 블로킹 호출」).
-                // 목록은 열거할 때 이미 그 값을 알고 있다
-                let (items, dirs): (Vec<_>, Vec<_>) = if index.is_some() {
-                    self.list.selected_local().into_iter().unzip()
+                let targets = if index.is_some() {
+                    self.list.selected_local()
                 } else {
-                    (Vec::new(), Vec::new())
+                    Vec::new()
                 };
-                // zip 안에는 띄울 메뉴가 없다 — 셸 메뉴는 실제 경로가 있어야 하고 원격 메뉴는
-                // 원격 전용이다 (FR-78)
                 if self.tabs.active().source.zip_location().is_some() {
                     return None;
                 }
-                // 셸 메뉴는 로컬 전용이다 (D21) — 원격 목록의 우클릭은 자체 메뉴가 받는다
                 let Some(folder) = self.tabs.active().source.local_path() else {
                     self.remote_menu_at = Some(pos);
                     return None;
                 };
-                let (folder, items, dirs) =
-                    narrow_to_first_folder(folder.to_path_buf(), items, dirs);
+                let (folder, targets) = narrow_to_first_folder(folder.to_path_buf(), targets);
                 Some(MenuRequest {
                     folder,
-                    items,
-                    dirs,
+                    targets,
                     pos,
                 })
             }
@@ -2652,27 +2634,20 @@ fn parent_row_first(entries: Vec<FileEntry>) -> Vec<FileEntry> {
     out
 }
 
-/// 셸 메뉴 대상을 **첫 항목과 같은 폴더의 것으로** 좁힌다 — 검색 결과는 여러 폴더에 걸칠 수 있다 (FR-70).
-///
-/// 셸 메뉴는 대상들의 공통 부모 폴더에서 만들어진다(`fs::shell_menu`) — 부모가 다른 항목을 섞어
-/// 넘기면 첫 항목의 폴더에 없는 이름을 묻게 된다. 그 폴더가 메뉴의 폴더가 된다.
-/// 한 폴더의 목록이면 아무것도 빠지지 않는다
 fn narrow_to_first_folder(
     folder: PathBuf,
-    items: Vec<PathBuf>,
-    dirs: Vec<bool>,
-) -> (PathBuf, Vec<PathBuf>, Vec<bool>) {
-    let Some(parent) = items
+    targets: Vec<(PathBuf, bool)>,
+) -> (PathBuf, Vec<(PathBuf, bool)>) {
+    let Some(parent) = targets
         .first()
-        .and_then(|first| first.parent())
+        .and_then(|(first, _)| first.parent())
         .map(Path::to_path_buf)
     else {
-        return (folder, items, dirs);
+        return (folder, targets);
     };
-    let (items, dirs) = items
+    let targets = targets
         .into_iter()
-        .zip(dirs)
         .filter(|(item, _)| item.parent() == Some(parent.as_path()))
-        .unzip();
-    (parent, items, dirs)
+        .collect();
+    (parent, targets)
 }

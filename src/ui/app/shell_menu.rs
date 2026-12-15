@@ -262,53 +262,24 @@ fn same_label(label: &str, known: &str) -> bool {
     앞.eq_ignore_ascii_case(known) && 남은것.trim_start().starts_with(['(', '.', '\u{2026}'])
 }
 
-/// `즐겨찾기에 추가`가 대상으로 삼을 폴더 — 없으면 그 줄이 비활성이다 (FR-8 재개정·FR-56).
-///
-/// **폴더 하나를 골랐을 때와 빈 곳을 우클릭했을 때만 열린다**(D2):
-/// - 고른 것이 없으면(배경 메뉴) **보고 있는 폴더**가 대상이다
-/// - 폴더 하나면 그 폴더
-/// - 파일이거나 여럿이면 대상이 없다 — 앱 즐겨찾기는 폴더 목록이라 파일을 담을 자리가 없고,
-///   여럿을 한 번에 담는 것은 탐색기에도 없는 동작이다
-///
-/// **이미 담긴 폴더도 대상이 없다** — 트리 메뉴의 같은 규칙이다(눌러도 아무 일이 없는 것은
-/// 비활성보다 나쁘다). `already`가 그 판정이며 `FavoriteStore`가 아니라 **함수로 받는다**:
-/// 저장소를 받으면 이 판정을 화면 타입 밖에서 시험할 수 없다(`favorite_action_for`와 같은 이유)
 fn favorite_target<'a>(
     folder: &'a std::path::Path,
-    items: &'a [std::path::PathBuf],
-    dirs: &[bool],
+    targets: &'a [(std::path::PathBuf, bool)],
     already: impl Fn(&std::path::Path) -> bool,
 ) -> Option<&'a std::path::Path> {
-    // 짝은 `MenuRequest`를 만들 때 `unzip`으로 갈라진 것이라 언제나 같아야 한다 —
-    // 어긋났다면 그 사이 어딘가가 한쪽만 걸러 낸 것이고, 조용히 비활성으로 끝나면
-    // 그 실수가 드러나지 않는다
-    debug_assert_eq!(items.len(), dirs.len(), "items/dirs 짝이 어긋났다");
-    let 대상 = match items.len() {
-        0 => folder,
-        // **길이가 어긋나면 열지 않는다** — 짝이 맞지 않는 값으로 폴더 여부를 가릴 수 없다
-        1 if dirs.first() == Some(&true) => items[0].as_path(),
+    let 대상 = match targets {
+        [] => folder,
+        [(path, true)] => path.as_path(),
         _ => return None,
     };
     (!already(대상)).then_some(대상)
 }
 
-/// `새 탭에서 열기`가 대상으로 삼을 폴더 — 없으면 **그 줄을 세우지 않는다** (FR-3·FR-8 재개정).
-///
-/// [`favorite_target`]과 세 가지가 다르다:
-/// - **빈 곳 우클릭에는 서지 않는다** — 보고 있는 폴더를 새 탭에 여는 것은 `Ctrl+T`와 같아
-///   중복이다
-/// - **이미 담겼는지 같은 조건이 없다** — 같은 폴더를 여러 탭에 여는 것은 정상이다
-/// - **없으면 비활성이 아니라 아예 빠진다** — 파일 메뉴에 흐린 `새 탭에서 열기`가 서 있으면
-///   탐색기와 달라 보인다(탐색기는 파일 메뉴에 그 줄 자체가 없다)
-///
-/// 폴더 여럿은 대상이 아니다 — 탐색기는 각각 열지만 이 앱은 탭이 패널마다라 여러 탭이
-/// 한꺼번에 생기면 어느 것이 활성인지 어지럽다(D3의 같은 판단)
-fn new_tab_target<'a>(
-    items: &'a [std::path::PathBuf],
-    dirs: &[bool],
-) -> Option<&'a std::path::Path> {
-    debug_assert_eq!(items.len(), dirs.len(), "items/dirs 짝이 어긋났다");
-    (items.len() == 1 && dirs.first() == Some(&true)).then(|| items[0].as_path())
+fn new_tab_target(targets: &[(std::path::PathBuf, bool)]) -> Option<&std::path::Path> {
+    match targets {
+        [(path, true)] => Some(path.as_path()),
+        _ => None,
+    }
 }
 
 /// 앱 줄에서 고른 것을 즐겨찾기 조작으로 바꾼다 — 없으면 아무 일도 하지 않는다 (FR-56).
@@ -348,29 +319,16 @@ fn hidden_label(label: &str) -> bool {
         .any(|(ko, en)| same_label(label, ko) || same_label(label, en))
 }
 
-/// 업로드 하위 메뉴에서 고른 것을 **전송 요청으로 바꾼다** (FR-8·FR-38).
-///
-/// 조립만 하고 보내지는 않는다 — `ExplorerApp`(COM에 매여 시험에서 세울 수 없다) 없이도
-/// 「어느 탭의 어느 폴더로, 무엇을」이 맞는지 확인할 수 있어야 하기 때문이다
-/// (`upload_target_of`를 뽑은 것과 같은 이유).
-///
-/// 폴더 여부는 `items_dirs`(목록이 열거할 때 쥔 값 — `MenuRequest::dirs`)를 쓴다. 여기서
-/// 디스크에 물으면 UI 스레드가 항목 수만큼 파일시스템을 기다린다(느린 네트워크 드라이브).
-/// 값이 모자란 항목은 파일로 본다.
-///
-/// 대상이 없거나(그 사이 탭이 닫혔다) 올릴 것이 없으면 `None` — 부르는 쪽은 아무 일도 하지 않는다
 fn upload_drop_outcome(
     target: Option<&super::UploadTarget>,
-    items_paths: &[std::path::PathBuf],
-    items_dirs: &[bool],
+    targets: &[(std::path::PathBuf, bool)],
 ) -> Option<DropOutcome> {
     let target = target?;
-    let items: Vec<DragItem> = items_paths
+    let items: Vec<DragItem> = targets
         .iter()
-        .enumerate()
-        .map(|(index, path)| DragItem::Local {
+        .map(|(path, is_dir)| DragItem::Local {
             path: path.clone(),
-            is_dir: items_dirs.get(index).copied().unwrap_or(false),
+            is_dir: *is_dir,
         })
         .collect();
     if items.is_empty() {
@@ -1430,13 +1388,11 @@ mod tests {
         };
         // 실재하지 않는 경로다 — 폴더 여부는 디스크에 묻지 않고 목록이 준 값을 그대로 써야 한다
         let 고른것 = vec![
-            PathBuf::from(r"C:\없는곳-moa\보고서.txt"),
-            PathBuf::from(r"C:\없는곳-moa\자료"),
+            (PathBuf::from(r"C:\없는곳-moa\보고서.txt"), false),
+            (PathBuf::from(r"C:\없는곳-moa\자료"), true),
         ];
-        let 폴더인가 = [false, true];
 
-        let drop =
-            upload_drop_outcome(Some(&target), &고른것, &폴더인가).expect("요청이 만들어져야 한다");
+        let drop = upload_drop_outcome(Some(&target), &고른것).expect("요청이 만들어져야 한다");
         assert_eq!(drop.items.len(), 2, "고른 것이 모두 담겨야 한다");
         let dirs: Vec<bool> = drop
             .items
@@ -1464,9 +1420,8 @@ mod tests {
         );
 
         // 대상이 없으면(그 사이 탭이 닫혔다) 아무 일도 하지 않는다
-        assert_eq!(upload_drop_outcome(None, &고른것, &폴더인가), None);
-        // 올릴 것이 없어도 마찬가지다
-        assert_eq!(upload_drop_outcome(Some(&target), &[], &[]), None);
+        assert_eq!(upload_drop_outcome(None, &고른것), None);
+        assert_eq!(upload_drop_outcome(Some(&target), &[]), None);
     }
 
     #[test]
@@ -1868,75 +1823,43 @@ mod tests {
         let 하위 = PathBuf::from(r"D:\작업\하위");
         let 파일 = PathBuf::from(r"D:\작업\메모.txt");
 
-        // 고른 것이 없으면 **보고 있는 폴더**가 대상이다 (배경 메뉴)
         assert_eq!(
-            favorite_target(보는_폴더, &[], &[], |_| false),
+            favorite_target(보는_폴더, &[], |_| false),
             Some(보는_폴더),
             "빈 곳 우클릭"
         );
-        // 폴더 하나면 그 폴더
         assert_eq!(
-            favorite_target(보는_폴더, std::slice::from_ref(&하위), &[true], |_| false),
+            favorite_target(보는_폴더, &[(하위.clone(), true)], |_| false),
             Some(하위.as_path())
         );
-        // 파일이면 대상이 없다 — 앱 즐겨찾기는 폴더 목록이다
         assert_eq!(
-            favorite_target(보는_폴더, std::slice::from_ref(&파일), &[false], |_| false),
+            favorite_target(보는_폴더, &[(파일.clone(), false)], |_| false),
             None
         );
-        // 여럿이면 대상이 없다 — 폴더 둘이어도 마찬가지다
         assert_eq!(
-            favorite_target(보는_폴더, &[하위.clone(), 파일], &[true, true], |_| false),
+            favorite_target(보는_폴더, &[(하위.clone(), true), (파일, true)], |_| false),
             None
         );
-        // **이미 담긴 폴더는 대상이 없다** — 눌러도 아무 일이 없는 것은 비활성보다 나쁘다.
-        // 실제 저장소로도 확인한다 — `contains`의 경로 비교 규칙까지 그대로 지난다
         let 담긴것 = crate::app::favorites::FavoriteStore::with_defaults([], [하위.clone()]);
         assert_eq!(
-            favorite_target(
-                보는_폴더,
-                std::slice::from_ref(&하위),
-                &[true],
-                |path| { 담긴것.contains(path) }
-            ),
+            favorite_target(보는_폴더, &[(하위.clone(), true)], |path| {
+                담긴것.contains(path)
+            }),
             None,
             "이미 담긴 폴더"
         );
-        // 담기지 않은 폴더는 그대로 열린다 — 같은 저장소로 견줘 판정이 실제로 갈리는지 본다
         let 다른_폴더 = PathBuf::from(r"D:\작업\다른곳");
+        let 다른_대상 = [(다른_폴더.clone(), true)];
         assert_eq!(
-            favorite_target(
-                보는_폴더,
-                std::slice::from_ref(&다른_폴더),
-                &[true],
-                |path| 담긴것.contains(path)
-            ),
+            favorite_target(보는_폴더, &다른_대상, |path| 담긴것.contains(path)),
             Some(다른_폴더.as_path())
         );
-        // 배경 메뉴에서도 같다 — 보고 있는 폴더가 이미 담겼으면 비활성이다
         let 보는곳도_담김 =
             crate::app::favorites::FavoriteStore::with_defaults([], [보는_폴더.to_path_buf()]);
         assert_eq!(
-            favorite_target(보는_폴더, &[], &[], |path| 보는곳도_담김.contains(path)),
+            favorite_target(보는_폴더, &[], |path| 보는곳도_담김.contains(path)),
             None,
             "빈 곳 우클릭인데 그 폴더가 이미 담김"
-        );
-    }
-
-    #[test]
-    #[should_panic(expected = "items/dirs 짝이 어긋났다")]
-    fn 짝이_어긋나면_개발_빌드에서_드러난다() {
-        // `MenuRequest`를 만들 때 `unzip`으로 갈라진 짝이라 길이가 언제나 같아야 한다 —
-        // 그 사이 어딘가가 한쪽만 걸러 내면 여기서 잡힌다.
-        //
-        // **릴리즈 빌드에서는 단언이 빠지고 「비활성」으로 조용히 떨어진다**(`_ => None`) —
-        // 사용자에게 패닉을 보이는 것보다 그 줄이 흐린 편이 낫다. 그 갈래는 단언이 살아 있는
-        // 이 시험 빌드에서 확인할 수 없어 코드로만 둔다
-        let _ = favorite_target(
-            std::path::Path::new(r"D:\작업"),
-            std::slice::from_ref(&std::path::PathBuf::from(r"D:\작업\하위")),
-            &[],
-            |_| false,
         );
     }
 
@@ -1975,18 +1898,11 @@ mod tests {
         let 하위 = PathBuf::from(r"D:\작업\하위");
         let 파일 = PathBuf::from(r"D:\작업\메모.txt");
 
-        // 폴더 하나면 그 폴더가 대상이다
-        assert_eq!(
-            new_tab_target(std::slice::from_ref(&하위), &[true]),
-            Some(하위.as_path())
-        );
-        // **빈 곳 우클릭에는 서지 않는다** — 보고 있는 폴더를 새 탭에 여는 것은
-        // `Ctrl+T`와 같아 중복이다(즐겨찾기 줄과 다른 규칙)
-        assert_eq!(new_tab_target(&[], &[]), None);
-        // 파일이면 서지 않는다 — 탐색기의 파일 메뉴에도 그 줄이 없다
-        assert_eq!(new_tab_target(std::slice::from_ref(&파일), &[false]), None);
-        // 여럿이면 서지 않는다 — 폴더 둘이어도 마찬가지다(D3)
-        assert_eq!(new_tab_target(&[하위.clone(), 하위], &[true, true]), None);
+        let 하나 = [(하위.clone(), true)];
+        assert_eq!(new_tab_target(&하나), Some(하위.as_path()));
+        assert_eq!(new_tab_target(&[]), None);
+        assert_eq!(new_tab_target(&[(파일, false)]), None);
+        assert_eq!(new_tab_target(&[(하위.clone(), true), (하위, true)]), None);
     }
 
     #[test]
