@@ -15,19 +15,9 @@ use super::SiteManager;
 use crate::remote::site_export::{self, ImportPlan, ImportSummary, SiteExport};
 use crate::remote::sites::SiteStore;
 
-/// 내보내기·가져오기 대화의 본문 폭 — 같은 이름 확인 대화(`remote_menu`)와 같은 값이다.
-/// 새 폭을 만들지 않는 것은 대화마다 폭이 갈리는 것을 더 늘리지 않기 위함이다
-const EXCHANGE_WIDTH: f32 = 420.0;
-/// 겹치는 사이트를 몇 개까지 미리 보일지 — 같은 이름 확인 대화와 같은 규칙이다
-const CONFLICT_PREVIEW: usize = 5;
-/// 대화 제목 글자 — 확인 대화들이 쓰는 값
-const DIALOG_TITLE_PX: f32 = 16.0;
-/// 미리 보기가 잘렸음을 알리는 표식 — 같은 이름 확인 대화와 같은 글자다
-const OVERFLOW_MARK: &str = "\u{2026}";
-
 /// 아랫줄 세 칸 중 파일을 주고받는 둘 (FR-59) — 나머지 한 칸은 `ListAction::New`다
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum ExchangeAction {
+pub(crate) enum ExchangeAction {
     Export,
     Import,
 }
@@ -80,6 +70,17 @@ impl SiteManager {
     /// [`supply_file`]: SiteManager::supply_file
     pub fn take_file_request(&mut self) -> Option<FileRequest> {
         self.pending_file.take()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn import_for_test(&mut self, path: PathBuf, store: &mut SiteStore) {
+        self.apply_exchange_action(ExchangeAction::Import);
+        self.pending_file = None;
+        self.supply_file(Some(path), store);
+    }
+
+    pub fn has_file_request(&self) -> bool {
+        self.pending_file.is_some()
     }
 
     /// 사용자가 고른 파일을 받아 하던 일을 잇는다. `None`이면 고르지 않았다는 뜻이다.
@@ -224,6 +225,34 @@ impl SiteManager {
             };
         }
         true
+    }
+
+    pub(super) fn answer_import_pass(&mut self, open: bool, store: &mut SiteStore) {
+        let Exchange::ImportAsk { document, pass, .. } = std::mem::take(&mut self.exchange) else {
+            return;
+        };
+        if !open || self.settle_import(&document, &pass, store) {
+            return;
+        }
+        self.exchange = Exchange::ImportAsk {
+            document,
+            pass,
+            error: Some(crate::i18n::site_import_wrong_passphrase().to_owned()),
+        };
+    }
+
+    pub(super) fn answer_import_conflict(
+        &mut self,
+        overwrite: Option<bool>,
+        store: &mut SiteStore,
+    ) {
+        let Exchange::ImportConflict { plan } = std::mem::take(&mut self.exchange) else {
+            return;
+        };
+        if let Some(overwrite) = overwrite {
+            let summary = site_export::apply_import(store, &plan, overwrite);
+            self.report_import(summary);
+        }
     }
 
     /// 반영 결과를 알림 문구로 만든다

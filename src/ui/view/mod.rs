@@ -5,6 +5,7 @@ pub mod popup;
 pub mod remote;
 pub mod shell_menu;
 pub mod sidebar;
+pub mod site_manager;
 pub mod splitter;
 pub mod status_bar;
 pub mod tabs;

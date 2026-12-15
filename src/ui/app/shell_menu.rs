@@ -579,19 +579,24 @@ pub(super) fn take_ready(pending: &mut Option<PendingShowMore>) -> Option<Pendin
     }
 }
 
-pub(crate) enum FrameModal<D> {
+pub(crate) enum FrameModal<D, F> {
     Idle,
     ShowMore(PendingShowMore),
     Export(D),
+    SiteFile(F),
 }
 
-pub(crate) fn frame_modal<D>(
+pub(crate) fn frame_modal<D, F>(
     ready: Option<PendingShowMore>,
     export: &mut Option<D>,
-) -> FrameModal<D> {
+    file: impl FnOnce() -> Option<F>,
+) -> FrameModal<D, F> {
     match ready {
         Some(show) => FrameModal::ShowMore(show),
-        None => export.take().map_or(FrameModal::Idle, FrameModal::Export),
+        None => match export.take() {
+            Some(sources) => FrameModal::Export(sources),
+            None => file().map_or(FrameModal::Idle, FrameModal::SiteFile),
+        },
     }
 }
 
@@ -1071,9 +1076,13 @@ impl super::ExplorerApp {
         }
     }
 
-    pub(crate) fn run_frame_modal(&mut self, scale: f32) -> bool {
+    pub(crate) fn run_frame_modal(&mut self, scale: f32, now: f64) -> bool {
         let ready = take_ready(&mut self.pending_show_more);
-        match frame_modal(ready, &mut self.pending_export) {
+        let site_manager = &mut self.site_manager;
+        match frame_modal(ready, &mut self.pending_export, || {
+            site_manager.take_file_request()
+        }) {
+            FrameModal::SiteFile(request) => self.pump_site_file(request, now),
             FrameModal::ShowMore(show) => {
                 if let Some(shell) = self.shell.as_ref() {
                     let (x, y) = shell.to_screen(
@@ -1095,7 +1104,9 @@ impl super::ExplorerApp {
             }
             FrameModal::Idle => {}
         }
-        self.pending_show_more.is_some() || self.pending_export.is_some()
+        self.pending_show_more.is_some()
+            || self.pending_export.is_some()
+            || self.site_manager.has_file_request()
     }
 
     pub(crate) fn settle_shell_menu_open(&mut self) {
@@ -2647,7 +2658,7 @@ mod tests {
     fn 셸_메뉴가_뜬_프레임에는_끌기_내보내기를_미룬다() {
         let mut 끌기 = Some("내보낼 것");
         assert!(matches!(
-            frame_modal(Some(대기(r"D:\작업")), &mut 끌기),
+            frame_modal(Some(대기(r"D:\작업")), &mut 끌기, || None::<&str>),
             FrameModal::ShowMore(_)
         ));
         assert_eq!(
@@ -2656,7 +2667,7 @@ mod tests {
             "미룬 끌기는 다음 프레임까지 남는다"
         );
         assert!(matches!(
-            frame_modal(None, &mut 끌기),
+            frame_modal(None, &mut 끌기, || None::<&str>),
             FrameModal::Export("내보낼 것")
         ));
         assert!(끌기.is_none());
@@ -2665,7 +2676,38 @@ mod tests {
     #[test]
     fn 요청이_없으면_아무것도_띄우지_않는다() {
         let mut 끌기: Option<&str> = None;
-        assert!(matches!(frame_modal(None, &mut 끌기), FrameModal::Idle));
+        assert!(matches!(
+            frame_modal(None, &mut 끌기, || None::<&str>),
+            FrameModal::Idle
+        ));
+    }
+
+    #[test]
+    fn 파일_대화는_셸_메뉴와_같은_프레임에_뜨지_않는다() {
+        let mut 끌기: Option<&str> = None;
+        let mut 파일 = Some("파일");
+        assert!(matches!(
+            frame_modal(Some(대기(r"D:\작업")), &mut 끌기, || 파일.take()),
+            FrameModal::ShowMore(_)
+        ));
+        assert_eq!(파일, Some("파일"), "셸 메뉴 프레임에는 파일 대화를 미룬다");
+        let mut 끌기 = Some("끌기");
+        assert!(matches!(
+            frame_modal(None, &mut 끌기, || 파일.take()),
+            FrameModal::Export("끌기")
+        ));
+        assert_eq!(파일, Some("파일"), "끌기 프레임에도 미룬다");
+    }
+
+    #[test]
+    fn 파일_대화_요청만_있으면_그_프레임에_뜬다() {
+        let mut 끌기: Option<&str> = None;
+        let mut 파일 = Some("파일");
+        assert!(matches!(
+            frame_modal(None, &mut 끌기, || 파일.take()),
+            FrameModal::SiteFile("파일")
+        ));
+        assert!(파일.is_none());
     }
 
     #[test]

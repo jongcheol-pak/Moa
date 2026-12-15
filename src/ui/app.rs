@@ -693,6 +693,8 @@ pub struct ExplorerApp {
     #[cfg(test)]
     export_log: Vec<Vec<PathBuf>>,
     #[cfg(test)]
+    pub(crate) site_file_log: Vec<crate::ui::site_manager::FileRequest>,
+    #[cfg(test)]
     pub(crate) palette_log: Vec<crate::app::palette::Target>,
     #[cfg(test)]
     pub(crate) delete_log: Option<Vec<(Vec<PathBuf>, bool)>>,
@@ -849,6 +851,8 @@ impl ExplorerApp {
             pending_export: None,
             #[cfg(test)]
             export_log: Vec::new(),
+            #[cfg(test)]
+            site_file_log: Vec::new(),
             #[cfg(test)]
             palette_log: Vec::new(),
             #[cfg(test)]

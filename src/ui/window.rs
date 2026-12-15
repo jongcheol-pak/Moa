@@ -34,6 +34,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 mod remote;
+mod site_manager;
 
 pub type WakeReceiver = async_channel::Receiver<Option<Duration>>;
 
@@ -100,6 +101,7 @@ pub struct MoaWindow {
     palette_input: Option<(Entity<InputState>, Subscription)>,
     preview_drag: Option<(f32, f32)>,
     remote: remote::RemoteUi,
+    site_ui: site_manager::SiteManagerUi,
     _wake: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
@@ -161,6 +163,7 @@ impl MoaWindow {
             bulk_inputs: Vec::new(),
             palette_input: None,
             remote: remote::RemoteUi::default(),
+            site_ui: site_manager::SiteManagerUi::default(),
             preview_drag: None,
             _wake: wake,
             _subscriptions: vec![bounds, quit, closed],
@@ -828,7 +831,7 @@ impl MoaWindow {
             cx.notify();
             return true;
         }
-        false
+        self.dismiss_site_manager(window, cx)
     }
 
     fn dialogs(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -854,6 +857,9 @@ impl MoaWindow {
             return crate::ui::bulk_rename_dialog::view(self.app.bulk_rename(), &inputs, on, cx);
         }
         if let Some(dialog) = self.remote_dialogs(window, cx) {
+            return Some(dialog);
+        }
+        if let Some(dialog) = self.site_manager_dialog(window, cx) {
             return Some(dialog);
         }
         let name = self.app.pending_remove_name()?;
@@ -1699,7 +1705,7 @@ impl Render for MoaWindow {
             self.fav_insert = None;
             self.ws_insert = None;
         }
-        if self.app.run_frame_modal(window.scale_factor()) {
+        if self.app.run_frame_modal(window.scale_factor(), now) {
             window.request_animation_frame();
         }
         for request in self.app.window_chores(now) {

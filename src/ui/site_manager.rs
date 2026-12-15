@@ -14,7 +14,6 @@ use crate::remote::sites::SiteStore;
 use crate::remote::types::{
     CONNECTION_LIMIT_RANGE, Charset, Encryption, LogonType, Protocol, SiteId, TransferMode,
 };
-use crate::ui::theme;
 
 /// 내보내기·가져오기 흐름 (FR-59) — 이 대화의 자식 모듈.
 ///
@@ -31,108 +30,44 @@ mod exchange;
 pub use exchange::FileRequest;
 use exchange::{Exchange, ExchangeAction};
 
-// ── 대화 치수 (원본 `FileExplorer-FTP.dc.html`, plan 시각 속성 표) ──
-/// 대화 크기 — 고정이다(`:385`)
-const DIALOG_WIDTH: f32 = 1080.0;
-/// `찾아보기` 버튼의 좌우 여백 — 폼 안에 들어가는 버튼이라 대화 바닥의 것보다 좁다
-const BROWSE_PAD_X: f32 = 12.0;
-const DIALOG_HEIGHT: f32 = 680.0;
-/// 삭제 확인 대화의 본문 폭 — 워크스페이스 삭제 확인과 같은 값이다.
-/// 같은 성격의 물음이 자리마다 다른 크기로 뜨면 판이 흔들려 보인다
-const DELETE_CONFIRM_WIDTH: f32 = 360.0;
-/// 헤더 — 높이 40px · `padding 0 8px 0 16px` (`:386`)
-const HEADER_HEIGHT: f32 = 40.0;
-const HEADER_PAD_LEFT: f32 = 16.0;
-const HEADER_PAD_RIGHT: f32 = 8.0;
-const TITLE_FONT_PX: f32 = 16.0;
-/// 닫기 버튼 40×32 · 글리프 15px · hover 빨강 (`:388`)
-const CLOSE_WIDTH: f32 = 40.0;
-const CLOSE_HEIGHT: f32 = 32.0;
-const CLOSE_FONT_PX: f32 = 15.0;
-
-/// 본문 — `gap 22px` · `padding 6px 18px 0` (`:391`)
-const BODY_PAD_X: f32 = 18.0;
-const BODY_PAD_TOP: f32 = 6.0;
-const BODY_GAP: f32 = 22.0;
-/// 좌측 열 폭 (`:392`)
-const LEFT_WIDTH: f32 = 400.0;
-/// 좌측 열 요소 사이 간격 (`:392` `gap:8px`)
-const LEFT_GAP: f32 = 8.0;
-/// `항목 선택(S):` 한 줄 높이 — 13px 글자 한 줄
-const LIST_LABEL_HEIGHT: f32 = 18.0;
-
-/// 목록 웰 — `padding 8px 6px` (`:394`)
-const LIST_PAD_X: f32 = 6.0;
-const LIST_PAD_Y: f32 = 8.0;
-/// 목록 행 — 24px · `padding-left 8px` · gap 6px (`:396`)
-const LIST_ROW_HEIGHT: f32 = 24.0;
-const LIST_ROW_PAD_LEFT: f32 = 8.0;
-const LIST_ROW_GAP: f32 = 6.0;
-/// 행 아이콘 자리 (`:397`)
-const LIST_ICON: f32 = 16.0;
-/// 이름 좌우 여백 — 선택 강조가 글자보다 조금 넓게 칠해진다 (`:403`)
-const LIST_NAME_PAD_X: f32 = 5.0;
-
-/// 우클릭 메뉴 팝업의 좌우 여백 — 항목 좌우 패딩 두 몫에 숨 쉴 자리 8px.
-const MENU_PAD_X: f32 = theme::MENU_ITEM_PAD_X * 2.0 + 8.0;
-/// 라벨이 짧은 언어에서 메뉴가 옹색해지지 않게 하는 하한
-const MENU_MIN_WIDTH: f32 = 140.0;
-
-/// 좌측 버튼 3열 — `grid 1fr 1fr 1fr` gap 8px · 28px (`:407-409`).
-///
-/// **원본의 좌우 여백 30px(`padding 2px 30px 6px`)은 걷어냈다** — 그만큼 버튼 줄이 위
-/// 목록 웰보다 좁아, 웰의 테두리와 버튼 줄의 좌우 선이 어긋나 보였다(2026-09-01 사용자
-/// 요청). 지금은 두 줄 다 웰과 같은 `column.left()`~`column.right()`를 쓴다
-const GRID_GAP: f32 = 8.0;
-/// 버튼 줄이 둘이다 — 윗줄 `이름 바꾸기·삭제·복제`(원본), 아랫줄
-/// `새 사이트`(FR-27)·`내보내기`·`가져오기`(FR-59). **두 줄 다 세 칸 균등**이고
-/// 좌우 끝은 목록 웰에 맞춘다
-const GRID_ROWS: f32 = 2.0;
-const GRID_PAD_TOP: f32 = 2.0;
-const GRID_PAD_BOTTOM: f32 = 6.0;
-const GRID_BUTTON_HEIGHT: f32 = 28.0;
+pub(crate) const DIALOG_WIDTH: f32 = 1080.0;
+pub(crate) const DIALOG_HEIGHT: f32 = 680.0;
+pub(crate) const DELETE_CONFIRM_WIDTH: f32 = 360.0;
+pub(crate) const HEADER_HEIGHT: f32 = 40.0;
+pub(crate) const BODY_GAP: f32 = 22.0;
+pub(crate) const LEFT_WIDTH: f32 = 400.0;
+pub(crate) const LEFT_GAP: f32 = 8.0;
+pub(crate) const LIST_ROW_HEIGHT: f32 = 24.0;
+pub(crate) const LIST_ICON: f32 = 16.0;
+pub(crate) const GRID_GAP: f32 = 8.0;
+pub(crate) const GRID_BUTTON_HEIGHT: f32 = 28.0;
 
 /// 우측 탭 — 28px · `padding 0 14px` (`:415-417`)
-const TAB_HEIGHT: f32 = 28.0;
-const TAB_PAD_X: f32 = 14.0;
+pub(crate) const TAB_HEIGHT: f32 = 28.0;
+pub(crate) const TAB_PAD_X: f32 = 14.0;
 
 /// 폼 — `gap 11px`(행간) · `padding 16px 2px 0` (`:421`)
-const FORM_PAD_TOP: f32 = 16.0;
-const FORM_PAD_X: f32 = 2.0;
-const FORM_ROW_GAP: f32 = 11.0;
+pub(crate) const FORM_PAD_TOP: f32 = 16.0;
+pub(crate) const FORM_PAD_X: f32 = 2.0;
+pub(crate) const FORM_ROW_GAP: f32 = 11.0;
 /// `포트(P):` 라벨 앞 여백 — 행 기본 간격에 더해진다 (`:431` `margin-left:6px`)
-const PORT_LABEL_MARGIN: f32 = 6.0;
+pub(crate) const PORT_LABEL_MARGIN: f32 = 6.0;
 /// 포트 필드 폭 (`:434`)
-const PORT_WIDTH: f32 = 96.0;
+pub(crate) const PORT_WIDTH: f32 = 96.0;
 
-/// 두 번째·세 번째 탭의 안쪽 여백과 세로 간격 (`:441`·`:470`)
-const TAB_BODY_PAD: f32 = 2.0;
-const TRANSFER_GAP: f32 = 14.0;
-const CHARSET_GAP: f32 = 12.0;
-/// 라디오 3개 사이 (`:443` `gap:28px`)
-const RADIO_GAP: f32 = 28.0;
-/// 라디오·체크 행의 들여쓰기 (`:443`·`:452` `padding-left:4px`)
-const MARK_INDENT: f32 = 4.0;
-/// 체크박스 행 위 여분 (`:452` `margin-top:6px`)
-const CHECK_MARGIN_TOP: f32 = 6.0;
-/// 스피너 행 들여쓰기 (`:456` `padding-left:34px`)
-const SPINNER_INDENT: f32 = 34.0;
-/// `인코딩(E):` 행 들여쓰기 (`:480` `padding-left:26px`)
-const ENCODING_INDENT: f32 = 26.0;
-/// `인코딩(E):` 필드 (`:482`)
-const ENCODING_WIDTH: f32 = 210.0;
-const ENCODING_HEIGHT: f32 = 26.0;
-/// 각주 위 여분 (`:484` `margin-top:14px`)
-const FOOTNOTE_MARGIN_TOP: f32 = 14.0;
-/// 한 줄 텍스트가 차지하는 높이 — 13px 글자 기준
-const TEXT_ROW_HEIGHT: f32 = 18.0;
+pub(crate) const TRANSFER_GAP: f32 = 14.0;
+pub(crate) const CHARSET_GAP: f32 = 12.0;
+pub(crate) const RADIO_GAP: f32 = 28.0;
+pub(crate) const SPINNER_INDENT: f32 = 34.0;
+pub(crate) const ENCODING_INDENT: f32 = 26.0;
+pub(crate) const ENCODING_WIDTH: f32 = 210.0;
 
 /// 바닥 버튼 줄 **바로 위**의 오류 문구 줄 높이 — 13px 글자 한 줄이 드는 자리다.
 ///
 /// 버튼이 대화 전폭을 나눠 갖게 되면서(공통 셸) 종전처럼 오류를 버튼 왼쪽에 둘 자리가
 /// 없어졌다. 버튼 줄 높이는 `dialog::FOOTER_HEIGHT`(44px)가 정본이고, 이 줄과 더한
 /// 66px이 종전 바닥(58px) 자리를 대신한다 — 그만큼 본문이 8px 줄어든다
-const ERROR_ROW_HEIGHT: f32 = 22.0;
+pub(crate) const ERROR_ROW_HEIGHT: f32 = 22.0;
 
 /// 바닥 버튼의 자리 번호 — 배열에 넣은 순서이며 눌린 칸을 이 이름으로 가려낸다
 const CONNECT_BUTTON: usize = 0;
@@ -141,7 +76,7 @@ const CONFIRM_BUTTON: usize = 1;
 // ── 선택지 목록 — 문구는 카탈로그가 정하고 여기서는 값과 짝짓기만 한다 ──
 /// 프로토콜 선택지 — 첫 항목의 문구는 원본 그대로다 (인벤토리 #69, `:1011`).
 /// 나머지 둘은 원본에 없어 같은 말투로 새로 적었다
-fn protocol_options() -> [(Protocol, &'static str); 3] {
+pub(crate) fn protocol_options() -> [(Protocol, &'static str); 3] {
     [
         (Protocol::Ftp, crate::i18n::site_protocol_ftp()),
         (Protocol::Ftps, crate::i18n::site_protocol_ftps()),
@@ -150,7 +85,7 @@ fn protocol_options() -> [(Protocol, &'static str); 3] {
 }
 
 /// 암호화 선택지 — 기본값 문구는 원본 그대로다 (인벤토리 #72, `:1013`)
-fn encryption_options() -> [(Encryption, &'static str); 4] {
+pub(crate) fn encryption_options() -> [(Encryption, &'static str); 4] {
     [
         (Encryption::Plain, crate::i18n::site_encryption_plain()),
         (
@@ -172,7 +107,7 @@ fn encryption_options() -> [(Encryption, &'static str); 4] {
 ///
 /// **`키 파일`은 SFTP에서만 선다**(D7) — FTP 계열에 없는 개념이라, 세워 두면
 /// 고를 수 있는데 반드시 실패하는 값이 된다
-fn logon_options(protocol: Protocol) -> Vec<(LogonType, &'static str)> {
+pub(crate) fn logon_options(protocol: Protocol) -> Vec<(LogonType, &'static str)> {
     let mut options = vec![
         (LogonType::Normal, crate::i18n::site_logon_normal()),
         (LogonType::Anonymous, crate::i18n::site_logon_anonymous()),
@@ -184,7 +119,7 @@ fn logon_options(protocol: Protocol) -> Vec<(LogonType, &'static str)> {
 }
 
 /// 전송 모드 라디오 3종 (인벤토리 #77~79, `:852`) — 라벨과 그 설명을 함께 든다
-fn transfer_options() -> [(TransferMode, &'static str, &'static str); 3] {
+pub(crate) fn transfer_options() -> [(TransferMode, &'static str, &'static str); 3] {
     [
         (
             TransferMode::Default,
@@ -205,7 +140,7 @@ fn transfer_options() -> [(TransferMode, &'static str, &'static str); 3] {
 }
 
 /// 문자셋 라디오 2종 (인벤토리 #84·#85, `:867`)
-fn charset_options() -> [&'static str; 2] {
+pub(crate) fn charset_options() -> [&'static str; 2] {
     ["UTF-8(U)", crate::i18n::site_charset_custom()]
 }
 
@@ -214,7 +149,7 @@ const PORT_RANGE: std::ops::RangeInclusive<u32> = 1..=65535;
 
 /// 대화의 우측 탭 (인벤토리 #66~68). 바깥에서 탭을 지정해 여는 진입점이 없어 모듈 안에 둔다
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-enum ManagerTab {
+pub(crate) enum ManagerTab {
     #[default]
     General,
     Transfer,
@@ -234,47 +169,15 @@ pub enum SiteManagerOutcome {
     RegisterAndConnect(SiteId),
 }
 
-/// 본문을 그리는 동안 모인 조작 — 목록을 빌려 읽는 중이라 여기 담았다가 그린 뒤에 적용한다
-#[derive(Debug, Clone, Copy, Default)]
-struct BodyOutcome {
-    /// 목록에서 새로 고른 사이트
-    picked: Option<SiteId>,
-    action: Option<ListAction>,
-    /// 내보내기·가져오기 버튼 (FR-59)
-    exchange: Option<ExchangeAction>,
-    /// 이름 바꾸기가 끝났는가(Enter 또는 포커스 잃음)
-    rename_done: bool,
-}
-
-/// 목록 영역이 한 프레임에 낸 조작 한 벌.
-///
-/// 줄 클릭·더블클릭·끌어 놓기에 더해 **우클릭 메뉴 두 벌**(줄 메뉴·빈 자리 메뉴)이 같은
-/// 자리에서 조작을 내므로, 튜플로 늘리는 대신 값 하나에 담는다. `BottomOutcome`과 합치지
-/// 않는 것은 생산자(목록 ↔ 아랫줄 버튼)와 담는 칸이 다르기 때문이다
-#[derive(Debug, Clone, Copy, Default)]
-struct ListOutcome {
-    /// 목록에서 새로 고른 사이트
-    picked: Option<SiteId>,
-    /// 이름 바꾸기가 끝났는가(Enter 또는 포커스 잃음)
-    rename_done: bool,
-    action: Option<ListAction>,
-    /// 빈 자리 메뉴의 `내보내기`·`가져오기` (FR-59)
-    exchange: Option<ExchangeAction>,
-}
-
-/// 아랫줄 한 줄에서 나온 조작 — 성격이 다른 둘이 같은 줄에 선다.
-///
-/// `새 사이트`는 목록을 고치고 `내보내기`·`가져오기`는 파일을 주고받는다. 한 줄이 둘을
-/// 함께 내므로 값 하나에 담아 돌려준다(`BodyOutcome`이 이미 같은 형태다)
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct BottomOutcome {
+pub(crate) struct BottomOutcome {
     list: Option<ListAction>,
     exchange: Option<ExchangeAction>,
 }
 
 /// 좌측 버튼들이 목록에 가하는 변경
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ListAction {
+pub(crate) enum ListAction {
     StartRename,
     Delete,
     Duplicate,
@@ -712,6 +615,299 @@ impl SiteManager {
     fn nothing_to_register(&self, store: &SiteStore) -> bool {
         existing_site(self.selected, store).is_none() && self.draft == Draft::default()
     }
+
+    pub(crate) fn view(&self, store: &SiteStore, connected: &[SiteId]) -> SiteManagerView {
+        let rows = store
+            .sites()
+            .iter()
+            .map(|record| SiteRowView {
+                id: record.id,
+                name: record.name.clone(),
+                connected: connected.contains(&record.id),
+                selected: self.selected == Some(record.id),
+            })
+            .collect();
+        let transfer_hint = self.selected.is_some_and(|id| {
+            connected.contains(&id)
+                && store
+                    .get(id)
+                    .is_some_and(|record| record.transfer_mode != self.draft.transfer_mode)
+        });
+        let dialog = match &self.exchange {
+            Exchange::ImportAsk { error, .. } => Some(SiteSubDialog::ImportAsk {
+                error: error.clone(),
+            }),
+            Exchange::ImportConflict { plan } => Some(SiteSubDialog::ImportConflict {
+                names: plan.conflict_names(),
+            }),
+            _ => self
+                .pending_delete
+                .and_then(|id| store.get(id))
+                .map(|record| SiteSubDialog::Delete {
+                    name: record.name.clone(),
+                }),
+        };
+        SiteManagerView {
+            rows,
+            renaming: self.renaming.is_some(),
+            tab: self.tab,
+            has_selection: self.selected.is_some(),
+            well: well_menu_items(store),
+            protocol: self.draft.protocol,
+            encryption: self.draft.encryption,
+            logon: self.draft.logon,
+            transfer_mode: self.draft.transfer_mode,
+            limit_on: self.draft.limit_enabled(),
+            limit: self.draft.limit,
+            charset_custom: self.draft.charset_custom,
+            encryption_enabled: self.draft.encryption_enabled(),
+            user_enabled: self.draft.user_enabled(),
+            password_enabled: self.draft.password_enabled(),
+            key_enabled: self.draft.key_enabled(),
+            transfer_hint,
+            charset_unknown: self.draft.encoding_enabled()
+                && !crate::remote::charset::is_known(&self.draft.charset()),
+            error: self.error.clone(),
+            dialog,
+        }
+    }
+
+    pub(crate) fn field_text(&self, field: SiteField) -> &str {
+        match field {
+            SiteField::Host => &self.draft.host,
+            SiteField::Port => &self.draft.port,
+            SiteField::User => &self.draft.user,
+            SiteField::Password => &self.draft.password,
+            SiteField::KeyPath => &self.draft.key_path,
+            SiteField::KeyPassphrase => &self.draft.key_passphrase,
+            SiteField::Encoding => &self.draft.encoding,
+            SiteField::Rename => self.renaming.as_deref().unwrap_or_default(),
+            SiteField::ImportPass => match &self.exchange {
+                Exchange::ImportAsk { pass, .. } => pass,
+                _ => "",
+            },
+        }
+    }
+
+    pub(crate) fn take_rename_focus(&mut self) -> bool {
+        std::mem::take(&mut self.rename_focus)
+    }
+
+    pub(crate) fn handle(
+        &mut self,
+        event: SiteManagerEvent,
+        store: &mut SiteStore,
+    ) -> SiteManagerOutcome {
+        let asking = self.pending_delete.is_some()
+            || matches!(
+                self.exchange,
+                Exchange::ImportAsk { .. } | Exchange::ImportConflict { .. }
+            );
+        let outcome = match event {
+            SiteManagerEvent::Pick(id) => {
+                self.finish_rename(store);
+                self.select(store, id);
+                SiteManagerOutcome::None
+            }
+            SiteManagerEvent::List(action) => {
+                if action != ListAction::StartRename {
+                    self.finish_rename(store);
+                }
+                self.apply_list_action(action, store);
+                SiteManagerOutcome::None
+            }
+            SiteManagerEvent::Bottom(bottom) => {
+                self.finish_rename(store);
+                if let Some(action) = bottom.list {
+                    self.apply_list_action(action, store);
+                }
+                if let Some(action) = bottom.exchange {
+                    self.apply_exchange_action(action);
+                }
+                SiteManagerOutcome::None
+            }
+            SiteManagerEvent::Choice(choice) => {
+                self.choose(choice);
+                SiteManagerOutcome::None
+            }
+            SiteManagerEvent::Field(field, text) => {
+                self.set_field(field, text);
+                SiteManagerOutcome::None
+            }
+            SiteManagerEvent::FinishRename => {
+                self.finish_rename(store);
+                SiteManagerOutcome::None
+            }
+            SiteManagerEvent::Browse => {
+                self.request_key_file();
+                SiteManagerOutcome::None
+            }
+            SiteManagerEvent::Button(_) | SiteManagerEvent::Dismiss if asking => {
+                SiteManagerOutcome::None
+            }
+            SiteManagerEvent::Button(CONFIRM_BUTTON) if self.nothing_to_register(store) => {
+                SiteManagerOutcome::Close
+            }
+            SiteManagerEvent::Button(CONNECT_BUTTON) if self.nothing_to_register(store) => {
+                self.error = Some(crate::i18n::site_error_no_selection().to_owned());
+                SiteManagerOutcome::None
+            }
+            SiteManagerEvent::Button(index @ (CONNECT_BUTTON | CONFIRM_BUTTON)) => {
+                self.finish_rename(store);
+                match self.commit(store) {
+                    Some(id) if index == CONNECT_BUTTON => {
+                        SiteManagerOutcome::RegisterAndConnect(id)
+                    }
+                    Some(id) => SiteManagerOutcome::Register(id),
+                    None => SiteManagerOutcome::None,
+                }
+            }
+            SiteManagerEvent::Button(_) | SiteManagerEvent::Dismiss => SiteManagerOutcome::Close,
+            SiteManagerEvent::Delete(confirm) => {
+                match self.pending_delete {
+                    Some(id) if confirm => self.confirm_delete(id, store),
+                    _ => self.pending_delete = None,
+                }
+                SiteManagerOutcome::None
+            }
+            SiteManagerEvent::ImportPass(open) => {
+                self.answer_import_pass(open, store);
+                SiteManagerOutcome::None
+            }
+            SiteManagerEvent::ImportConflict(overwrite) => {
+                self.answer_import_conflict(overwrite, store);
+                SiteManagerOutcome::None
+            }
+        };
+        if !matches!(outcome, SiteManagerOutcome::None) {
+            self.close(store);
+        }
+        outcome
+    }
+
+    fn choose(&mut self, choice: SiteChoice) {
+        match choice {
+            SiteChoice::Tab(tab) => self.tab = tab,
+            SiteChoice::Protocol(protocol) => self.draft.set_protocol(protocol),
+            SiteChoice::Encryption(encryption) => self.draft.encryption = encryption,
+            SiteChoice::Logon(logon) => self.draft.logon = logon,
+            SiteChoice::TransferMode(mode) => self.draft.transfer_mode = mode,
+            SiteChoice::LimitOn(on) => self.draft.limit_on = on,
+            SiteChoice::Limit(limit) => {
+                self.draft.limit = limit.clamp(
+                    *CONNECTION_LIMIT_RANGE.start(),
+                    *CONNECTION_LIMIT_RANGE.end(),
+                )
+            }
+            SiteChoice::CharsetCustom(custom) => self.draft.charset_custom = custom,
+        }
+    }
+
+    fn set_field(&mut self, field: SiteField, text: String) {
+        let slot = match field {
+            SiteField::Host => &mut self.draft.host,
+            SiteField::Port => {
+                if self.draft.port != text {
+                    self.draft.port_edited = true;
+                }
+                &mut self.draft.port
+            }
+            SiteField::User => &mut self.draft.user,
+            SiteField::Password => &mut self.draft.password,
+            SiteField::KeyPath => &mut self.draft.key_path,
+            SiteField::KeyPassphrase => &mut self.draft.key_passphrase,
+            SiteField::Encoding => &mut self.draft.encoding,
+            SiteField::Rename => match self.renaming.as_mut() {
+                Some(name) => name,
+                None => return,
+            },
+            SiteField::ImportPass => match &mut self.exchange {
+                Exchange::ImportAsk { pass, .. } => pass,
+                _ => return,
+            },
+        };
+        *slot = text;
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum SiteField {
+    Host,
+    Port,
+    User,
+    Password,
+    KeyPath,
+    KeyPassphrase,
+    Encoding,
+    Rename,
+    ImportPass,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SiteChoice {
+    Tab(ManagerTab),
+    Protocol(Protocol),
+    Encryption(Encryption),
+    Logon(LogonType),
+    TransferMode(TransferMode),
+    LimitOn(bool),
+    Limit(u8),
+    CharsetCustom(bool),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum SiteManagerEvent {
+    Pick(SiteId),
+    List(ListAction),
+    Bottom(BottomOutcome),
+    Choice(SiteChoice),
+    Field(SiteField, String),
+    FinishRename,
+    Browse,
+    Button(usize),
+    Dismiss,
+    Delete(bool),
+    ImportPass(bool),
+    ImportConflict(Option<bool>),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SiteRowView {
+    pub(crate) id: SiteId,
+    pub(crate) name: String,
+    pub(crate) connected: bool,
+    pub(crate) selected: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum SiteSubDialog {
+    Delete { name: String },
+    ImportAsk { error: Option<String> },
+    ImportConflict { names: Vec<String> },
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct SiteManagerView {
+    pub(crate) rows: Vec<SiteRowView>,
+    pub(crate) renaming: bool,
+    pub(crate) tab: ManagerTab,
+    pub(crate) has_selection: bool,
+    pub(crate) well: [(&'static str, BottomOutcome, bool); 3],
+    pub(crate) protocol: Protocol,
+    pub(crate) encryption: Encryption,
+    pub(crate) logon: LogonType,
+    pub(crate) transfer_mode: TransferMode,
+    pub(crate) limit_on: bool,
+    pub(crate) limit: u8,
+    pub(crate) charset_custom: bool,
+    pub(crate) encryption_enabled: bool,
+    pub(crate) user_enabled: bool,
+    pub(crate) password_enabled: bool,
+    pub(crate) key_enabled: bool,
+    pub(crate) transfer_hint: bool,
+    pub(crate) charset_unknown: bool,
+    pub(crate) error: Option<String>,
+    pub(crate) dialog: Option<SiteSubDialog>,
 }
 
 /// 그 사이트가 아직 목록에 살아 있으면 그대로, 지워졌으면 `None`.
@@ -728,7 +924,7 @@ fn existing_site(id: Option<SiteId>, store: &SiteStore) -> Option<SiteId> {
 /// 그리기와 나눠 두어 화면 없이 시험한다(`queue_panel::row_menu_items`와 같은 형태).
 /// 문구에 `(R)`·`(D)`·`(I)` 같은 표기를 붙이지 않는다 — 그 표기는 **그 버튼**을 가리키는
 /// 것이라 메뉴에서는 가리킬 대상이 없다(2026-09-02 사용자 결정)
-fn row_menu_items() -> [(&'static str, ListAction); 3] {
+pub(crate) fn row_menu_items() -> [(&'static str, ListAction); 3] {
     [
         (crate::i18n::rename(), ListAction::StartRename),
         (crate::i18n::delete(), ListAction::Delete),
@@ -776,15 +972,6 @@ fn well_menu_items(store: &SiteStore) -> [(&'static str, BottomOutcome, bool); 3
             true,
         ),
     ]
-}
-
-/// 선택지 표에서 지금 값의 표기를 찾는다 — 표에 없으면 첫 항목(있을 수 없는 경우의 안전값)
-fn option_label<T: PartialEq>(options: &[(T, &'static str)], current: T) -> &'static str {
-    options
-        .iter()
-        .find(|(value, _)| *value == current)
-        .map(|(_, label)| *label)
-        .unwrap_or(options[0].1)
 }
 
 #[cfg(test)]
@@ -1565,9 +1752,7 @@ mod tests {
             crate::i18n::site_charset_warning(),
             "문자셋을 잘못 지정하면 파일 이름이 깨져 보일 수 있습니다."
         );
-        // 인코딩 필드 폭·높이도 원본 값이다 (`:482`)
         assert_eq!(ENCODING_WIDTH, 210.0);
-        assert_eq!(ENCODING_HEIGHT, 26.0);
     }
 
     #[test]

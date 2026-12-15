@@ -42,7 +42,6 @@ pub mod settings_dialog;
 pub mod shell_context_menu;
 pub mod shell_host;
 pub mod sidebar;
-#[allow(dead_code)]
 pub mod site_manager;
 pub mod splitter;
 pub mod status_bar;

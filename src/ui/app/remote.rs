@@ -36,6 +36,9 @@ use crate::ui::list_common::{DragItem, DropOutcome, DropTarget};
 use crate::ui::menu::Command;
 use crate::ui::panel::{PanelState, RemoteAction};
 use crate::ui::remote_menu::{self, DialogOutcome, Permissions, RemoteMenuAction, RemoteTarget};
+use crate::ui::site_manager::{
+    FileRequest, SiteField, SiteManagerEvent, SiteManagerOutcome, SiteManagerView,
+};
 use crate::ui::tabs::TransferTargets;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -1165,6 +1168,80 @@ impl RemoteSessions {
                 std::sync::Arc::clone(server),
             )),
         }
+    }
+}
+
+impl ExplorerApp {
+    pub(crate) fn site_manager_view(&self) -> Option<SiteManagerView> {
+        self.site_manager
+            .is_open()
+            .then(|| self.site_manager.view(&self.sites, &self.connected_sites()))
+    }
+
+    pub(crate) fn site_manager_text(&self, field: SiteField) -> &str {
+        self.site_manager.field_text(field)
+    }
+
+    pub(crate) fn take_site_rename_focus(&mut self) -> bool {
+        self.site_manager.take_rename_focus()
+    }
+
+    pub(crate) fn site_manager_event(
+        &mut self,
+        event: SiteManagerEvent,
+        area: LayoutRect,
+        now: f64,
+    ) {
+        match self.site_manager.handle(event, &mut self.sites) {
+            SiteManagerOutcome::None => {}
+            SiteManagerOutcome::Close => self.persist_session(),
+            SiteManagerOutcome::Register(site) => {
+                self.persist_session();
+                let host = self
+                    .sites
+                    .get(site)
+                    .map(|record| record.host.clone())
+                    .unwrap_or_default();
+                self.notify(crate::ui::toast::registered_text(&host), now);
+            }
+            SiteManagerOutcome::RegisterAndConnect(site) => {
+                self.persist_session();
+                self.open_site_tab(site, None, area);
+            }
+        }
+        self.flush_site_notice(now);
+    }
+
+    pub(super) fn pump_site_file(&mut self, request: FileRequest, now: f64) {
+        use crate::fs::file_dialog::{FileFilter, pick_open, pick_save};
+        #[cfg(test)]
+        self.site_file_log.push(request.clone());
+        let Some(shell) = self.shell.as_ref() else {
+            self.site_manager
+                .fail_file_request(crate::i18n::site_file_dialog_unavailable());
+            return;
+        };
+        let picked = match request {
+            FileRequest::Save { suggested } => pick_save(shell.hwnd(), &suggested),
+            FileRequest::Open => pick_open(shell.hwnd(), FileFilter::SiteList),
+            FileRequest::OpenKey => pick_open(shell.hwnd(), FileFilter::AnyFile),
+        };
+        self.site_manager.supply_file(picked, &mut self.sites);
+        self.flush_site_notice(now);
+    }
+
+    fn flush_site_notice(&mut self, now: f64) {
+        let Some(text) = self.site_manager.take_notice() else {
+            return;
+        };
+        self.persist_session();
+        self.notify(text, now);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn import_site_file(&mut self, path: PathBuf) {
+        self.site_manager.import_for_test(path, &mut self.sites);
+        self.flush_site_notice(0.0);
     }
 }
 
