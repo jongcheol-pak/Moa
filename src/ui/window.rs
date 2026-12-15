@@ -654,6 +654,7 @@ impl MoaWindow {
         range: std::ops::Range<usize>,
         per_row: usize,
         scale: f32,
+        list_width: f32,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         let entity = cx.entity().downgrade();
@@ -664,7 +665,7 @@ impl MoaWindow {
             .app
             .view_mut()
             .panel(id)
-            .map(|panel| (panel.view_mode(), panel.list().visible_columns()))
+            .map(|panel| (panel.view_mode(), panel.list().display_columns(list_width)))
         else {
             return Vec::new();
         };
@@ -815,7 +816,7 @@ impl MoaWindow {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let entity = cx.entity().downgrade();
-        let Some((address, tree_on, tree_tip, mode, sort, columns, len, message, summary, area)) =
+        let Some((address, tree_on, tree_tip, mode, sort, len, message, summary, area)) =
             self.app.view_mut().panel(id).map(|panel| {
                 (
                     panel.address_view(),
@@ -823,7 +824,6 @@ impl MoaWindow {
                     panel.tree_tooltip(),
                     panel.view_mode(),
                     panel.list().sort(),
-                    panel.list().visible_columns(),
                     panel.list().len(),
                     panel.status_message().to_owned(),
                     panel.status_summary(),
@@ -867,7 +867,14 @@ impl MoaWindow {
         let list_h = rect.h as f32 - PANE_CHROME_HEIGHT;
         let per_line = view_mode::per_line(mode, list_width, list_h);
         let lines = view_mode::line_count(len, per_line);
-        let header = mode
+        let columns = self
+            .app
+            .view_mut()
+            .panel(id)
+            .map(|panel| panel.list().display_columns(list_width))
+            .unwrap_or_default();
+        let content_width: f32 = columns.iter().map(|(_, width)| width).sum();
+        let mut header = mode
             .is_details()
             .then(|| crate::ui::view::file_list::details_header(&columns, sort, on_header, cx));
         self.row_editor(id, window, cx);
@@ -915,7 +922,7 @@ impl MoaWindow {
                 lines,
             );
             let (first, rest) = (shown.start, lines - shown.end);
-            let items = self.list_items(id, shown, per_line, scale, cx);
+            let items = self.list_items(id, shown, per_line, scale, list_width, cx);
             div()
                 .id(ElementId::Name(format!("list-{}", id.0).into()))
                 .flex_1()
@@ -936,16 +943,16 @@ impl MoaWindow {
                 })
                 .into_any_element()
         } else {
-            gpui::uniform_list(
+            let rows_list = gpui::uniform_list(
                 ElementId::Name(format!("list-{}", id.0).into()),
                 lines,
                 cx.processor(move |this, range, window: &mut Window, cx| {
-                    this.list_items(id, range, per_line, window.scale_factor(), cx)
+                    this.list_items(id, range, per_line, window.scale_factor(), list_width, cx)
                 }),
             )
             .track_scroll(&rows)
-            .flex_1()
-            .into_any_element()
+            .flex_1();
+            rows_list.into_any_element()
         };
         let (list, hint) = match area {
             ListArea::Loading => (crate::ui::view::file_list::skeleton(cx), None),
@@ -958,6 +965,25 @@ impl MoaWindow {
                 )),
             ),
             ListArea::Items => (list, None),
+        };
+        let list = match header.take() {
+            Some(header) => div()
+                .id(ElementId::Name(format!("details-scroll-{}", id.0).into()))
+                .flex_1()
+                .min_h_0()
+                .overflow_x_scroll()
+                .track_scroll(&columns_scroll)
+                .child(
+                    div()
+                        .h_full()
+                        .w(px(content_width.max(list_width)))
+                        .flex()
+                        .flex_col()
+                        .child(header)
+                        .child(list),
+                )
+                .into_any_element(),
+            None => list,
         };
         div()
             .flex_1()
@@ -1621,6 +1647,68 @@ mod tests {
     ];
 
     #[gpui::test]
+    fn 좁은_패널에서도_머리글과_행의_열이_맞는다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("narrow-columns", &["a.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        for _ in 0..3 {
+            cx.simulate_keystrokes("ctrl-\\");
+            cx.run_until_parked();
+        }
+        assert_eq!(panel_count(&view, cx), 4);
+        let repaint = view.read_with(cx, |this, _| this.repaint.clone());
+        let first = view.update(cx, |this, _| {
+            let area = this.area();
+            let layout = this.app.view_mut().layout().compute_rects(area);
+            layout.panes.first().map(|(id, _)| *id)
+        });
+        let first = first.expect("패널이 있다");
+        view.update(cx, |this, _| {
+            this.app.view_mut().set_active(first);
+            if let Some(panel) = this.app.view_mut().panel_mut(first) {
+                panel.navigate_to(tree.0.clone(), &repaint);
+            }
+        });
+        cx.run_until_parked();
+        let header = cx.debug_bounds("column-size").expect("크기 머리글이 있다");
+        let cell = cx
+            .debug_bounds("row-1-col-1")
+            .expect("첫 항목 줄의 크기 칸이 있다");
+        let area = cx
+            .debug_bounds("list-area-3")
+            .expect("넷째 패널의 목록 자리가 있다");
+        assert!(
+            header.left() > area.right(),
+            "크기 머리글이 좁은 패널 안에 들어와 있다 — 시험 전제가 맞지 않는다"
+        );
+        assert_eq!(
+            header.left(),
+            cell.left(),
+            "좁은 패널에서 크기 머리글과 크기 칸이 어긋난다"
+        );
+        cx.simulate_event(gpui::ScrollEvent {
+            position: area.center(),
+            delta: gpui::ScrollDelta::Pixels(point(px(-120.0), px(0.0))),
+            modifiers: Modifiers::none(),
+            touch_phase: gpui::TouchPhase::Moved,
+            source: gpui::ScrollSource::Pointer,
+        });
+        cx.run_until_parked();
+        let header_after = cx.debug_bounds("column-size").expect("크기 머리글");
+        let cell_after = cx.debug_bounds("row-1-col-1").expect("크기 칸");
+        assert!(
+            header_after.left() < header.left(),
+            "가로로 굴려도 머리글이 움직이지 않았다: {:?} → {:?}",
+            header.left(),
+            header_after.left()
+        );
+        assert_eq!(
+            header_after.left(),
+            cell_after.left(),
+            "가로로 굴린 뒤 머리글과 칸이 어긋난다"
+        );
+    }
+
+    #[gpui::test]
     fn 패널_메뉴는_요청한_순서와_문구를_그린다(cx: &mut TestAppContext) {
         let (_, cx) = open(cx);
         click(cx, "panel-menu-0");
@@ -2273,7 +2361,7 @@ mod tests {
             let view = this.app.view_mut();
             let active = view.active();
             view.panel(active)
-                .map(|panel| panel.list().visible_columns())
+                .map(|panel| panel.list().display_columns(0.0))
                 .unwrap_or_default()
         })
     }

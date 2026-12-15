@@ -161,6 +161,7 @@ pub fn details_header(
         div()
             .id(ElementId::Name(format!("column-{}", kind.as_key()).into()))
             .debug_selector(move || format!("column-{}", kind.as_key()))
+            .flex_none()
             .w(px(*width))
             .px_2()
             .flex()
@@ -231,6 +232,7 @@ pub fn details_row(
         .hover(|row| row.bg(theme.list_hover))
         .children(first.map(|(text, width)| {
             div()
+                .flex_none()
                 .w(px(width))
                 .px_2()
                 .flex()
@@ -245,8 +247,10 @@ pub fn details_row(
                         .child(name_or_editor(text, editor.take())),
                 )
         }))
-        .children(cells.map(|(text, width)| {
+        .children(cells.enumerate().map(|(slot, (text, width))| {
             div()
+                .debug_selector(move || format!("row-{index}-col-{}", slot + 1))
+                .flex_none()
                 .w(px(width))
                 .px_2()
                 .truncate()

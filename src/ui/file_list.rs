@@ -820,10 +820,10 @@ impl FileListView {
         }
     }
 
-    pub(crate) fn visible_columns(&self) -> Vec<(ColumnKind, f32)> {
+    pub(crate) fn display_columns(&self, viewport_width: f32) -> Vec<(ColumnKind, f32)> {
         let remote = matches!(self.model, ListModel::Remote(_));
         let kinds = self.columns.visible(remote, self.column_flags);
-        let widths = self.columns.widths_of(&kinds);
+        let widths = self.columns.effective(&kinds, viewport_width);
         kinds.into_iter().zip(widths).collect()
     }
 
