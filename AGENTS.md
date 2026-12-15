@@ -3,9 +3,9 @@
 > Rust 프로젝트용 가이드.
 
 ## Stack
-- **언어**: Rust stable (1.100+ — `gpui-pre` 0.3.16 의 매크로가 요구한다)
+- **언어**: Rust stable (1.100+ — `gpui-macros` 0.3 이 `trim_prefix_suffix` 를 쓴다)
 - **에디션**: 2024
-- **주요 crates**: gpui(`gpui-pre` =0.3.16)·gpui-component 0.13 (UI — DirectWrite 글꼴·Direct3D 11 그리기, 아이콘은 `gpui-kit-assets` 의 Lucide), windows (windows-rs — Win32·COM·셸 API), serde + serde_json (설정 직렬화), image (정보 화면 아이콘 디코드·축소 — png feature만), suppaftp (FTP·FTPS), ssh2 (SFTP)
+- **주요 crates**: gpui 0.3·gpui-component 1.0 (UI — DirectWrite 글꼴·Direct3D 11 그리기, 아이콘은 `gpui-kit-assets` 의 Lucide), windows (windows-rs — Win32·COM·셸 API), serde + serde_json (설정 직렬화), image (정보 화면 아이콘 디코드·축소 — png feature만), suppaftp (FTP·FTPS), ssh2 (SFTP)
 - **빌드 도구**: Cargo
 - **대상 플랫폼**: Windows 11 이상, x64 전용 (GUI 앱, 콘솔 창 없음)
 
