@@ -1148,8 +1148,8 @@ impl ExplorerApp {
     }
 
     /// 화면 글꼴 이름 (FR-48)
-    pub fn font_family(&self) -> String {
-        theme::ui_font_family(self.settings.selected_font())
+    pub fn font_family(&self, text: &gpui::TextSystem) -> String {
+        theme::ui_font_family(text, self.settings.selected_font())
     }
 
     pub fn workspace_list(&self) -> &WorkspaceList {

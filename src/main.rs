@@ -50,12 +50,12 @@ fn main() {
         explorer.use_fake_remote();
     }
     let bounds = start_bounds(&explorer);
-    let font_family = explorer.font_family();
     gpui_platform::application()
         .with_assets(moa::ui::icon::Assets)
         .run(move |cx| {
             gpui_component::init(cx);
             gpui_component::Theme::change(gpui_component::ThemeMode::Dark, None, cx);
+            let font_family = explorer.font_family(cx.text_system());
             gpui_component::Theme::global_mut(cx).font_family = font_family.into();
             let options = WindowOptions {
                 window_bounds: Some(bounds),

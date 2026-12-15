@@ -1,26 +1,8 @@
 //! 고를 수 있는 글꼴 목록을 워커 스레드에서 만든다 (FR-48).
-//!
-//! **UI 스레드에서 만들 수 없다** — 설치된 한글 글꼴을 전수로 읽는 데 1.5초쯤 걸리고
-//! (2026-08-13 실측: 이름 열거 1ms + 93개 읽기 1,525ms), 그 위에 아래의 등록 검증이 더 붙는다.
-//! 설정 대화를 여는 순간 그만큼 창이 멈추면 안 되므로 `ui::panel`의 `DirLoad`와 같은
-//! 방식(워커 + 1회용 채널 + 다시 그리기 요청)으로 감싼다 (AGENTS: UI 스레드 블로킹 I/O 금지).
-//!
-//! **읽히는 것과 쓸 수 있는 것은 다르다** — `D2Coding`은 바이트가 정상으로 돌아오는데
-//! egui에 등록하면 한글 폭이 0이 된다(글자가 통째로 사라진다). 그래서 목록을 만들 때
-//! 각 글꼴을 실제로 등록해 보고 **한글이 그려지는 것만** 남긴다. 목록에 있는데 고르면
-//! 깨지는 항목이 있으면 사용자에게는 그저 고장이다
-use std::sync::mpsc::{Receiver, TryRecvError};
+use crate::ui::repaint::Repaint;
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
-/// 등록 검증에 쓰는 글자 — 한글이 실제로 그려지는지만 보면 되므로 짧을수록 좋다
-const PROBE_TEXT: &str = "한글";
-const PROBE_FONT_PX: f32 = 14.0;
-/// 검증용으로 잠깐 등록할 때 쓰는 이름 (화면 글꼴 이름과 겹치지 않으면 된다)
-const PROBE_SLOT: &str = "글꼴 검증";
-
-/// 글꼴 목록 상태 — 아직 없음 / 만드는 중 / 준비됨.
-///
-/// 한 번 만든 목록은 다시 만들지 않는다. 앱이 도는 동안 설치 글꼴이 바뀌는 일은 드물고,
-/// 그때마다 1.5초를 다시 쓰면 대화를 여닫을 때마다 목록이 사라졌다 나타난다
 #[derive(Default)]
 pub struct FontScan {
     pending: Option<Receiver<Vec<String>>>,
@@ -30,6 +12,23 @@ pub struct FontScan {
 impl FontScan {
     pub fn new() -> FontScan {
         FontScan::default()
+    }
+
+    pub fn ensure_started(&mut self, text: Arc<gpui::TextSystem>, repaint: &Repaint) {
+        if self.ready.is_some() || self.pending.is_some() {
+            return;
+        }
+        let (tx, rx) = channel();
+        self.pending = Some(rx);
+        let repaint = repaint.clone();
+        std::thread::spawn(move || {
+            let names: Vec<String> = crate::app::fonts::hangul_face_names()
+                .into_iter()
+                .filter(|name| crate::ui::theme::font_installed(&text, name))
+                .collect();
+            let _ = tx.send(names);
+            repaint.request();
+        });
     }
 
     /// 워커가 끝냈으면 결과를 거둔다 — 매 프레임 불러도 된다
@@ -71,5 +70,65 @@ mod tests {
         let scan = FontScan::new();
         assert!(scan.names().is_none());
         assert!(!scan.is_scanning());
+    }
+
+    fn wait_names(scan: &mut FontScan) -> Vec<String> {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while scan.names().is_none() && std::time::Instant::now() < deadline {
+            scan.poll();
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        scan.names().map(<[String]>::to_vec).unwrap_or_default()
+    }
+
+    #[test]
+    fn 워커가_끝나면_목록이_준비되고_다시_그리기를_청한다() {
+        let asked = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let seen = asked.clone();
+        let repaint = Repaint::new(move |_| {
+            seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        });
+        let text = Arc::new(crate::ui::theme::real_text_system());
+        let mut scan = FontScan::new();
+        scan.ensure_started(text.clone(), &repaint);
+        assert!(scan.is_scanning(), "워커가 시작되지 않았다");
+        scan.ensure_started(text, &repaint);
+        let names = wait_names(&mut scan);
+        assert!(!names.is_empty(), "쓸 수 있는 글꼴이 하나도 없다");
+        assert!(!scan.is_scanning());
+        assert!(asked.load(std::sync::atomic::Ordering::SeqCst) >= 1);
+    }
+
+    #[test]
+    fn 목록의_모든_글꼴은_한글을_그린다() {
+        let text = Arc::new(crate::ui::theme::real_text_system());
+        let mut scan = FontScan::new();
+        scan.ensure_started(text.clone(), &Repaint::noop());
+        let names = wait_names(&mut scan);
+        for name in ["맑은 고딕", "굴림", "바탕"] {
+            assert!(
+                names.iter().any(|n| n == name),
+                "{name}이 빠졌다: {names:?}"
+            );
+        }
+        for name in &names {
+            assert!(
+                crate::ui::theme::font_installed(&text, name),
+                "{name}이 대체 글꼴로 풀린다"
+            );
+        }
+        let gdi = crate::app::fonts::hangul_face_names();
+        assert!(names.len() <= gdi.len());
+    }
+
+    #[test]
+    fn 목록을_받은_뒤에는_다시_읽지_않는다() {
+        let mut scan = FontScan::new();
+        scan.ready = Some(vec!["맑은 고딕".to_owned()]);
+        scan.ensure_started(
+            Arc::new(crate::ui::theme::real_text_system()),
+            &Repaint::noop(),
+        );
+        assert!(!scan.is_scanning(), "이미 목록이 있는데 다시 읽는다");
     }
 }
