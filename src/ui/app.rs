@@ -695,6 +695,8 @@ pub struct ExplorerApp {
     pub(crate) delete_log: Option<Vec<(Vec<PathBuf>, bool)>>,
     #[cfg(test)]
     pub(crate) installer_log: Vec<PathBuf>,
+    #[cfg(test)]
+    pub(crate) autostart_fake: Option<std::rc::Rc<std::cell::Cell<bool>>>,
     about_dialog: crate::ui::about_dialog::AboutDialog,
     quit_pending: bool,
     open_urls: Vec<&'static str>,
@@ -858,6 +860,8 @@ impl ExplorerApp {
             delete_log: None,
             #[cfg(test)]
             installer_log: Vec::new(),
+            #[cfg(test)]
+            autostart_fake: None,
             about_dialog: crate::ui::about_dialog::AboutDialog::default(),
             quit_pending: false,
             open_urls: Vec::new(),
@@ -979,7 +983,13 @@ impl ExplorerApp {
         }
         let id = self.workspaces.active().id;
         if let Some(view) = self.views.get_mut(&id) {
+            let display = crate::ui::panel::DisplayRules {
+                show_extensions: self.settings.show_extensions,
+                show_hidden: self.settings.show_hidden,
+                show_system: self.settings.show_system,
+            };
             for panel in view.panels.values_mut() {
+                panel.apply_display_rules(display, repaint);
                 panel.poll(repaint, &mut self.icons, &mut self.dir_cache);
                 if let Some(dir) = panel.take_visited() {
                     self.recent.visit(&dir);
@@ -1172,6 +1182,88 @@ impl ExplorerApp {
 
     pub fn settings_dialog_open(&self) -> bool {
         self.settings_dialog.is_open()
+    }
+
+    pub fn settings(&self) -> &AppSettings {
+        &self.settings
+    }
+
+    pub fn font_names(&mut self) -> Option<&[String]> {
+        self.font_scan.poll();
+        self.font_scan.names()
+    }
+
+    pub fn ensure_font_scan(
+        &mut self,
+        text: std::sync::Arc<gpui::TextSystem>,
+        repaint: &crate::ui::repaint::Repaint,
+    ) {
+        self.font_scan.ensure_started(text, repaint);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_font_names_for_test(&mut self, names: Vec<String>) {
+        self.font_scan.set_ready_for_test(names);
+    }
+
+    pub fn autostart_enabled(&self) -> bool {
+        #[cfg(test)]
+        if let Some(fake) = &self.autostart_fake {
+            return fake.get();
+        }
+        crate::app::autostart::is_enabled()
+    }
+
+    fn set_autostart(&self, on: bool) -> std::io::Result<()> {
+        #[cfg(test)]
+        if let Some(fake) = &self.autostart_fake {
+            fake.set(on);
+            return Ok(());
+        }
+        crate::app::autostart::set_enabled(on)
+    }
+
+    pub fn settings_event(
+        &mut self,
+        event: crate::ui::settings_dialog::SettingsEvent,
+    ) -> crate::ui::settings_dialog::SettingsOutcome {
+        use crate::ui::settings_dialog::{SettingsEvent, SettingsOutcome, apply};
+        let outcome = match event {
+            SettingsEvent::Close => {
+                self.settings_dialog.close();
+                return SettingsOutcome::default();
+            }
+            SettingsEvent::AutoStart => {
+                let on = !self.autostart_enabled();
+                match self.set_autostart(on) {
+                    Ok(()) => {
+                        self.settings.auto_start = on;
+                        SettingsOutcome {
+                            changed: true,
+                            ..SettingsOutcome::default()
+                        }
+                    }
+                    Err(_) => SettingsOutcome {
+                        notice: Some(crate::i18n::settings_auto_start_failed()),
+                        ..SettingsOutcome::default()
+                    },
+                }
+            }
+            event => apply(&event, &mut self.settings),
+        };
+        if outcome.language_changed {
+            crate::i18n::set_language(self.settings.language);
+            if let Some(tray) = &self.tray {
+                tray.update_tooltip();
+            }
+        }
+        if let Some(notice) = outcome.notice {
+            self.toast.show(notice.to_owned(), self.now);
+        }
+        if outcome.changed {
+            self.persist_session();
+        }
+        outcome
     }
 
     pub fn license_dialog_open(&self) -> bool {

@@ -54,6 +54,11 @@ impl FontScan {
         self.ready.as_deref()
     }
 
+    #[cfg(test)]
+    pub fn set_ready_for_test(&mut self, names: Vec<String>) {
+        self.ready = Some(names);
+    }
+
     /// 아직 읽는 중인가 — **시험 전용**이다. 화면은 `names()`가 `None`인 것으로 충분하다
     #[cfg(test)]
     pub fn is_scanning(&self) -> bool {

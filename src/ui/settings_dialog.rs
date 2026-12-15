@@ -7,47 +7,8 @@
 //! 바꾼 값은 **즉시 반영·저장**된다(사용자 결정). 일곱 항목이 모두 독립적인 토글·선택이라
 //! 서로 엮어 검증할 것이 없고, 글꼴·언어는 바뀌는 결과를 보며 고르는 편이 확실하다.
 //! 그래서 바닥 버튼은 `닫기` 하나이고 `취소`가 없다.
-use crate::app::settings::LanguageSetting;
+use crate::app::settings::{AppSettings, LanguageSetting};
 use crate::i18n;
-
-/// 대화 크기 — 사이트 관리자(1080×680)보다 작지만 **여섯 그룹이 다 들어갈 만큼**은 된다.
-///
-/// 처음 잡은 420×400은 `언어` 그룹이 잘리고 바닥의 `닫기`와 겹쳤다(2026-08-14 화면 확인).
-/// 그래도 창이 작으면 넘칠 수 있어 본문은 스크롤한다
-const DIALOG_WIDTH: f32 = 480.0;
-/// **2026-08-27에 560 → 660으로 올렸다** — `원격` 그룹(FR-67)이 늘며 여섯 그룹이 됐고,
-/// 560에서는 본문이 바닥 버튼 자리를 넘어 마지막 그룹을 스크롤해야만 볼 수 있었다.
-/// 스크롤은 넘쳤을 때의 안전망이지 평상시 배치가 아니다 (아래 두 시험이 그 둘을 따로 잰다).
-///
-/// **2026-08-28에 660 → 700으로 다시 올렸다** — `원격` 그룹에 전송 재시도 횟수(FR-37)가
-/// 한 줄 붙어 같은 일이 생겼다(본문 582px > 남은 자리 564px)
-const DIALOG_HEIGHT: f32 = 700.0;
-
-/// 헤더 높이 — 사이트 관리자와 같은 값이다. 같은 창 안의 대화 둘이 제목 줄 높이를
-/// 다르게 쓰면 번갈아 열었을 때 판이 흔들려 보인다.
-/// 바닥 줄 높이는 `dialog::FOOTER_HEIGHT`가 정본이다
-const HEADER_HEIGHT: f32 = 40.0;
-/// 그룹을 가르는 선 — 제목 위에 그어 앞 그룹과 끊는다 (첫 그룹 위에는 긋지 않는다)
-const DIVIDER_THICKNESS: f32 = 1.0;
-/// 구분선과 그 아래 그룹 제목 사이 여백
-const DIVIDER_GAP: f32 = 10.0;
-/// 본문 좌우 여백
-const BODY_PAD_X: f32 = 20.0;
-/// 헤더 제목의 왼쪽 여백 — 본문과 같은 선에서 시작한다
-const HEADER_PAD_LEFT: f32 = 20.0;
-const TITLE_FONT_PX: f32 = 14.0;
-/// 그룹 제목 — 본문 글자보다 작고 흐리다(항목이 아니라 묶음 이름임을 보인다)
-const GROUP_FONT_PX: f32 = 12.0;
-/// 그룹 제목 위 여백 — 앞 그룹과 떨어뜨린다
-const GROUP_GAP_TOP: f32 = 14.0;
-/// 그룹 제목과 첫 항목 사이
-const GROUP_GAP_BOTTOM: f32 = 6.0;
-/// 글꼴 드롭다운 폭 — 라벨(96px) 뒤 남는 자리에 맞춘다
-const FONT_FIELD_WIDTH: f32 = 240.0;
-/// 언어 드롭다운 폭 — 항목이 짧아 글꼴 목록만큼 넓을 이유가 없다
-const LANGUAGE_FIELD_WIDTH: f32 = 160.0;
-/// 갱신 주기 드롭다운 폭 — 항목이 `10초`~`10 minutes`라 언어 폭보다 좁아도 된다
-const REFRESH_FIELD_WIDTH: f32 = 120.0;
 
 // ── 문구 ──
 
@@ -145,22 +106,425 @@ fn retry_names() -> [&'static str; 10] {
     ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
 }
 
-/// 그룹 제목 위에 구분선을 그을지 — 첫 그룹은 위가 헤더라 긋지 않는다
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Divider {
-    Draw,
-    Skip,
+const DIALOG_WIDTH: f32 = 480.0;
+const BODY_MAX_HEIGHT: f32 = 560.0;
+const LABEL_WIDTH: f32 = 120.0;
+const FONT_FIELD_WIDTH: f32 = 240.0;
+const LANGUAGE_FIELD_WIDTH: f32 = 160.0;
+const REFRESH_FIELD_WIDTH: f32 = 120.0;
+const DROPDOWN_MAX_HEIGHT: f32 = 320.0;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SettingsEvent {
+    Font(Option<String>),
+    AutoStart,
+    TrayOnClose,
+    ShowExtensions,
+    ShowHidden,
+    ShowSystem,
+    RemoteAutoRefresh,
+    Refresh(usize),
+    Retry(usize),
+    Language(usize),
+    Close,
+}
+
+pub type OnSettings = std::rc::Rc<dyn Fn(SettingsEvent, &mut gpui::Window, &mut gpui::App)>;
+
+pub fn apply(event: &SettingsEvent, settings: &mut AppSettings) -> SettingsOutcome {
+    use crate::app::settings::{REMOTE_REFRESH_CHOICES, TRANSFER_RETRY_RANGE};
+    let mut outcome = SettingsOutcome::default();
+    let flip = |value: &mut bool| *value = !*value;
+    match event {
+        SettingsEvent::Font(name) => {
+            if name.as_deref() == settings.selected_font() {
+                return outcome;
+            }
+            settings.font_family = name.clone();
+            outcome.font_changed = true;
+        }
+        SettingsEvent::TrayOnClose => flip(&mut settings.tray_on_close),
+        SettingsEvent::ShowExtensions => flip(&mut settings.show_extensions),
+        SettingsEvent::ShowHidden => flip(&mut settings.show_hidden),
+        SettingsEvent::ShowSystem => flip(&mut settings.show_system),
+        SettingsEvent::RemoteAutoRefresh => flip(&mut settings.remote_auto_refresh),
+        SettingsEvent::Refresh(index) => match REMOTE_REFRESH_CHOICES.get(*index) {
+            Some(&secs) if secs != settings.remote_refresh_secs => {
+                settings.remote_refresh_secs = secs;
+            }
+            _ => return outcome,
+        },
+        SettingsEvent::Retry(index) => {
+            let chosen = *TRANSFER_RETRY_RANGE.start() + *index as u32;
+            if !TRANSFER_RETRY_RANGE.contains(&chosen) || chosen == settings.transfer_retry_count {
+                return outcome;
+            }
+            settings.transfer_retry_count = chosen;
+        }
+        SettingsEvent::Language(index) => match LANGUAGE_CHOICES.get(*index) {
+            Some(&language) if language != settings.language => {
+                settings.language = language;
+                outcome.language_changed = true;
+            }
+            _ => return outcome,
+        },
+        SettingsEvent::AutoStart | SettingsEvent::Close => return outcome,
+    }
+    outcome.changed = true;
+    outcome
+}
+
+pub struct SettingsView<'a> {
+    pub settings: &'a AppSettings,
+    pub fonts: FontChoices<'a>,
+    pub auto_start: bool,
+}
+
+fn row(label: &'static str, enabled: bool, field: gpui::AnyElement) -> gpui::AnyElement {
+    use gpui::{IntoElement, ParentElement, Styled, div, prelude::FluentBuilder, px};
+    div()
+        .flex()
+        .items_center()
+        .gap_2()
+        .py_1()
+        .child(
+            div()
+                .w(px(LABEL_WIDTH))
+                .flex_none()
+                .when(!enabled, |label| label.opacity(0.5))
+                .child(label),
+        )
+        .child(field)
+        .into_any_element()
+}
+
+fn toggle(
+    key: &'static str,
+    label: &'static str,
+    on_value: bool,
+    event: SettingsEvent,
+    on: &OnSettings,
+) -> gpui::AnyElement {
+    use gpui::{
+        InteractiveElement, IntoElement, ParentElement, Styled, div, prelude::FluentBuilder,
+    };
+    let on = on.clone();
+    div()
+        .flex()
+        .py_1()
+        .when(on_value, |cell| {
+            cell.child(div().debug_selector(move || format!("settings-toggle-{key}-on")))
+        })
+        .child(
+            div()
+                .debug_selector(move || format!("settings-toggle-{key}"))
+                .child(
+                    gpui_component::switch::Switch::new(gpui::ElementId::Name(
+                        format!("settings-toggle-{key}").into(),
+                    ))
+                    .label(label)
+                    .checked(on_value)
+                    .on_click(move |_, window, cx| on(event.clone(), window, cx)),
+                ),
+        )
+        .into_any_element()
+}
+
+fn dropdown(
+    key: &'static str,
+    width: f32,
+    current: usize,
+    enabled: bool,
+    names: Vec<String>,
+    pick: impl Fn(usize) -> SettingsEvent + 'static,
+    on: &OnSettings,
+) -> gpui::AnyElement {
+    use gpui::{
+        InteractiveElement, IntoElement, ParentElement, Styled, div, prelude::FluentBuilder, px,
+    };
+    use gpui_component::button::Button;
+    use gpui_component::menu::DropdownMenu;
+    use gpui_component::{Disableable, Sizable};
+    let on = on.clone();
+    let pick = std::rc::Rc::new(pick);
+    let shown = names.get(current).cloned().unwrap_or_default();
+    div()
+        .debug_selector(move || format!("settings-{key}"))
+        .when(!enabled, |cell| {
+            cell.child(div().debug_selector(move || format!("settings-{key}-disabled")))
+        })
+        .w(px(width))
+        .child(
+            Button::new(gpui::ElementId::Name(format!("settings-{key}").into()))
+                .outline()
+                .small()
+                .w_full()
+                .label(shown)
+                .disabled(!enabled)
+                .dropdown_menu(move |mut menu, _, _| {
+                    menu = menu.max_h(px(DROPDOWN_MAX_HEIGHT)).scrollable(true);
+                    for (index, name) in names.iter().enumerate() {
+                        let (on, pick) = (on.clone(), pick.clone());
+                        menu = menu.item(crate::ui::view::popup::menu_row(
+                            format!("settings-{key}-{index}"),
+                            name.clone(),
+                            index == current,
+                            move |_, window, cx| on(pick(index), window, cx),
+                        ));
+                    }
+                    menu
+                }),
+        )
+        .into_any_element()
+}
+
+fn group(
+    key: &'static str,
+    title: &'static str,
+    first: bool,
+    rows: Vec<gpui::AnyElement>,
+    cx: &gpui::App,
+) -> gpui::AnyElement {
+    use gpui::{
+        InteractiveElement, IntoElement, ParentElement, Styled, div, prelude::FluentBuilder,
+    };
+    use gpui_component::ActiveTheme;
+    let theme = cx.theme();
+    div()
+        .flex()
+        .flex_col()
+        .when(!first, |block| {
+            block.child(
+                div()
+                    .debug_selector(move || format!("settings-divider-{key}"))
+                    .my_2()
+                    .h(gpui::px(1.0))
+                    .bg(theme.border),
+            )
+        })
+        .child(
+            div()
+                .debug_selector(move || format!("settings-group-{key}"))
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .pb_1()
+                .child(title),
+        )
+        .children(rows)
+        .into_any_element()
+}
+
+pub fn view(model: SettingsView<'_>, on: OnSettings, cx: &gpui::App) -> gpui::AnyElement {
+    use crate::app::settings::{REMOTE_REFRESH_CHOICES, remote_refresh_secs, transfer_retry_count};
+    use crate::ui::dialog::{ButtonSpec, Dialog, DialogEvent, modal};
+    use gpui::{
+        InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled, div, px,
+    };
+    let settings = model.settings;
+    let font_field = match model.fonts.names {
+        None => div()
+            .debug_selector(|| "settings-font-scanning".into())
+            .child(i18n::settings_font_scanning())
+            .into_any_element(),
+        Some(names) => {
+            let mut options = vec![i18n::settings_font_default().to_owned()];
+            options.extend(names.iter().cloned());
+            let current = match settings.selected_font() {
+                None => 0,
+                Some(name) => match options.iter().position(|option| option == name) {
+                    Some(index) => index,
+                    None => {
+                        options.insert(1, name.to_owned());
+                        1
+                    }
+                },
+            };
+            let picks = options.clone();
+            dropdown(
+                "font",
+                FONT_FIELD_WIDTH,
+                current,
+                true,
+                options,
+                move |index| SettingsEvent::Font((index > 0).then(|| picks[index].clone())),
+                &on,
+            )
+        }
+    };
+    let refresh_names = refresh_names();
+    let refresh_shown = REMOTE_REFRESH_CHOICES
+        .iter()
+        .position(|secs| *secs == remote_refresh_secs(settings.remote_refresh_secs))
+        .unwrap_or(0);
+    let retry = retry_names();
+    let retry_shown = (transfer_retry_count(settings.transfer_retry_count) as usize)
+        .saturating_sub(1)
+        .min(retry.len() - 1);
+    let languages = language_names();
+    let language_shown = LANGUAGE_CHOICES
+        .iter()
+        .position(|choice| *choice == settings.language)
+        .unwrap_or(0);
+    let auto = settings.remote_auto_refresh;
+    let groups = vec![
+        group(
+            "appearance",
+            i18n::settings_group_appearance(),
+            true,
+            vec![row(i18n::settings_font(), true, font_field)],
+            cx,
+        ),
+        group(
+            "startup",
+            i18n::settings_group_startup(),
+            false,
+            vec![toggle(
+                "auto-start",
+                i18n::settings_auto_start(),
+                model.auto_start,
+                SettingsEvent::AutoStart,
+                &on,
+            )],
+            cx,
+        ),
+        group(
+            "exit",
+            i18n::settings_group_exit(),
+            false,
+            vec![toggle(
+                "tray",
+                i18n::settings_tray_on_close(),
+                settings.tray_on_close,
+                SettingsEvent::TrayOnClose,
+                &on,
+            )],
+            cx,
+        ),
+        group(
+            "files",
+            i18n::settings_group_files(),
+            false,
+            vec![
+                toggle(
+                    "extensions",
+                    i18n::settings_show_extensions(),
+                    settings.show_extensions,
+                    SettingsEvent::ShowExtensions,
+                    &on,
+                ),
+                toggle(
+                    "hidden",
+                    i18n::settings_show_hidden(),
+                    settings.show_hidden,
+                    SettingsEvent::ShowHidden,
+                    &on,
+                ),
+                toggle(
+                    "system",
+                    i18n::settings_show_system(),
+                    settings.show_system,
+                    SettingsEvent::ShowSystem,
+                    &on,
+                ),
+            ],
+            cx,
+        ),
+        group(
+            "remote",
+            i18n::settings_group_remote(),
+            false,
+            vec![
+                toggle(
+                    "remote-refresh",
+                    i18n::settings_remote_auto_refresh(),
+                    auto,
+                    SettingsEvent::RemoteAutoRefresh,
+                    &on,
+                ),
+                row(
+                    i18n::settings_remote_refresh_label(),
+                    auto,
+                    dropdown(
+                        "refresh",
+                        REFRESH_FIELD_WIDTH,
+                        refresh_shown,
+                        auto,
+                        refresh_names
+                            .iter()
+                            .map(|name| (*name).to_owned())
+                            .collect(),
+                        SettingsEvent::Refresh,
+                        &on,
+                    ),
+                ),
+                row(
+                    i18n::settings_transfer_retry_label(),
+                    true,
+                    dropdown(
+                        "retry",
+                        REFRESH_FIELD_WIDTH,
+                        retry_shown,
+                        true,
+                        retry.iter().map(|name| (*name).to_owned()).collect(),
+                        SettingsEvent::Retry,
+                        &on,
+                    ),
+                ),
+            ],
+            cx,
+        ),
+        group(
+            "language",
+            i18n::settings_group_language(),
+            false,
+            vec![row(
+                i18n::settings_language_label(),
+                true,
+                dropdown(
+                    "language",
+                    LANGUAGE_FIELD_WIDTH,
+                    language_shown,
+                    true,
+                    languages.iter().map(|name| (*name).to_owned()).collect(),
+                    SettingsEvent::Language,
+                    &on,
+                ),
+            )],
+            cx,
+        ),
+    ];
+    let body = div()
+        .id("settings-body")
+        .max_h(px(BODY_MAX_HEIGHT))
+        .overflow_y_scroll()
+        .flex()
+        .flex_col()
+        .text_sm()
+        .children(groups)
+        .into_any_element();
+    let buttons = [ButtonSpec::plain(i18n::close())];
+    let close = on.clone();
+    modal(
+        Dialog {
+            id: "settings",
+            title: i18n::settings_title().into(),
+            width: DIALOG_WIDTH,
+            buttons: &buttons,
+        },
+        body,
+        std::rc::Rc::new(move |event, window, cx| {
+            if matches!(event, DialogEvent::Button(_) | DialogEvent::Dismiss) {
+                close(SettingsEvent::Close, window, cx);
+            }
+        }),
+        cx,
+    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::app::settings::{TRANSFER_RETRY_RANGE, transfer_retry_count};
-
-    /// 목록이 아직 준비되지 않은 상태 — 대부분의 시험은 글꼴 목록과 무관하다
-    fn no_fonts() -> FontChoices<'static> {
-        FontChoices { names: None }
-    }
 
     #[test]
     fn 열고_닫는_상태가_바뀐다() {

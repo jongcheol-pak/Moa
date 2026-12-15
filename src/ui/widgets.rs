@@ -49,58 +49,8 @@ pub const FORM_LABEL_WIDTH: f32 = 96.0;
 pub const FORM_FIELD_HEIGHT: f32 = 28.0;
 /// 라벨과 필드 사이 간격
 pub const FORM_GAP: f32 = 10.0;
-/// 필드 안 좌우 여백
-#[allow(dead_code)]
-const FORM_FIELD_PAD_X: f32 = 8.0;
 /// 라벨·필드 글자 크기
 pub const FORM_FONT_PX: f32 = 13.0;
-/// 비밀번호 마스킹 문자 — 디자인의 `●`다 (인벤토리 #75)
-#[allow(dead_code)]
-const MASK_CHAR: char = '●';
-
-// ── 라디오·체크·스피너 (원본 `FileExplorer-FTP.dc.html:446-447`·`:453`·`:458-463`) ──
-
-/// 라디오 원 지름과 안쪽 점 (`:446-447`)
-#[allow(dead_code)]
-const RADIO_SIZE: f32 = 14.0;
-#[allow(dead_code)]
-const RADIO_DOT: f32 = 6.0;
-/// 체크 사각 한 변과 글리프 (`:453`)
-#[allow(dead_code)]
-const CHECK_SIZE: f32 = 14.0;
-/// 표시와 글자 사이 (`:445`·`:452` `gap:8px`)
-#[allow(dead_code)]
-const MARK_GAP: f32 = 8.0;
-/// 스피너 필드 (`:458-463`)
-pub const SPINNER_WIDTH: f32 = 92.0;
-pub const SPINNER_HEIGHT: f32 = 26.0;
-/// ▲▼ 칸 폭과 글리프 크기
-#[allow(dead_code)]
-const SPINNER_ARROW_WIDTH: f32 = 16.0;
-
-// ── 토글 스위치 (설정 화면 — FR-47) ──
-
-/// 스위치 트랙의 가로·세로. 세로가 곧 트랙의 지름이라 이 값이 둥글기를 정한다
-#[allow(dead_code)]
-const TOGGLE_TRACK_W: f32 = 36.0;
-const TOGGLE_TRACK_H: f32 = 20.0;
-/// 손잡이 반지름 — 트랙 안쪽에 여백(`TOGGLE_PAD`)을 남기고 들어간다
-const TOGGLE_KNOB_R: f32 = 7.0;
-const TOGGLE_PAD: f32 = 3.0;
-// 손잡이가 트랙 두께를 넘으면 위아래가 잘려 보인다. 값을 손볼 때 눈으로 확인하지 않아도
-// 되도록 **빌드 자체가 막는다** — 시험으로 두면 상수끼리의 비교라 clippy가 걷어낸다
-const _: () = assert!(TOGGLE_KNOB_R + TOGGLE_PAD <= TOGGLE_TRACK_H / 2.0);
-/// 손잡이 중심의 x 좌표 — 트랙 왼쪽 끝과 켜짐 여부로 정해진다.
-///
-/// 그리기와 떼어 둔 이유: 위치 계산은 눈으로 확인하기 어려운데 시험으로는 쉽게 고정된다
-#[allow(dead_code)]
-fn toggle_knob_x(track_left: f32, on: bool) -> f32 {
-    if on {
-        track_left + TOGGLE_TRACK_W - TOGGLE_PAD - TOGGLE_KNOB_R
-    } else {
-        track_left + TOGGLE_PAD + TOGGLE_KNOB_R
-    }
-}
 
 /// 메뉴 줄 하나에서 이번 프레임에 일어난 일 (FR-8 재개정).
 ///
@@ -123,16 +73,6 @@ pub(crate) struct MenuRowHit {
     ///
     /// 종전에는 하위 팝업이 부모 메뉴의 맨 위에 붙어, 어느 줄을 펼쳤든 같은 자리에 떴다
     pub top: f32,
-}
-
-/// 화면에 보일 글자 — 가릴 것이면 글자 수만큼 `●`로 바꾼다
-#[allow(dead_code)]
-fn display_text(value: &str, masked: bool) -> String {
-    if masked {
-        std::iter::repeat_n(MASK_CHAR, value.chars().count()).collect()
-    } else {
-        value.to_owned()
-    }
 }
 
 #[cfg(test)]
@@ -259,59 +199,11 @@ mod tests {
     }
 
     #[test]
-    fn 토글_손잡이는_켜짐_꺼짐에_따라_트랙_양끝에_붙는다() {
-        let left = 100.0;
-        let off = toggle_knob_x(left, false);
-        let on = toggle_knob_x(left, true);
-        assert!(off < on, "켜면 손잡이가 오른쪽으로 가야 한다");
-        // 양쪽 모두 트랙 안에 완전히 들어가야 한다 — 원이 테두리를 넘으면 잘려 보인다
-        assert!(
-            off - TOGGLE_KNOB_R >= left,
-            "꺼짐 손잡이가 트랙 왼쪽을 넘었다"
-        );
-        assert!(
-            on + TOGGLE_KNOB_R <= left + TOGGLE_TRACK_W,
-            "켜짐 손잡이가 트랙 오른쪽을 넘었다"
-        );
-        // 두 상태가 트랙 중심을 기준으로 대칭이어야 좌우 여백이 같아 보인다
-        let center = left + TOGGLE_TRACK_W / 2.0;
-        assert!(
-            ((center - off) - (on - center)).abs() < f32::EPSILON,
-            "좌우 여백이 다르다"
-        );
-    }
-
-    #[test]
-    fn 마스킹은_글자_수만큼_원문자를_만든다() {
-        assert_eq!(display_text("abc", true), "●●●");
-        assert_eq!(
-            display_text("비밀", true),
-            "●●",
-            "글자 수로 센다(바이트가 아니다)"
-        );
-        assert_eq!(display_text("", true), "");
-        assert_eq!(display_text("abc", false), "abc");
-    }
-
-    #[test]
     fn 폼_치수는_원본과_같다() {
         // 원본 `:425-426` — 라벨 96px · 필드 28px · 간격 10px
         assert_eq!(FORM_LABEL_WIDTH, 96.0);
         assert_eq!(FORM_FIELD_HEIGHT, 28.0);
         assert_eq!(FORM_GAP, 10.0);
-        assert_eq!(FORM_FIELD_PAD_X, 8.0);
         assert_eq!(FORM_FONT_PX, 13.0);
-    }
-
-    #[test]
-    fn 라디오_체크_스피너_치수는_원본과_같다() {
-        // 원본 `:446-447`(14px 원·6px 점)·`:453`(14px 사각)·`:458-463`(92×26·▲▼ 16px)
-        assert_eq!(RADIO_SIZE, 14.0);
-        assert_eq!(RADIO_DOT, 6.0);
-        assert_eq!(CHECK_SIZE, 14.0);
-        assert_eq!(MARK_GAP, 8.0);
-        assert_eq!(SPINNER_WIDTH, 92.0);
-        assert_eq!(SPINNER_HEIGHT, 26.0);
-        assert_eq!(SPINNER_ARROW_WIDTH, 16.0);
     }
 }

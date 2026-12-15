@@ -1705,7 +1705,11 @@ impl MoaWindow {
                 }
             }
             WindowRequest::Show => {}
-            WindowRequest::Quit => cx.quit(),
+            WindowRequest::Quit => {
+                #[cfg(test)]
+                self.app_ui.quits.set(self.app_ui.quits.get() + 1);
+                cx.quit()
+            }
         }
     }
 }

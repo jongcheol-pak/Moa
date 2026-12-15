@@ -12,7 +12,6 @@ pub mod dialog;
 pub mod dock;
 pub mod drag_preview;
 pub mod file_list;
-#[allow(dead_code)]
 pub mod font_scan;
 pub mod geom;
 pub mod icon;
@@ -32,7 +31,6 @@ pub mod remote_menu;
 pub mod remote_states;
 pub mod repaint;
 pub mod session;
-#[allow(dead_code)]
 pub mod settings_dialog;
 pub mod shell_context_menu;
 pub mod shell_host;
