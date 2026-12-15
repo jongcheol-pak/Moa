@@ -23,7 +23,7 @@ use crate::remote::connection::{ConnCommand, ConnectionId, ListSource};
 use crate::remote::manager::ConnectionManager;
 use crate::remote::types::{RemoteEntry, RemotePath, SiteId};
 use crate::remote::url::RemoteUrl;
-use crate::ui::address_bar::{AddressBar, AddressTarget, NavAction};
+use crate::ui::address_bar::{AddressTarget, NavAction};
 use crate::ui::file_list::{FileListAction, FileListView};
 use crate::ui::geom::Point;
 use crate::ui::list_common::{DropOutcome, DropTarget};
@@ -255,7 +255,6 @@ pub struct PanelState {
     /// **모든 탭은 태어날 때 항목을 얻는다**(처음 탭은 `new`, 되살린 탭은 `from_tabs`, 나머지는
     /// `sync_tab_view_mode`) — 빠진 탭이 있으면 돌아올 때 다른 탭의 모드를 받는다
     tab_views: HashMap<TabId, ViewMode>,
-    address: AddressBar,
     load: DirLoad,
     /// 마지막 목록 요청이 **자동 재조회**였으면 그 일련번호 (FR-67) — 손으로 부른 조회면 `None`.
     ///
@@ -397,7 +396,6 @@ impl PanelState {
             tabs: TabsModel::new(first),
             list,
             tab_views,
-            address: AddressBar::new(),
             load: DirLoad::new(),
             pending_dir: PathBuf::new(),
             pending_nav: PendingNav::None,
@@ -1535,8 +1533,7 @@ impl PanelState {
     ///
     /// 로컬 탭에서 필터가 비지 않았을 때만 시작한다. 떠 있던 폴더 열거는 버린다 — 늦게 끝나면
     /// 검색 결과를 폴더 목록으로 덮는다
-    #[allow(dead_code)]
-    fn start_search(&mut self, repaint: &Repaint) {
+    pub(crate) fn start_search(&mut self, repaint: &Repaint) {
         let needle = self.list.filter().to_lowercase();
         if needle.is_empty() {
             return;
@@ -1567,8 +1564,7 @@ impl PanelState {
 
     /// 필터란 글자가 바뀌었다 (FR-65). 검색 결과를 보이는 중이면 검색을 접고 이 폴더를 다시
     /// 읽는다 (FR-70) — 같은 폴더라 필터는 남는다(`start_load`)
-    #[allow(dead_code)]
-    fn change_filter(&mut self, text: &str, repaint: &Repaint) {
+    pub(crate) fn change_filter(&mut self, text: &str, repaint: &Repaint) {
         if self.list.is_searching() {
             let dir = self.dir().to_path_buf();
             self.start_load(dir, PendingNav::None, repaint);
@@ -2401,8 +2397,21 @@ impl PanelState {
         }
     }
 
-    pub(crate) fn status_message(&self) -> &str {
-        &self.status
+    pub(crate) fn status_message(&self) -> String {
+        let search = if self.search.is_running() {
+            Some(crate::i18n::search_running().to_owned())
+        } else if self.list.is_searching() && self.search.truncated() {
+            Some(crate::i18n::dynamic::search_truncated(
+                workers::SEARCH_LIMIT,
+            ))
+        } else {
+            None
+        };
+        match search {
+            Some(search) if self.status.is_empty() => search,
+            Some(search) => format!("{search} · {}", self.status),
+            None => self.status.clone(),
+        }
     }
 
     /// 원격 트리의 뿌리 — 활성 탭이 연결된 원격일 때만 있다.

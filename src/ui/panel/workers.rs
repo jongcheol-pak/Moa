@@ -142,7 +142,6 @@ impl DirLoad {
 
 /// 검색 결과를 이만큼에서 끊는다 (FR-70) — 드라이브 뿌리에서 한 글자로 찾으면 수백만 항목이
 /// 메모리에 쌓인다. 점진 표시(FR-69)가 다루는 규모에 맞췄다
-#[allow(dead_code)]
 pub(super) const SEARCH_LIMIT: usize = 100_000;
 
 /// 하위 폴더 이름 검색 상태 (FR-70) — `DirLoad`와 같은 방식(워커 + 세대 + 조각 채널)이다.
@@ -170,7 +169,6 @@ impl TreeSearch {
     }
 
     /// 워커에서 `root` 아래를 찾기 시작한다 — 앞선 검색은 멈추고 그 결과는 세대로 버린다
-    #[allow(dead_code)]
     pub(super) fn start(
         &mut self,
         root: PathBuf,
@@ -249,8 +247,6 @@ impl TreeSearch {
     pub(super) fn is_running(&self) -> bool {
         self.pending.is_some()
     }
-
-    #[allow(dead_code)]
     pub(super) fn truncated(&self) -> bool {
         self.truncated
     }

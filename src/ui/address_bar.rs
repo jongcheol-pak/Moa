@@ -11,12 +11,10 @@ use std::path::{Path, PathBuf};
 
 // ── 시각 토큰 (plan `## 시각 요소 분해` 1:1, 96DPI 기준 고정 px) ──
 /// 이름 필터 입력란의 폭 (FR-65·D8) — 줄이 하나 늘지 않게 주소창과 같은 줄에 둔다
-#[allow(dead_code)]
-const FILTER_WIDTH: f32 = 160.0;
+pub(crate) const FILTER_WIDTH: f32 = 160.0;
 /// 주소창이 지키는 최소 폭 — 패널이 좁아지면 **필터란이 먼저 줄어든다**.
 /// 긴 경로가 이미 잘려 보이는 자리라 주소창까지 함께 줄이면 어느 폴더인지 읽을 수 없다
-#[allow(dead_code)]
-const ADDRESS_MIN_WIDTH: f32 = 120.0;
+pub(crate) const ADDRESS_MIN_WIDTH: f32 = 120.0;
 
 /// 주소 스트립이 지금 가리키는 곳 — 탭의 소스를 그리기에 필요한 만큼만 빌려 온다.
 ///
@@ -109,96 +107,9 @@ impl<'a> AddressTarget<'a> {
     }
 }
 
-/// 주소 스트립이 한 프레임에 돌려주는 것 — 탐색 요청과 바뀐 이름 필터.
-///
-/// 둘을 한 벌로 돌려주는 이유: 같은 줄에서 함께 그려지므로 호출부가 한 번만 받아 처리한다
-pub struct AddressBarOutcome {
-    pub nav: Option<NavAction>,
-    /// 사용자가 필터란을 고쳤으면 그 새 값 — 고치지 않았으면 `None`이다 (FR-65)
-    pub filter: Option<String>,
-    /// 필터란에서 Enter 를 눌렀다 — 하위 폴더 검색을 시작하라는 뜻이다 (FR-70)
-    pub filter_submitted: bool,
-}
-
-/// 주소 스트립 상태 — 편집 중인 문자열만 보유한다(경로 정본은 패널이 갖는다)
-#[allow(dead_code)]
-pub struct AddressBar {
-    /// 입력 버퍼. 편집 중이 아니면 현재 경로로 계속 덮어쓴다
-    buffer: String,
-    /// 사용자가 입력란을 건드린 뒤인가 — 편집 중에는 폴더가 바뀌어도 버퍼를 덮지 않는다
-    editing: bool,
-}
-
-impl Default for AddressBar {
-    fn default() -> AddressBar {
-        AddressBar::new()
-    }
-}
-
-impl AddressBar {
-    pub fn new() -> AddressBar {
-        AddressBar {
-            buffer: String::new(),
-            editing: false,
-        }
-    }
-}
-
-/// 주소창과 필터란이 남은 폭 `rest`를 나눠 갖는 규칙 — `(주소창, 필터란)` (D8).
-///
-/// 주소창이 최소 폭을 **먼저** 챙기므로 패널이 좁아지면 필터란이 먼저 줄어든다.
-/// 다만 **그 최소 폭도 남은 폭을 넘지 못한다** — `ui.horizontal()`은 줄을 바꾸지 않아,
-/// 넘겨 주면 그만큼 패널 오른쪽으로 삐져나간다. 스플리터가 허용하는 최소 패널 폭
-/// (`app::layout::MIN_PANE_SIZE`, 120px)에서는 탐색 버튼 셋만으로 이미 그 지점에 닿는다.
-///
-/// `ui` 없이 셀 수 있게 떼어 둔다 — 경계값을 시험으로 못박기 위해서다
-#[allow(dead_code)]
-fn split_width(rest: f32, gap: f32) -> (f32, f32) {
-    let filter = (rest - ADDRESS_MIN_WIDTH - gap).clamp(0.0, FILTER_WIDTH);
-    let address = (rest - filter - gap)
-        .max(ADDRESS_MIN_WIDTH)
-        .min((rest - gap).max(0.0));
-    (address, filter)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    const GAP: f32 = 8.0;
-
-    #[test]
-    fn 넓으면_필터란이_고정_폭을_갖는다() {
-        // Acceptance ⓑ — 필터란 160px 고정, 주소창이 남은 폭 전부
-        let (address, filter) = split_width(800.0, GAP);
-        assert_eq!(filter, FILTER_WIDTH);
-        assert_eq!(address, 800.0 - FILTER_WIDTH - GAP);
-    }
-
-    #[test]
-    fn 좁아지면_필터란이_먼저_줄어든다() {
-        // Acceptance ⓒ — 주소창은 최소 폭을 지키고 필터란이 그 몫을 내놓는다
-        let (address, filter) = split_width(200.0, GAP);
-        assert_eq!(address, ADDRESS_MIN_WIDTH);
-        assert_eq!(filter, 200.0 - ADDRESS_MIN_WIDTH - GAP);
-    }
-
-    #[test]
-    fn 두_칸의_합은_어떤_폭에서도_남은_폭을_넘지_않는다() {
-        // `ui.horizontal()`은 줄을 바꾸지 않는다 — 넘기면 패널 밖으로 삐져나간다.
-        // 스플리터 최소 패널 폭(120px)에서 탐색 버튼 셋을 뺀 자리가 이 구간에 든다
-        for rest in [0.0, 8.0, 24.0, 120.0, 128.0, 129.0, 288.0, 800.0] {
-            let (address, filter) = split_width(rest, GAP);
-            assert!(
-                address >= 0.0 && filter >= 0.0,
-                "음수 폭이 나왔다 (rest {rest})"
-            );
-            assert!(
-                address + filter <= (rest - GAP).max(0.0) + f32::EPSILON,
-                "두 칸의 합이 남은 폭을 넘었다 (rest {rest}, 주소창 {address}, 필터 {filter})"
-            );
-        }
-    }
 
     fn r(s: &str) -> RemotePath {
         RemotePath::new(s)

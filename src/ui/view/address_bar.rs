@@ -1,5 +1,9 @@
+use crate::ui::address_bar::{ADDRESS_MIN_WIDTH, FILTER_WIDTH};
 use crate::ui::panel::AddressView;
-use gpui::{AnyElement, App, ElementId, Entity, IntoElement, ParentElement, Styled, Window, div};
+use gpui::{
+    AnyElement, App, ElementId, Entity, InteractiveElement, IntoElement, ParentElement, Styled,
+    Window, div, px,
+};
 use gpui_component::button::{Button, ButtonVariants};
 use gpui_component::input::{Input, InputState};
 use gpui_component::{ActiveTheme, Disableable, IconName, Sizable};
@@ -18,10 +22,11 @@ pub type OnAddress = Rc<dyn Fn(AddressEvent, &mut Window, &mut App)>;
 pub fn address_bar(
     panel: u32,
     view: &AddressView,
-    input: &Entity<InputState>,
+    inputs: (&Entity<InputState>, &Entity<InputState>),
     on: OnAddress,
     cx: &App,
 ) -> AnyElement {
+    let (input, filter) = inputs;
     let theme = cx.theme();
     let button = |name: &str, icon: IconName, enabled: bool, event: AddressEvent| {
         let on = on.clone();
@@ -58,6 +63,29 @@ pub fn address_bar(
             view.can_up,
             AddressEvent::Up,
         ))
-        .child(div().flex_1().child(Input::new(input).small()))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .flex()
+                .items_center()
+                .gap_1()
+                .child(
+                    div()
+                        .debug_selector(move || format!("address-input-{panel}"))
+                        .flex_1()
+                        .min_w(px(ADDRESS_MIN_WIDTH))
+                        .child(Input::new(input).small()),
+                )
+                .child(
+                    div()
+                        .debug_selector(move || format!("filter-input-{panel}"))
+                        .flex_shrink(1.0)
+                        .min_w_0()
+                        .w(px(FILTER_WIDTH))
+                        .child(Input::new(filter).small()),
+                ),
+        )
         .into_any_element()
 }

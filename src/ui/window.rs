@@ -82,6 +82,7 @@ pub struct MoaWindow {
     rename: Option<(usize, Entity<InputState>, Subscription)>,
     row_rename: Option<RowRename>,
     address_inputs: HashMap<(u32, u32), (Entity<InputState>, Subscription)>,
+    filter_inputs: HashMap<(u32, u32), (Entity<InputState>, Subscription)>,
     address_editing: Option<(u32, u32)>,
     list_scrolls: HashMap<(u32, u32), ListScroll>,
     icon_images: IconImages,
@@ -146,6 +147,7 @@ impl MoaWindow {
             rename: None,
             row_rename: None,
             address_inputs: HashMap::new(),
+            filter_inputs: HashMap::new(),
             address_editing: None,
             list_scrolls: HashMap::new(),
             icon_images: IconImages::new(icon_wake),
@@ -539,6 +541,56 @@ impl MoaWindow {
                 cx.notify();
             });
         self.address_inputs
+            .insert(key, (input.clone(), subscription));
+        input
+    }
+
+    fn filter_input(
+        &mut self,
+        id: PanelId,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<InputState> {
+        let key = (self.app.workspace_list().active().id.0, id.0);
+        if let Some((input, _)) = self.filter_inputs.get(&key) {
+            let input = input.clone();
+            if !input.read(cx).focus_handle(cx).is_focused(window) && input.read(cx).value() != text
+            {
+                let text = text.to_owned();
+                input.update(cx, |state, cx| state.set_value(text, window, cx));
+            }
+            return input;
+        }
+        let input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(crate::i18n::address_filter_hint())
+                .default_value(text.to_owned())
+        });
+        let subscription =
+            cx.subscribe_in(&input, window, move |this, input, event, window, cx| {
+                let repaint = this.repaint.clone();
+                match event {
+                    InputEvent::Change => {
+                        let value = input.read(cx).value().to_string();
+                        if let Some(panel) = this.app.view_mut().panel_mut(id)
+                            && panel.list().filter() != value
+                        {
+                            panel.change_filter(&value, &repaint);
+                        }
+                    }
+                    InputEvent::PressEnter { .. } => {
+                        this.app.view_mut().set_active(id);
+                        if let Some(panel) = this.app.view_mut().panel_mut(id) {
+                            panel.start_search(&repaint);
+                        }
+                        window.focus(&this.focus, cx);
+                    }
+                    _ => {}
+                }
+                cx.notify();
+            });
+        self.filter_inputs
             .insert(key, (input.clone(), subscription));
         input
     }
@@ -1180,7 +1232,7 @@ impl MoaWindow {
                     panel.view_mode(),
                     panel.list().sort(),
                     panel.list().len(),
-                    panel.status_message().to_owned(),
+                    panel.status_message(),
                     panel.status_summary(),
                     panel.list_area(),
                     panel.compare_counts().map(|(only, differs)| {
@@ -1193,6 +1245,13 @@ impl MoaWindow {
         };
         let drop_hover = self.drop_hover == Some(id);
         let input = self.address_input(id, &address.text, window, cx);
+        let filter_text = self
+            .app
+            .view_mut()
+            .panel(id)
+            .map(|panel| panel.list().filter().to_owned())
+            .unwrap_or_default();
+        let filter = self.filter_input(id, &filter_text, window, cx);
         let on_address: OnAddress = {
             let entity = entity.clone();
             Rc::new(move |event, _, cx| {
@@ -1349,7 +1408,11 @@ impl MoaWindow {
             .flex()
             .flex_col()
             .child(crate::ui::view::address_bar::address_bar(
-                id.0, &address, &input, on_address, cx,
+                id.0,
+                &address,
+                (&input, &filter),
+                on_address,
+                cx,
             ))
             .child(crate::ui::view::status_bar::status_bar(
                 id.0,
@@ -4928,6 +4991,138 @@ mod tests {
             "첫 탭의 폴더로 복사되지 않았다"
         );
         assert!(!other.0.join("사.txt").exists(), "활성 탭 폴더로 갔다");
+    }
+
+    fn list_names(view: &Entity<MoaWindow>, cx: &mut VisualTestContext) -> Vec<String> {
+        view.update(cx, |this, _| {
+            let view = this.app.view_mut();
+            let active = view.active();
+            let Some(list) = view.panel(active).map(|panel| panel.list()) else {
+                return Vec::new();
+            };
+            (0..list.len())
+                .filter_map(|index| {
+                    list.row_view(index, &[crate::ui::list_details::ColumnKind::Name])
+                        .and_then(|row| row.cells.first().cloned())
+                })
+                .collect()
+        })
+    }
+
+    #[gpui::test]
+    fn 넓으면_필터란이_고정_폭을_갖는다(cx: &mut TestAppContext) {
+        let (_view, cx) = open(cx);
+        let filter = cx.debug_bounds("filter-input-0").expect("필터란");
+        let address = cx.debug_bounds("address-input-0").expect("주소창");
+        assert!(
+            (f32::from(filter.size.width) - crate::ui::address_bar::FILTER_WIDTH).abs() < 0.5,
+            "필터란 폭 {:?}",
+            filter.size.width
+        );
+        assert!(
+            address.size.width > filter.size.width,
+            "주소창이 남은 폭을 갖지 않았다"
+        );
+    }
+
+    #[gpui::test]
+    fn 좁아지면_필터란이_먼저_줄어든다(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        let mut narrowest = 0;
+        for _ in 0..6 {
+            cx.simulate_keystrokes("ctrl-alt-right");
+            cx.run_until_parked();
+            narrowest = view.update(cx, |this, _| this.app.view_mut().active().0);
+            let filter = cx
+                .debug_bounds(leak(format!("filter-input-{narrowest}")))
+                .expect("필터란");
+            if f32::from(filter.size.width) < crate::ui::address_bar::FILTER_WIDTH - 1.0 {
+                break;
+            }
+        }
+        let filter = cx
+            .debug_bounds(leak(format!("filter-input-{narrowest}")))
+            .expect("필터란");
+        let address = cx
+            .debug_bounds(leak(format!("address-input-{narrowest}")))
+            .expect("주소창");
+        assert!(
+            f32::from(filter.size.width) < crate::ui::address_bar::FILTER_WIDTH - 1.0,
+            "좁은 패널에서도 필터란이 줄지 않았다"
+        );
+        assert!(
+            f32::from(address.size.width) >= crate::ui::address_bar::ADDRESS_MIN_WIDTH - 0.5,
+            "주소창이 최소 폭 아래로 줄었다: {:?}",
+            address.size.width
+        );
+    }
+
+    #[gpui::test]
+    fn 필터를_치면_이름이_걸리는_줄만_남는다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("filter-type", &["a.txt", "b.txt", "c.log"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        click(cx, "filter-input-0");
+        cx.simulate_input("txt");
+        cx.run_until_parked();
+        let names = list_names(&view, cx);
+        assert!(
+            names.contains(&"a.txt".to_owned()) && names.contains(&"b.txt".to_owned()),
+            "{names:?}"
+        );
+        assert!(
+            !names.contains(&"c.log".to_owned()),
+            "걸리지 않는 줄이 남았다: {names:?}"
+        );
+    }
+
+    #[gpui::test]
+    fn 필터란에서_enter를_누르면_검색_요청을_올린다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("filter-search", &["top.txt"]);
+        std::fs::create_dir_all(tree.0.join("sub")).expect("하위 폴더");
+        std::fs::write(tree.0.join("sub").join("deep-hit.txt"), b"x").expect("하위 파일");
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        click(cx, "filter-input-0");
+        cx.simulate_input("deep");
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert!(
+            wait_until(&view, cx, |this| {
+                let view = this.app.view_mut();
+                let active = view.active();
+                view.panel(active)
+                    .is_some_and(|panel| panel.list().is_searching() && !panel.list().is_empty())
+            }),
+            "하위 폴더 검색이 서지 않았다"
+        );
+        assert!(
+            list_names(&view, cx).contains(&"deep-hit.txt".to_owned()),
+            "하위 폴더의 결과가 없다"
+        );
+    }
+
+    #[gpui::test]
+    fn zip_파일을_두_번_누르면_안_목록이_선다(cx: &mut TestAppContext) {
+        use std::io::Write;
+        let tree = TempTree::new("zip-open", &[]);
+        let archive = tree.0.join("묶음.zip");
+        let mut writer = zip::ZipWriter::new(std::fs::File::create(&archive).expect("zip"));
+        writer
+            .start_file("속.txt", zip::write::SimpleFileOptions::default())
+            .expect("항목");
+        writer.write_all(b"zip").expect("본문");
+        writer.finish().expect("zip 닫기");
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let at = row_in(&view, cx, 0, "묶음.zip");
+        press(cx, at, 2);
+        assert!(
+            wait_until(&view, cx, |this| {
+                this.app.view_mut().panel(PanelId(0)).is_some_and(|panel| {
+                    panel.address_view().text.contains("묶음.zip") && panel.list().len() > 1
+                })
+            }),
+            "zip 안 목록이 서지 않았다"
+        );
+        assert!(list_names(&view, cx).contains(&"속.txt".to_owned()));
     }
 
     #[gpui::test]

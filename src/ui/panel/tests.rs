@@ -3184,3 +3184,122 @@ fn 크기를_모르는_보이는_폴더만_요청에_든다() {
     );
     assert_eq!(wanted, vec![std::path::PathBuf::from(r"C:\Docs\사진")]);
 }
+
+fn search_hit(name: &str, sub: Option<&str>) -> crate::fs::enumerate::FileEntry {
+    let mut row = batch(&[name]).remove(0);
+    row.location = sub.map(|sub| std::sync::Arc::from(std::path::Path::new(sub)));
+    row
+}
+
+fn searching_panel(
+    icons: &mut IconCache,
+    hits: Vec<crate::fs::enumerate::FileEntry>,
+) -> (PanelState, Repaint) {
+    let repaint = Repaint::noop();
+    let mut panel = docs_panel(icons);
+    panel.list.set_filter("a");
+    panel.start_search(&repaint);
+    assert!(panel.list.is_searching(), "검색이 시작되지 않았다");
+    panel.list.append_entries(hits, icons);
+    (panel, repaint)
+}
+
+#[test]
+fn 검색_결과는_폴더_목록으로_캐시에_담기지_않는다() {
+    let mut icons = IconCache::new();
+    let (mut panel, repaint) = searching_panel(&mut icons, vec![search_hit("a.txt", Some("sub"))]);
+    assert!(
+        panel.list.entries().is_none(),
+        "검색 결과를 폴더 목록으로 내줬다"
+    );
+    let mut cache = crate::panel::dir_cache::DirCache::new();
+    panel.pending_dir = std::path::PathBuf::from(r"C:\Docs");
+    panel
+        .load
+        .start(std::path::PathBuf::from(r"C:\Docs"), &repaint);
+    panel.try_cache_hit(&mut icons, &mut cache);
+    assert!(cache.get(std::path::Path::new(r"C:\Docs")).is_none());
+}
+
+#[test]
+fn 검색_중에는_변경_감시가_결과를_덮지_않는다() {
+    let mut icons = IconCache::new();
+    let (mut panel, repaint) = searching_panel(&mut icons, vec![search_hit("a.txt", Some("sub"))]);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let watcher = crate::fs::watcher::DirWatcher::start(
+        std::env::temp_dir(),
+        std::sync::mpsc::channel().0,
+        None,
+    );
+    panel.watch = Some(DirWatch { watcher, rx });
+    tx.send(()).unwrap();
+    panel.poll_watch(&repaint);
+    assert!(
+        !panel.load.is_loading(),
+        "검색 중에 감시 통지로 폴더를 다시 읽었다"
+    );
+    assert!(panel.list.is_searching());
+}
+
+#[test]
+fn 결과를_열면_그_폴더로_옮겨_그_항목을_고른다() {
+    let mut icons = IconCache::new();
+    let (mut panel, repaint) = searching_panel(&mut icons, vec![search_hit("a.txt", Some("sub"))]);
+    panel.handle_list_action(FileListAction::Open(0), &repaint);
+    assert_eq!(panel.pending_dir, std::path::PathBuf::from(r"C:\Docs\sub"));
+    assert_eq!(panel.list.filter(), "", "필터가 남았다");
+    panel.apply_enumerated(
+        EnumOutcome::Ok(batch(&["a.txt", "b.txt"])),
+        &mut icons,
+        &mut crate::panel::dir_cache::DirCache::new(),
+        &repaint,
+    );
+    assert_eq!(panel.dir(), std::path::Path::new(r"C:\Docs\sub"));
+    assert_eq!(
+        panel.list.selected_paths(),
+        vec![std::path::PathBuf::from(r"C:\Docs\sub\a.txt")],
+        "옮긴 폴더에서 그 항목이 골라지지 않았다"
+    );
+}
+
+#[test]
+fn 사라진_결과를_열어도_그_폴더로_옮길_뿐이다() {
+    let mut icons = IconCache::new();
+    let (mut panel, repaint) = searching_panel(&mut icons, vec![search_hit("a.txt", Some("sub"))]);
+    panel.handle_list_action(FileListAction::Open(0), &repaint);
+    panel.apply_enumerated(
+        EnumOutcome::Ok(batch(&["b.txt"])),
+        &mut icons,
+        &mut crate::panel::dir_cache::DirCache::new(),
+        &repaint,
+    );
+    assert_eq!(panel.dir(), std::path::Path::new(r"C:\Docs\sub"));
+    assert!(panel.list.selected_paths().is_empty());
+    assert!(
+        panel.pending_select.is_none(),
+        "고를 이름이 다음 탐색까지 남았다"
+    );
+}
+
+#[test]
+fn 필터를_고치면_검색을_접고_같은_폴더로_돌아온다() {
+    let mut icons = IconCache::new();
+    let (mut panel, repaint) = searching_panel(&mut icons, vec![search_hit("a.txt", Some("sub"))]);
+    panel.list.toggle_select(0);
+    panel.change_filter("ab", &repaint);
+    assert!(!panel.search.is_running(), "검색이 멈추지 않았다");
+    assert_eq!(panel.pending_dir, std::path::PathBuf::from(r"C:\Docs"));
+    assert_eq!(panel.list.filter(), "ab");
+    panel.change_filter("", &repaint);
+    panel.apply_enumerated(
+        EnumOutcome::Ok(batch(&["a.txt", "b.txt"])),
+        &mut icons,
+        &mut crate::panel::dir_cache::DirCache::new(),
+        &repaint,
+    );
+    assert!(!panel.list.is_searching());
+    assert!(
+        panel.list.selected_paths().is_empty(),
+        "검색 결과의 선택이 뿌리의 같은 이름 파일로 옮겨붙었다"
+    );
+}
