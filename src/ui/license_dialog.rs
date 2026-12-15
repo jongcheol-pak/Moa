@@ -7,48 +7,6 @@
 //! 고지 자료는 `app::licenses`가 exe에 담긴 자산에서 읽는다(대화를 처음 열 때 한 번).
 //! 이 모듈은 그리기만 하고 자료를 만들지 않는다.
 
-/// 대화 크기 — 사이트 관리자와 같다
-const DIALOG_WIDTH: f32 = 1080.0;
-const DIALOG_HEIGHT: f32 = 680.0;
-
-/// 헤더 — 설정·사이트 관리자와 같은 높이라 번갈아 열어도 제목 줄이 제자리에 선다
-const HEADER_HEIGHT: f32 = 40.0;
-const HEADER_PAD_LEFT: f32 = 20.0;
-const TITLE_FONT_PX: f32 = 16.0;
-
-/// 본문 여백과 두 열 사이 간격 — 사이트 관리자와 같은 값
-const BODY_PAD_X: f32 = 18.0;
-const BODY_PAD_TOP: f32 = 6.0;
-const BODY_GAP: f32 = 22.0;
-/// 좌측 목록 폭 — 사이트 관리자(400)보다 좁다. 담기는 것이 이름 한 줄뿐이고,
-/// 남는 자리는 전문을 넓게 읽는 데 쓰는 편이 낫다
-const LEFT_WIDTH: f32 = 320.0;
-
-/// 안내 문구와 그 아래 개수 사이
-const INTRO_LINE_GAP: f32 = 2.0;
-/// 안내와 목록 사이
-const INTRO_GAP: f32 = 8.0;
-/// 목록 웰 안쪽 여백
-const LIST_PAD_X: f32 = 6.0;
-const LIST_PAD_Y: f32 = 6.0;
-/// 목록 한 줄 높이 — 이름과 버전을 한 줄에 담는다
-const ROW_HEIGHT: f32 = 24.0;
-/// 이름 왼쪽 여백
-const ROW_PAD_X: f32 = 8.0;
-/// 이름과 버전 사이
-const VERSION_GAP: f32 = 8.0;
-
-/// 본문 글자 크기 — 폼 글꼴과 같다
-const BODY_FONT_PX: f32 = 13.0;
-/// 전문 글자 크기 — 본문보다 한 단 작게 두어 긴 원문이 한눈에 들어오게 한다
-const TEXT_FONT_PX: f32 = 12.0;
-/// 전문 위에 붙는 라이선스 이름
-const TEXT_TITLE_FONT_PX: f32 = 13.0;
-/// 오른쪽 열의 줄 간격
-const DETAIL_GAP: f32 = 6.0;
-/// 전문 사이를 가르는 여백 — 이중 라이선스는 전문이 둘 이상 이어진다
-const TEXT_GAP: f32 = 14.0;
-
 /// 오픈소스 라이선스 대화 — 열림 상태와 고른 자리만 든다.
 ///
 /// 자료를 자기 안에 복사하지 않는 이유: 자산은 `'static`이고 바뀌지 않아 사본이 필요 없다
@@ -84,6 +42,217 @@ fn clamp_selection(selected: usize, count: usize) -> usize {
     } else {
         0
     }
+}
+
+const DIALOG_WIDTH: f32 = 1080.0;
+const BODY_HEIGHT: f32 = 520.0;
+const LEFT_WIDTH: f32 = 320.0;
+const ROW_HEIGHT: f32 = 24.0;
+const TEXT_FONT_PX: f32 = 12.0;
+
+impl LicenseDialog {
+    pub fn select(&mut self, index: usize) {
+        self.selected = index;
+    }
+
+    pub fn selected(&self) -> usize {
+        self.selected
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LicenseEvent {
+    Select(usize),
+    Close,
+}
+
+pub type OnLicense = std::rc::Rc<dyn Fn(LicenseEvent, &mut gpui::Window, &mut gpui::App)>;
+
+fn detail(
+    data: &crate::app::licenses::LicenseData,
+    selected: usize,
+    cx: &gpui::App,
+) -> gpui::AnyElement {
+    use crate::i18n;
+    use gpui::{
+        InteractiveElement, IntoElement, ParentElement, Styled, div, prelude::FluentBuilder, px,
+    };
+    use gpui_component::ActiveTheme;
+    let theme = cx.theme();
+    let Some(entry) = data.crates.get(selected) else {
+        return div().into_any_element();
+    };
+    let muted = theme.muted_foreground;
+    div()
+        .flex()
+        .flex_col()
+        .gap_1()
+        .child(
+            div()
+                .debug_selector(|| "license-detail-name".into())
+                .text_base()
+                .child(format!("{} {}", entry.name, entry.version)),
+        )
+        .child(div().text_color(muted).child(entry.spdx.clone()))
+        .when(!entry.authors.is_empty(), |column| {
+            column.child(div().text_color(muted).child(format!(
+                "{}: {}",
+                i18n::licenses_copyright(),
+                entry.authors.join(", ")
+            )))
+        })
+        .when(entry.bundled, |column| {
+            column.child(div().text_color(muted).child(i18n::licenses_bundled_note()))
+        })
+        .when(entry.standard_text, |column| {
+            column.child(
+                div()
+                    .text_color(muted)
+                    .child(i18n::licenses_standard_note()),
+            )
+        })
+        .children(
+            entry
+                .texts(data)
+                .into_iter()
+                .enumerate()
+                .map(|(index, text)| {
+                    div()
+                        .debug_selector(move || format!("license-text-{index}"))
+                        .mt_3()
+                        .pt_2()
+                        .border_t_1()
+                        .border_color(theme.border)
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .child(div().child(text.spdx.clone()))
+                        .child(
+                            div()
+                                .text_size(px(TEXT_FONT_PX))
+                                .text_color(muted)
+                                .child(text.body.clone()),
+                        )
+                }),
+        )
+        .into_any_element()
+}
+
+pub fn view(dialog: &LicenseDialog, on: OnLicense, cx: &gpui::App) -> gpui::AnyElement {
+    use crate::i18n;
+    use crate::ui::dialog::{ButtonSpec, Dialog, modal};
+    use gpui::{
+        InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled, div,
+        prelude::FluentBuilder, px,
+    };
+    use gpui_component::ActiveTheme;
+    let data = crate::app::licenses::load();
+    let selected = clamp_selection(dialog.selected, data.crates.len());
+    let theme = cx.theme();
+    let rows = data.crates.iter().enumerate().map(|(index, entry)| {
+        let pick = on.clone();
+        div()
+            .id(gpui::ElementId::Name(format!("license-row-{index}").into()))
+            .debug_selector(move || format!("license-row-{index}"))
+            .h(px(ROW_HEIGHT))
+            .px_2()
+            .flex()
+            .items_center()
+            .gap_2()
+            .rounded(theme.radius)
+            .cursor_pointer()
+            .hover(|row| row.bg(theme.list_hover))
+            .when(index == selected, |row| {
+                row.bg(theme.list_active)
+                    .child(div().debug_selector(move || format!("license-row-{index}-selected")))
+            })
+            .child(div().truncate().child(entry.name.clone()))
+            .child(
+                div()
+                    .text_color(theme.muted_foreground)
+                    .child(entry.version.clone()),
+            )
+            .on_click(move |_, window, cx| pick(LicenseEvent::Select(index), window, cx))
+    });
+    let list = if data.crates.is_empty() {
+        div()
+            .flex_1()
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_color(theme.muted_foreground)
+            .child(i18n::licenses_unavailable())
+            .into_any_element()
+    } else {
+        div()
+            .id("license-list")
+            .debug_selector(|| "license-list".into())
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .p_1()
+            .children(rows)
+            .into_any_element()
+    };
+    let left = div()
+        .w(px(LEFT_WIDTH))
+        .h_full()
+        .min_h_0()
+        .flex_none()
+        .flex()
+        .flex_col()
+        .gap_1()
+        .child(
+            div()
+                .text_color(theme.muted_foreground)
+                .child(i18n::licenses_intro()),
+        )
+        .child(
+            div()
+                .text_color(theme.muted_foreground)
+                .child(i18n::dynamic::licenses_component_count(data.crates.len())),
+        )
+        .child(
+            div()
+                .mt_1()
+                .flex_1()
+                .min_h_0()
+                .flex()
+                .flex_col()
+                .border_1()
+                .border_color(theme.border)
+                .bg(theme.secondary)
+                .child(list),
+        );
+    let right = div()
+        .id("license-detail")
+        .debug_selector(|| "license-detail".into())
+        .flex_1()
+        .h_full()
+        .min_h_0()
+        .overflow_y_scroll()
+        .child(detail(data, selected, cx));
+    let body = div()
+        .h(px(BODY_HEIGHT))
+        .flex()
+        .gap_5()
+        .text_sm()
+        .child(left)
+        .child(right)
+        .into_any_element();
+    let buttons = [ButtonSpec::strong(i18n::close())];
+    let close = on.clone();
+    modal(
+        Dialog {
+            id: "licenses",
+            title: i18n::titlebar_licenses().into(),
+            width: DIALOG_WIDTH,
+            buttons: &buttons,
+        },
+        body,
+        std::rc::Rc::new(move |_, window, cx| close(LicenseEvent::Close, window, cx)),
+        cx,
+    )
 }
 
 #[cfg(test)]

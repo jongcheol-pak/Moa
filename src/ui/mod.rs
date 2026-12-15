@@ -2,7 +2,6 @@
 //!
 //! 이 모듈은 `app`(레이아웃 트리·워크스페이스·세션)·`panel`(탭 모델·히스토리·정렬)의
 //! 순수 로직과 `fs`(열거·감시·아이콘·셸)를 조립해 그린다. 단방향이며 하위 모듈은 `ui`를 모른다.
-#[allow(dead_code)]
 pub mod about_dialog;
 pub mod address_bar;
 pub mod app;
@@ -16,7 +15,6 @@ pub mod font_scan;
 pub mod geom;
 pub mod icon;
 pub mod icon_tex;
-#[allow(dead_code)]
 pub mod license_dialog;
 pub mod list_common;
 pub mod list_details;

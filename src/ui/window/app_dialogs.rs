@@ -17,10 +17,7 @@ impl MoaWindow {
         let area = self.area();
         self.app.apply_command(command, None, area, &self.repaint);
         for url in self.app.take_open_urls() {
-            #[cfg(test)]
-            self.app_ui.opened_urls.push(url);
-            #[cfg(not(test))]
-            cx.open_url(url);
+            self.open_url(url, cx);
         }
         cx.notify();
     }
@@ -33,7 +30,81 @@ impl MoaWindow {
         if let Some(dialog) = self.update_confirm_dialog(cx) {
             return Some(dialog);
         }
-        self.settings_dialog(cx)
+        if let Some(dialog) = self.settings_dialog(cx) {
+            return Some(dialog);
+        }
+        if let Some(dialog) = self.license_dialog(cx) {
+            return Some(dialog);
+        }
+        self.about_dialog(_window, cx)
+    }
+
+    pub(super) fn dismiss_app_dialog(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.app.update_confirm().is_some() {
+            self.app.answer_update_confirm(false);
+        } else if self.app.settings_dialog_open() {
+            self.on_settings(crate::ui::settings_dialog::SettingsEvent::Close, window, cx);
+        } else if self.app.license_dialog_open() {
+            self.app.license_dialog_mut().close();
+        } else if self.app.about_dialog_open() {
+            self.app.about_dialog_mut().close();
+        } else {
+            return false;
+        }
+        cx.notify();
+        true
+    }
+
+    fn open_url(&mut self, url: &'static str, cx: &mut Context<Self>) {
+        #[cfg(test)]
+        self.app_ui.opened_urls.push(url);
+        #[cfg(not(test))]
+        cx.open_url(url);
+        let _ = cx;
+    }
+
+    fn license_dialog(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        use crate::ui::license_dialog::{LicenseEvent, OnLicense, view};
+        if !self.app.license_dialog_open() {
+            return None;
+        }
+        let entity = cx.entity().downgrade();
+        let on: OnLicense = Rc::new(move |event, _, cx| {
+            let _ = entity.update(cx, |this, cx| {
+                let dialog = this.app.license_dialog_mut();
+                match event {
+                    LicenseEvent::Select(index) => dialog.select(index),
+                    LicenseEvent::Close => dialog.close(),
+                }
+                cx.notify();
+            });
+        });
+        Some(view(self.app.license_dialog_mut(), on, cx))
+    }
+
+    fn about_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        use crate::ui::about_dialog::{AboutEvent, OnAbout, view};
+        if !self.app.about_dialog_open() {
+            return None;
+        }
+        let icon = self.app.about_dialog_mut().icon(window.scale_factor());
+        let entity = cx.entity().downgrade();
+        let on: OnAbout = Rc::new(move |event, _, cx| {
+            let _ = entity.update(cx, |this, cx| {
+                match event {
+                    AboutEvent::OpenRepository => {
+                        this.open_url(crate::i18n::about_repository_url(), cx)
+                    }
+                    AboutEvent::Close => this.app.about_dialog_mut().close(),
+                }
+                cx.notify();
+            });
+        });
+        Some(view(icon, on, cx))
     }
 
     fn settings_dialog(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -158,6 +229,7 @@ mod tests {
         click(cx, "settings-button-0");
         pick(&view, cx, "settings-menu-item-licenses");
         assert!(view.read_with(cx, |this, _| this.app.license_dialog_open()));
+        click(cx, "licenses-button-0");
         pick(&view, cx, "settings-menu-item-about");
         assert!(view.read_with(cx, |this, _| this.app.about_dialog_open()));
     }
@@ -455,7 +527,7 @@ mod tests {
             f32::from(last_before.origin.y) > f32::from(viewport.height),
             "끝 항목이 처음부터 보이면 스크롤을 잴 수 없다"
         );
-        cx.simulate_event(gpui::ScrollWheelEvent {
+        cx.simulate_event(gpui::ScrollEvent {
             position: first.center(),
             delta: gpui::ScrollDelta::Pixels(gpui::point(gpui::px(0.0), gpui::px(-5000.0))),
             ..Default::default()
@@ -484,5 +556,114 @@ mod tests {
         click(cx, "settings-language");
         click(cx, "settings-button-0");
         assert_eq!(settings_of(&view, cx), before);
+    }
+
+    #[gpui::test]
+    fn 정보_대화는_이름_버전_저작권_라이선스_저장소를_그린다(
+        cx: &mut TestAppContext,
+    ) {
+        let _guard =
+            crate::i18n::LanguageGuard::lock(crate::app::settings::LanguageSetting::Korean);
+        let (view, cx) = open(cx);
+        pick(&view, cx, "settings-menu-item-about");
+        for selector in [
+            "about",
+            "about-icon",
+            "about-version",
+            "about-copyright",
+            "about-license",
+            "about-repository",
+        ] {
+            assert!(cx.debug_bounds(selector).is_some(), "{selector} 가 없다");
+        }
+        assert!(
+            cx.debug_bounds("about-title").is_none(),
+            "제목 줄을 두지 않는다"
+        );
+        click(cx, "about-repository");
+        let opened = view.read_with(cx, |this, _| this.app_ui.opened_urls.clone());
+        assert_eq!(opened, ["https://github.com/jongcheol-pak/Moa"]);
+    }
+
+    #[gpui::test]
+    fn 라이선스_대화에서_항목을_고르면_그_전문이_보인다(
+        cx: &mut TestAppContext,
+    ) {
+        let (view, cx) = open(cx);
+        pick(&view, cx, "settings-menu-item-licenses");
+        assert!(cx.debug_bounds("license-row-0-selected").is_some());
+        let data = crate::app::licenses::load();
+        assert!(data.crates.len() > 3);
+        click(cx, "license-row-2");
+        assert!(cx.debug_bounds("license-row-2-selected").is_some());
+        assert!(cx.debug_bounds("license-row-0-selected").is_none());
+        assert!(view.read_with(cx, |this, _| this.app.license_dialog_open()));
+        assert!(cx.debug_bounds("license-detail-name").is_some());
+        assert!(cx.debug_bounds("license-text-0").is_some());
+    }
+
+    #[gpui::test]
+    fn 라이선스_대화는_목록이_길어도_고정_높이_안에서_스크롤한다(
+        cx: &mut TestAppContext,
+    ) {
+        let (view, cx) = open(cx);
+        pick(&view, cx, "settings-menu-item-licenses");
+        let frame = cx.debug_bounds("licenses").expect("라이선스 대화");
+        assert!(
+            f32::from(frame.size.height) < 760.0,
+            "대화가 목록 길이만큼 늘어났다: {frame:?}"
+        );
+        for area in ["license-list", "license-detail"] {
+            let bounds = cx.debug_bounds(area).expect(area);
+            assert!(
+                bounds.bottom() <= frame.bottom() && bounds.origin.y >= frame.origin.y,
+                "{area} 가 대화 밖으로 늘어났다: {bounds:?} / {frame:?}"
+            );
+        }
+    }
+
+    #[gpui::test]
+    fn 라이선스_대화는_이중_라이선스_전문을_모두_보인다(
+        cx: &mut TestAppContext,
+    ) {
+        let data = crate::app::licenses::load();
+        let (index, count) = data
+            .crates
+            .iter()
+            .enumerate()
+            .map(|(index, entry)| (index, entry.texts(data).len()))
+            .find(|(_, count)| *count >= 2)
+            .expect("전문이 둘 이상인 구성 요소가 자산에 없다");
+        let (view, cx) = open(cx);
+        pick(&view, cx, "settings-menu-item-licenses");
+        view.update(cx, |this, cx| {
+            this.app.license_dialog_mut().select(index);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        for text in 0..count {
+            let selector: &'static str = Box::leak(format!("license-text-{text}").into_boxed_str());
+            assert!(cx.debug_bounds(selector).is_some(), "{selector} 가 없다");
+        }
+    }
+
+    #[gpui::test]
+    fn 대화_닫기와_바깥_누름과_esc_는_대화를_닫는다(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        pick(&view, cx, "settings-menu-item-about");
+        click(cx, "about-button-0");
+        assert!(!view.read_with(cx, |this, _| this.app.about_dialog_open()));
+        pick(&view, cx, "settings-menu-item-licenses");
+        cx.simulate_click(
+            gpui::point(gpui::px(5.0), gpui::px(300.0)),
+            gpui::Modifiers::none(),
+        );
+        cx.run_until_parked();
+        assert!(!view.read_with(cx, |this, _| this.app.license_dialog_open()));
+        pick(&view, cx, "settings-menu-item-about");
+        view.update_in(cx, |this, window, cx| {
+            assert!(this.dismiss_app_dialog(window, cx));
+        });
+        assert!(!view.read_with(cx, |this, _| this.app.about_dialog_open()));
     }
 }

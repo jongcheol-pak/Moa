@@ -842,6 +842,9 @@ impl MoaWindow {
             cx.notify();
             return true;
         }
+        if self.dismiss_app_dialog(window, cx) {
+            return true;
+        }
         self.dismiss_site_manager(window, cx)
     }
 

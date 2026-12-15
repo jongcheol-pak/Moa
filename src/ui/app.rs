@@ -1274,6 +1274,14 @@ impl ExplorerApp {
         self.about_dialog.is_open()
     }
 
+    pub fn about_dialog_mut(&mut self) -> &mut crate::ui::about_dialog::AboutDialog {
+        &mut self.about_dialog
+    }
+
+    pub fn license_dialog_mut(&mut self) -> &mut LicenseDialog {
+        &mut self.license_dialog
+    }
+
     pub fn workspace_list(&self) -> &WorkspaceList {
         &self.workspaces
     }

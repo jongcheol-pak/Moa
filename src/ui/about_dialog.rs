@@ -26,9 +26,10 @@ const META_FONT_PX: f32 = 12.0;
 /// 본문 폭 (D5) — 96px 아이콘 좌우로 여백이 남는다. 프레임 폭은 여기에 셸의 여백이 더해진다
 const BODY_WIDTH: f32 = 248.0;
 
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct AboutDialog {
     open: bool,
+    icon: Option<(std::sync::Arc<gpui::RenderImage>, u32)>,
 }
 
 impl AboutDialog {
@@ -43,6 +44,120 @@ impl AboutDialog {
     pub fn close(&mut self) {
         self.open = false;
     }
+
+    pub fn icon(&mut self, scale: f32) -> Option<std::sync::Arc<gpui::RenderImage>> {
+        let physical = physical_icon_px(scale);
+        if !cache_hit(self.icon.as_ref().map(|(_, size)| *size), physical) {
+            let image = icon_image(physical)?;
+            self.icon = Some((image, physical));
+        }
+        self.icon.as_ref().map(|(image, _)| image.clone())
+    }
+}
+
+fn resized_rgba(size: u32) -> Option<image::RgbaImage> {
+    let original = image::load_from_memory(ICON_ASSET).ok()?;
+    Some(
+        original
+            .resize_exact(size, size, image::imageops::FilterType::Lanczos3)
+            .to_rgba8(),
+    )
+}
+
+fn icon_image(size: u32) -> Option<std::sync::Arc<gpui::RenderImage>> {
+    let rgba = resized_rgba(size)?;
+    let bgra: Vec<u8> = rgba
+        .as_raw()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .flat_map(|[r, g, b, a]| [*b, *g, *r, *a])
+        .collect();
+    let buffer = image::RgbaImage::from_raw(size, size, bgra)?;
+    Some(std::sync::Arc::new(gpui::RenderImage::new(vec![
+        image::Frame::new(buffer),
+    ])))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AboutEvent {
+    OpenRepository,
+    Close,
+}
+
+pub type OnAbout = std::rc::Rc<dyn Fn(AboutEvent, &mut gpui::Window, &mut gpui::App)>;
+
+pub fn view(
+    icon: Option<std::sync::Arc<gpui::RenderImage>>,
+    on: OnAbout,
+    cx: &gpui::App,
+) -> gpui::AnyElement {
+    use crate::i18n;
+    use crate::ui::dialog::{ButtonSpec, Dialog, modal};
+    use gpui::{
+        InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled, div,
+        img, prelude::FluentBuilder, px,
+    };
+    use gpui_component::ActiveTheme;
+    let theme = cx.theme();
+    let muted = theme.muted_foreground;
+    let link = theme.link;
+    let url = i18n::about_repository_url();
+    let shown = url.strip_prefix("https://").unwrap_or(url);
+    let open = on.clone();
+    let line = |selector: &'static str, text: &'static str| {
+        div()
+            .debug_selector(move || selector.into())
+            .text_size(px(META_FONT_PX))
+            .text_color(muted)
+            .child(text)
+    };
+    let body = div()
+        .w(px(BODY_WIDTH))
+        .flex()
+        .flex_col()
+        .items_center()
+        .when_some(icon, |body, icon| {
+            body.child(
+                img(gpui::ImageSource::Render(icon))
+                    .debug_selector(|| "about-icon".into())
+                    .size(px(ICON_PX))
+                    .mb(px(ICON_TEXT_GAP)),
+            )
+        })
+        .child(
+            div()
+                .debug_selector(|| "about-version".into())
+                .text_size(px(NAME_FONT_PX))
+                .child(i18n::dynamic::about_version_line()),
+        )
+        .child(div().h(px(META_GAP)))
+        .child(line("about-copyright", i18n::about_copyright()))
+        .child(line("about-license", i18n::about_license()))
+        .child(
+            div()
+                .id("about-repository")
+                .debug_selector(|| "about-repository".into())
+                .text_size(px(META_FONT_PX))
+                .text_color(link)
+                .cursor_pointer()
+                .child(shown)
+                .on_click(move |_, window, cx| open(AboutEvent::OpenRepository, window, cx)),
+        )
+        .into_any_element();
+    let buttons = [ButtonSpec::strong(i18n::close())];
+    let close = on.clone();
+    modal(
+        Dialog {
+            id: "about",
+            title: gpui::SharedString::default(),
+            width: BODY_WIDTH + 2.0 * crate::ui::dialog::BODY_MARGIN as f32,
+            buttons: &buttons,
+        },
+        body,
+        std::rc::Rc::new(move |_, window, cx| close(AboutEvent::Close, window, cx)),
+        cx,
+    )
 }
 
 /// 들고 있는 텍스처를 그대로 쓸 수 있는가 — 만든 물리 크기가 요청과 같을 때만이다
@@ -140,5 +255,43 @@ mod tests {
         assert_eq!(physical_icon_px(0.0), 1);
         assert_eq!(physical_icon_px(-1.0), 1);
         assert_eq!(physical_icon_px(f32::NAN), 1);
+    }
+
+    #[test]
+    fn 닫힌_대화는_열림_상태가_아니다() {
+        assert!(!AboutDialog::default().is_open());
+    }
+
+    #[test]
+    fn 열고_닫으면_상태가_따라온다() {
+        let mut dialog = AboutDialog::default();
+        dialog.open();
+        assert!(dialog.is_open());
+        dialog.close();
+        assert!(!dialog.is_open());
+    }
+
+    #[test]
+    fn 요청한_크기로_줄여_준다() {
+        for size in [96, 144, 192] {
+            let image = resized_rgba(size).expect("아이콘을 줄이지 못했다");
+            assert_eq!((image.width(), image.height()), (size, size));
+        }
+    }
+
+    #[test]
+    fn 배율이_바뀌면_아이콘을_다시_만든다() {
+        let mut dialog = AboutDialog::default();
+        let first = dialog.icon(1.0).expect("아이콘");
+        let same = dialog.icon(1.0).expect("아이콘");
+        assert!(
+            std::sync::Arc::ptr_eq(&first, &same),
+            "같은 배율인데 다시 만들었다"
+        );
+        let bigger = dialog.icon(2.0).expect("아이콘");
+        assert!(
+            !std::sync::Arc::ptr_eq(&first, &bigger),
+            "배율이 바뀌었는데 그대로다"
+        );
     }
 }
