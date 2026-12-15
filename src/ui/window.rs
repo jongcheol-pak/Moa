@@ -627,6 +627,31 @@ impl MoaWindow {
         cx.notify();
     }
 
+    fn export_drag(&mut self, drag: &RowDrag, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(files) = self
+            .app
+            .view_mut()
+            .panel(PanelId(drag.panel))
+            .map(|panel| panel.drag_from(drag.index))
+        else {
+            return;
+        };
+        if self.app.begin_export(files) {
+            cx.stop_active_drag(window);
+            self.drop_hover = None;
+            cx.notify();
+        }
+    }
+
+    fn hover_drop(&mut self, id: PanelId, inside: bool, cx: &mut Context<Self>) {
+        match (self.drop_hover == Some(id), inside) {
+            (false, true) => self.drop_hover = Some(id),
+            (true, false) => self.drop_hover = None,
+            _ => return,
+        }
+        cx.notify();
+    }
+
     fn on_row_drop(
         &mut self,
         target: PanelId,
@@ -1183,18 +1208,28 @@ impl MoaWindow {
                                     let from = event.drag(cx).panel;
                                     let inside = from != id.0
                                         && event.bounds.contains(&event.event.position);
-                                    let hover = (this.drop_hover == Some(id), inside);
-                                    match hover {
-                                        (false, true) => this.drop_hover = Some(id),
-                                        (true, false) => this.drop_hover = None,
-                                        _ => return,
-                                    }
-                                    cx.notify();
+                                    this.hover_drop(id, inside, cx);
                                 },
                             ))
                             .on_drop(cx.listener(move |this, drag: &RowDrag, window, cx| {
                                 this.on_row_drop(id, None, drag, window.modifiers().shift, cx)
                             }))
+                            .on_drag_move(cx.listener(
+                                move |this,
+                                      event: &gpui::DragMoveEvent<gpui::ExternalPaths>,
+                                      _,
+                                      cx| {
+                                    let inside = event.bounds.contains(&event.event.position);
+                                    this.hover_drop(id, inside, cx);
+                                },
+                            ))
+                            .on_drop(cx.listener(
+                                move |this, paths: &gpui::ExternalPaths, _, cx| {
+                                    this.drop_hover = None;
+                                    this.app.os_drop(id, paths.paths().to_vec());
+                                    cx.notify();
+                                },
+                            ))
                             .when(drop_hover, |area| {
                                 area.child(
                                     div()
@@ -1468,6 +1503,15 @@ impl Render for MoaWindow {
             .capture_any_mouse_down(cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
                 this.menu_press(event.position, cx)
             }))
+            .on_drag_move(
+                cx.listener(|this, event: &gpui::DragMoveEvent<RowDrag>, window, cx| {
+                    let viewport = Bounds::new(gpui::Point::default(), window.viewport_size());
+                    if !viewport.contains(&event.event.position) {
+                        let drag = event.drag(cx).clone();
+                        this.export_drag(&drag, window, cx);
+                    }
+                }),
+            )
             .on_key_down(
                 cx.listener(|this, event: &KeyDownEvent, window, cx| {
                     this.on_key(event, window, cx)
@@ -4014,6 +4058,86 @@ mod tests {
         assert!(
             cx.debug_bounds(leak(format!("drop-target-{r}"))).is_none(),
             "놓은 뒤에도 강조가 남았다"
+        );
+    }
+
+    fn os_drop(cx: &mut VisualTestContext, at: gpui::Point<Pixels>, paths: Vec<PathBuf>) {
+        cx.simulate_event(gpui::FileDropEvent::Entered {
+            position: at,
+            paths: gpui::ExternalPaths(paths.into_iter().collect()),
+        });
+        cx.simulate_event(gpui::FileDropEvent::Pending { position: at });
+        cx.run_until_parked();
+        cx.simulate_event(gpui::FileDropEvent::Submit { position: at });
+        cx.run_until_parked();
+    }
+
+    #[gpui::test]
+    fn 바깥에서_끌어온_파일을_패널에_놓으면_그_폴더로_복사한다(
+        cx: &mut TestAppContext,
+    ) {
+        let outside = TempTree::new("os-drop-src", &["밖.txt"]);
+        let target = TempTree::new("os-drop-dst", &[]);
+        let (view, cx) = open_at(cx, &target.0, ViewMode::Details);
+        let id = view.update(cx, |this, _| this.app.view_mut().active().0);
+        let area = cx
+            .debug_bounds(leak(format!("list-area-{id}")))
+            .expect("목록 자리");
+        os_drop(cx, area.center(), vec![outside.0.join("밖.txt")]);
+        assert!(
+            wait_for_path(&target.0.join("밖.txt"), true),
+            "끌어온 파일이 그 폴더로 복사되지 않았다"
+        );
+        assert!(
+            outside.0.join("밖.txt").exists(),
+            "복사인데 원본이 사라졌다"
+        );
+    }
+
+    #[gpui::test]
+    fn 끌어온_파일이_패널_밖이면_아무것도_하지_않는다(cx: &mut TestAppContext) {
+        let outside = TempTree::new("os-drop-miss-src", &["밖.txt"]);
+        let target = TempTree::new("os-drop-miss-dst", &[]);
+        let (_view, cx) = open_at(cx, &target.0, ViewMode::Details);
+        let side = cx.debug_bounds("sidebar-add").expect("사이드바");
+        os_drop(cx, side.center(), vec![outside.0.join("밖.txt")]);
+        std::thread::sleep(Duration::from_millis(500));
+        assert!(
+            !target.0.join("밖.txt").exists(),
+            "패널 밖에 놓았는데 복사됐다"
+        );
+    }
+
+    #[gpui::test]
+    fn 창_밖으로_나가면_내보내기를_한_번만_요청한다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("export-drag", &["보낼.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let id = view.update(cx, |this, _| this.app.view_mut().active().0);
+        let from = row_in(&view, cx, id, "보낼.txt");
+        cx.simulate_event(gpui::MouseDownEvent {
+            button: MouseButton::Left,
+            position: from,
+            modifiers: Modifiers::none(),
+            click_count: 1,
+            first_mouse: false,
+        });
+        for x in [20.0, 0.0, -30.0, -60.0, -90.0] {
+            cx.simulate_mouse_move(
+                gpui::point(px(x), from.y),
+                MouseButton::Left,
+                Modifiers::none(),
+            );
+            cx.run_until_parked();
+        }
+        assert!(
+            !cx.update(|_, cx| cx.has_active_drag()),
+            "앱 안 끌기가 남았다"
+        );
+        let log = view.update(cx, |this, _| this.app.export_log().to_vec());
+        assert_eq!(
+            log,
+            vec![vec![tree.0.join("보낼.txt")]],
+            "내보내기 요청이 한 번이 아니다"
         );
     }
 

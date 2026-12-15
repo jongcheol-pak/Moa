@@ -369,7 +369,6 @@ impl WorkspaceView {
     }
 
     /// 탐색기에서 끌어온 것을 그 패널에 놓으면 어디로 가는가 (FR-61) — 받지 않는 자리면 `None`
-    #[allow(dead_code)]
     fn os_drop_landing(&self, panel: PanelId) -> Option<OsDropTarget> {
         let panel = self.panels.get(&panel)?;
         match (panel.active_site(), panel.remote_dir()) {
@@ -687,6 +686,9 @@ pub struct ExplorerApp {
     menu_ticket: u64,
     shell_menu: Option<shell_menu::OpenShellMenu>,
     pending_show_more: Option<shell_menu::PendingShowMore>,
+    pending_export: Option<Vec<PathBuf>>,
+    #[cfg(test)]
+    export_log: Vec<Vec<PathBuf>>,
     /// 이름 바꾸기·삭제의 결과를 받는 자리 (FR-64) — 복사와 같은 방식이다
     file_op_tx: std::sync::mpsc::Sender<crate::fs::file_op::FileOpOutcome>,
     file_op_rx: std::sync::mpsc::Receiver<crate::fs::file_op::FileOpOutcome>,
@@ -835,6 +837,9 @@ impl ExplorerApp {
             menu_ticket: 0,
             shell_menu: None,
             pending_show_more: None,
+            pending_export: None,
+            #[cfg(test)]
+            export_log: Vec::new(),
             file_op_tx,
             file_op_rx,
             undo_log: crate::fs::undo::UndoLog::default(),
@@ -1108,6 +1113,40 @@ impl ExplorerApp {
 
     pub(crate) fn favorite_entries(&self) -> Vec<crate::app::favorites::FavoriteEntry> {
         self.favorites.entries()
+    }
+
+    pub(crate) fn begin_export(&mut self, drag: list_common::FileDrag) -> bool {
+        let Some(sources) = drag
+            .items
+            .iter()
+            .map(|item| match item {
+                list_common::DragItem::Local { path, .. } => Some(path.clone()),
+                list_common::DragItem::Remote { .. } | list_common::DragItem::Zip { .. } => None,
+            })
+            .collect::<Option<Vec<PathBuf>>>()
+            .filter(|sources| !sources.is_empty())
+        else {
+            return false;
+        };
+        self.pending_export = Some(sources);
+        true
+    }
+
+    pub(crate) fn os_drop(&mut self, panel: PanelId, dropped: Vec<PathBuf>) {
+        let landed = self
+            .views
+            .get(&self.workspaces.active().id)
+            .and_then(|view| view.os_drop_landing(panel));
+        match landed {
+            Some(OsDropTarget::Remote { site, dir }) => self.spawn_os_drop_scan(site, dir, dropped),
+            Some(OsDropTarget::Local(dest)) => {
+                let sources = list_common::outside_of(dropped, &dest);
+                if !sources.is_empty() {
+                    self.start_local_transfer(dest, sources, crate::fs::file_op::Transfer::Copy)
+                }
+            }
+            None => {}
+        }
     }
 
     pub(crate) fn note_pressed(&mut self, panel: PanelId) {
@@ -1765,7 +1804,6 @@ impl ExplorerApp {
     ///
     /// 결과를 채널로 받아 다음 프레임에 `start_transfer`로 보낸다 — 펼치기(`expand_rx`)와
     /// 같은 방식이며, 그래야 수천 개를 끌어다 놓아도 프레임이 멈추지 않는다
-    #[allow(dead_code)]
     fn spawn_os_drop_scan(
         &mut self,
         site: crate::remote::types::SiteId,
@@ -2341,7 +2379,6 @@ fn overlap_area(a: LayoutRect, b: LayoutRect) -> i64 {
 }
 
 /// OS에서 끌어온 것이 놓인 자리 (FR-61) — 탭의 종류가 처리를 가른다
-#[allow(dead_code)]
 enum OsDropTarget {
     Local(std::path::PathBuf),
     Remote {

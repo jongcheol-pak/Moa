@@ -560,6 +560,8 @@ fn should_close(just_opened: bool, clicked_outside: bool, escape: bool) -> bool 
 /// **1이면 부족하다** — 그때 표시돼 있는 것은 메뉴가 그려진 N이라 증상이 그대로다
 const SHOW_MORE_SKIP_FRAMES: u8 = 2;
 
+const EXPORT_PREVIEW_PT: f32 = 96.0;
+
 pub(crate) struct PendingShowMore {
     pub folder: std::path::PathBuf,
     pub items: Vec<std::path::PathBuf>,
@@ -911,6 +913,11 @@ impl super::ExplorerApp {
     }
 
     #[cfg(test)]
+    pub(crate) fn export_log(&self) -> &[Vec<std::path::PathBuf>] {
+        &self.export_log
+    }
+
+    #[cfg(test)]
     pub(crate) fn set_menu_worker(
         &mut self,
         worker: Option<crate::fs::shell_menu_worker::ShellMenuWorker>,
@@ -1066,17 +1073,29 @@ impl super::ExplorerApp {
 
     pub(crate) fn run_frame_modal(&mut self, scale: f32) -> bool {
         let ready = take_ready(&mut self.pending_show_more);
-        let mut export: Option<()> = None;
-        if let FrameModal::ShowMore(show) = frame_modal(ready, &mut export)
-            && let Some(shell) = self.shell.as_ref()
-        {
-            let (x, y) = shell.to_screen(
-                (show.pos.x * scale).round() as i32,
-                (show.pos.y * scale).round() as i32,
-            );
-            shell.popup(&show.folder, &show.items, x, y);
+        match frame_modal(ready, &mut self.pending_export) {
+            FrameModal::ShowMore(show) => {
+                if let Some(shell) = self.shell.as_ref() {
+                    let (x, y) = shell.to_screen(
+                        (show.pos.x * scale).round() as i32,
+                        (show.pos.y * scale).round() as i32,
+                    );
+                    shell.popup(&show.folder, &show.items, x, y);
+                }
+            }
+            FrameModal::Export(sources) => {
+                #[cfg(test)]
+                self.export_log.push(sources.clone());
+                if self.shell.is_some() {
+                    crate::fs::drag_source::start_copy_drag(
+                        &sources,
+                        (EXPORT_PREVIEW_PT * scale).round() as i32,
+                    );
+                }
+            }
+            FrameModal::Idle => {}
         }
-        self.pending_show_more.is_some()
+        self.pending_show_more.is_some() || self.pending_export.is_some()
     }
 
     pub(crate) fn settle_shell_menu_open(&mut self) {
