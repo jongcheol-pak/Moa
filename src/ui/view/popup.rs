@@ -1,7 +1,6 @@
 use gpui::{App, ClickEvent, InteractiveElement, ParentElement, SharedString, Window, div};
 use gpui_component::menu::PopupMenuItem;
 
-/// 팝업 메뉴 한 줄 — 시험이 찾을 선택자를 달고, 체크된 줄에는 `<선택자>-checked` 도 단다
 pub fn menu_row(
     selector: String,
     label: impl Into<SharedString>,
