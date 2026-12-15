@@ -39,7 +39,6 @@ pub mod status_bar;
 pub mod tabs;
 pub mod theme;
 pub mod titlebar;
-#[allow(dead_code)]
 pub mod toast;
 pub mod tray;
 pub mod tree;

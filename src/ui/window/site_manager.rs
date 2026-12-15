@@ -294,6 +294,56 @@ mod tests {
     }
 
     #[gpui::test]
+    fn 사이트를_등록하면_토스트가_뜨고_3_2초_뒤_사라진다(
+        cx: &mut TestAppContext,
+    ) {
+        let _guard =
+            crate::i18n::LanguageGuard::lock(crate::app::settings::LanguageSetting::Korean);
+        let (view, cx) = open(cx);
+        open_manager(cx);
+        type_into(cx, "sm-field-host", "fake.invalid");
+        click(cx, "sm-logon");
+        click(cx, "sm-logon-1");
+        click(cx, "site-manager-button-1");
+        let shown = view.update(cx, |this, _| this.app.now_for_test());
+        let text = view.update(cx, |this, _| {
+            this.app.toast(shown).map(|(text, _)| text.to_owned())
+        });
+        assert_eq!(
+            text.as_deref(),
+            Some("fake.invalid 등록됨 · 더블클릭하여 연결")
+        );
+        assert!(
+            cx.debug_bounds("toast").is_some(),
+            "토스트가 그려지지 않았다"
+        );
+        let notice = view.update(cx, |this, _| {
+            this.app.notice(shown).map(|(text, _)| text.to_owned())
+        });
+        assert_eq!(notice, None, "상태 줄이 아니라 토스트로 알려야 한다");
+        view.update(cx, |this, _| {
+            assert!(this.app.toast(shown + 3.1).is_some());
+            assert!(this.app.toast(shown + 3.2).is_none(), "3.2초 뒤에도 남았다");
+        });
+    }
+
+    #[gpui::test]
+    fn 연달아_알리면_토스트는_하나만_보인다(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        view.update(cx, |this, cx| {
+            this.app.show_toast_for_test("첫 알림");
+            this.app.show_toast_for_test("둘째 알림");
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let now = view.update(cx, |this, _| this.app.now_for_test());
+        let text = view.update(cx, |this, _| this.app.toast(now).map(|(t, _)| t.to_owned()));
+        assert_eq!(text.as_deref(), Some("둘째 알림"));
+        assert!(cx.debug_bounds("toast").is_some());
+        assert!(cx.debug_bounds("toast-1").is_none(), "토스트를 쌓지 않는다");
+    }
+
+    #[gpui::test]
     fn 사이트_관리자_연결_버튼으로_연결한다(cx: &mut TestAppContext) {
         let (view, cx) = open(cx);
         let site = add_site(&view, cx, "배포 서버");

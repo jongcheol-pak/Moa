@@ -3,9 +3,6 @@
 //! 원본 `FileExplorer-FTP.dc.html:348-349`·README §10 — 오른쪽 아래에 34px 높이로 뜨고
 //! **3200ms 뒤 스스로 사라진다.** 확인 버튼이 없다: 놓쳐도 되는 알림에만 쓴다
 //! (되돌릴 수 없는 일·오류는 대화나 상태 줄이 맡는다).
-//!
-//! 시각은 egui가 프레임마다 주는 경과 초(`InputState::time`)로 잰다 — `Instant`를 쓰면
-//! 테스트가 실제로 3.2초를 기다려야 한다.
 
 // ── 시각 토큰 (원본 `:348-349`, README §10) ──
 /// 창 오른쪽·아래에서 띄운 거리
@@ -51,6 +48,42 @@ impl Toast {
     pub fn is_visible(&self, now: f64) -> bool {
         !self.text.is_empty() && now < self.until
     }
+
+    pub fn shown(&self, now: f64) -> Option<(&str, f64)> {
+        self.is_visible(now)
+            .then_some((self.text.as_str(), self.until - now))
+    }
+}
+
+pub fn view(text: &str, cx: &gpui::App) -> gpui::AnyElement {
+    use gpui::{InteractiveElement, IntoElement, ParentElement, Styled, div, px};
+    use gpui_component::ActiveTheme;
+    let theme = cx.theme();
+    div()
+        .absolute()
+        .right(px(MARGIN_RIGHT))
+        .bottom(px(MARGIN_BOTTOM))
+        .debug_selector(|| "toast".into())
+        .h(px(HEIGHT))
+        .px(px(PAD_X))
+        .flex()
+        .items_center()
+        .gap(px(GAP))
+        .bg(theme.popover)
+        .text_color(theme.popover_foreground)
+        .border_1()
+        .border_color(theme.border)
+        .rounded(theme.radius)
+        .shadow_md()
+        .text_size(px(FONT_PX))
+        .child(
+            div()
+                .size(px(DOT))
+                .rounded_full()
+                .bg(theme.muted_foreground),
+        )
+        .child(text.to_owned())
+        .into_any_element()
 }
 
 #[cfg(test)]

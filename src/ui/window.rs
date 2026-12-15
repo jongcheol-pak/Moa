@@ -1859,6 +1859,10 @@ impl Render for MoaWindow {
         });
         self.app.settle_shell_menu_open();
         let dialogs = self.dialogs(window, cx);
+        let toast = self.app.toast(now).map(|(text, left)| {
+            self.repaint.request_after(Duration::from_secs_f64(left));
+            crate::ui::toast::view(text, cx)
+        });
         self.menu_bounds.clear();
         let menu = menu.map(|(layer, placed)| {
             self.menu_bounds.push(placed.main);
@@ -1937,6 +1941,7 @@ impl Render for MoaWindow {
             .children(menu)
             .children(self.remote_menu_overlay(window, cx))
             .children(dialogs)
+            .children(toast)
     }
 }
 

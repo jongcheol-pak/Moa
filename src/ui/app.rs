@@ -536,7 +536,6 @@ pub(super) fn upload_menu_label(site_name: &str, path: &RemotePath) -> String {
 }
 
 /// 탐색기 앱 상태.
-#[allow(dead_code)]
 pub struct ExplorerApp {
     com: ComStatus,
     /// 셸 메뉴용 창 핸들 — HWND를 얻지 못하면 `None`(셸 메뉴 비활성)
@@ -1174,6 +1173,20 @@ impl ExplorerApp {
     /// 화면 글꼴 이름 (FR-48)
     pub fn font_family(&self, text: &gpui::TextSystem) -> String {
         theme::ui_font_family(text, self.settings.selected_font())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn now_for_test(&self) -> f64 {
+        self.now
+    }
+
+    #[cfg(test)]
+    pub(crate) fn show_toast_for_test(&mut self, text: &str) {
+        self.toast.show(text, self.now);
+    }
+
+    pub fn toast(&self, now: f64) -> Option<(&str, f64)> {
+        self.toast.shown(now)
     }
 
     pub fn take_open_urls(&mut self) -> Vec<&'static str> {

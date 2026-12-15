@@ -427,7 +427,8 @@ impl ExplorerApp {
         self.persist_session();
         if let Some(name) = name {
             let now = self.now;
-            self.notify(crate::i18n::dynamic::site_removed(&name), now);
+            self.toast
+                .show(crate::i18n::dynamic::site_removed(&name), now);
         }
     }
 
@@ -1219,7 +1220,8 @@ impl ExplorerApp {
                     .get(site)
                     .map(|record| record.host.clone())
                     .unwrap_or_default();
-                self.notify(crate::ui::toast::registered_text(&host), now);
+                self.toast
+                    .show(crate::ui::toast::registered_text(&host), now);
             }
             SiteManagerOutcome::RegisterAndConnect(site) => {
                 self.persist_session();
@@ -1252,7 +1254,7 @@ impl ExplorerApp {
             return;
         };
         self.persist_session();
-        self.notify(text, now);
+        self.toast.show(text, now);
     }
 
     #[cfg(test)]

@@ -799,6 +799,32 @@ mod tests {
     }
 
     #[gpui::test]
+    fn 사이트를_지우면_토스트로_알린다(cx: &mut TestAppContext) {
+        let _guard =
+            crate::i18n::LanguageGuard::lock(crate::app::settings::LanguageSetting::Korean);
+        let (view, cx) = open(cx);
+        let site = add_site(&view, cx, "배포 서버");
+        right_click(cx, leak(format!("site-row-{}", site.0)));
+        click(cx, "site-menu-delete");
+        let (toast, notice) = view.update(cx, |this, _| {
+            let now = this.app.now_for_test();
+            (
+                this.app.toast(now).map(|(text, _)| text.to_owned()),
+                this.app.notice(now).map(|(text, _)| text.to_owned()),
+            )
+        });
+        assert_eq!(
+            toast.as_deref(),
+            Some(crate::i18n::dynamic::site_removed("배포 서버").as_str())
+        );
+        assert_eq!(notice, None, "상태 줄 알림이 아니라 토스트로 알려야 한다");
+        assert!(
+            cx.debug_bounds("toast").is_some(),
+            "토스트가 그려지지 않았다"
+        );
+    }
+
+    #[gpui::test]
     fn 연결_섹션은_사이트를_이름과_프로토콜로_보인다(cx: &mut TestAppContext) {
         let (view, cx) = open(cx);
         let site = add_site(&view, cx, "배포 서버");
