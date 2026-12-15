@@ -2375,6 +2375,41 @@ mod tests {
     }
 
     #[gpui::test]
+    fn 탭이_줄을_넘치면_휠로_넘겨_새_탭_단추에_닿는다(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        for _ in 0..59 {
+            cx.simulate_keystrokes("ctrl-t");
+        }
+        cx.run_until_parked();
+        assert_eq!(tab_count(&view, cx), 60);
+        let strip = cx.debug_bounds("tab-strip").expect("탭 줄");
+        let right = |b: gpui::Bounds<Pixels>| b.origin.x + b.size.width;
+        let before = cx.debug_bounds("tab-new").expect("새 탭 단추");
+        assert!(
+            right(before) > right(strip),
+            "탭 60개인데 새 탭 단추가 줄 안에 있다 — 시험 전제가 틀렸다"
+        );
+        let at = cx
+            .debug_bounds("tab-icon-0")
+            .expect("첫 탭 아이콘")
+            .center();
+        cx.simulate_mouse_move(at, None, Modifiers::none());
+        for _ in 0..40 {
+            cx.simulate_event(gpui::ScrollEvent {
+                position: at,
+                delta: gpui::ScrollDelta::Lines(point(0.0, -5.0)),
+                ..Default::default()
+            });
+            cx.run_until_parked();
+        }
+        let after = cx.debug_bounds("tab-new").expect("새 탭 단추");
+        assert!(
+            right(after) <= right(strip) + gpui::px(1.0),
+            "휠로 넘겨도 새 탭 단추가 탭 줄 밖에 있다: 줄 {strip:?} · 단추 {after:?}"
+        );
+    }
+
+    #[gpui::test]
     fn 닫기_구역_안의_클릭만_닫기로_친다(cx: &mut TestAppContext) {
         let (view, cx) = open(cx);
         cx.simulate_keystrokes("ctrl-t");

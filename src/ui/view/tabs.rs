@@ -80,7 +80,7 @@ pub fn tab_strip(
             )
             .child(
                 div()
-                    .occlude()
+                    .block_mouse_except_scroll()
                     .flex_none()
                     .debug_selector(move || close_id.clone())
                     .size(px(TAB_CLOSE_PX))
@@ -97,9 +97,11 @@ pub fn tab_strip(
     });
     let new = on_tab.clone();
     div()
+        .id(ElementId::Name(format!("tab-strip-{panel}").into()))
         .debug_selector(|| "tab-strip".into())
         .h(px(STRIP_HEIGHT))
         .w_full()
+        .overflow_x_scroll()
         .flex()
         .items_center()
         .bg(theme.tab_bar)
@@ -107,14 +109,18 @@ pub fn tab_strip(
         .border_color(theme.border)
         .children(items)
         .child(
-            div().flex_none().px_1().child(
-                Button::new(ElementId::Name(format!("tab-new-{panel}").into()))
-                    .ghost()
-                    .xsmall()
-                    .icon(IconName::Plus)
-                    .tooltip(crate::i18n::tabs_new())
-                    .on_click(move |_, window, cx| new(TabAction::New, window, cx)),
-            ),
+            div()
+                .debug_selector(|| "tab-new".into())
+                .flex_none()
+                .px_1()
+                .child(
+                    Button::new(ElementId::Name(format!("tab-new-{panel}").into()))
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::Plus)
+                        .tooltip(crate::i18n::tabs_new())
+                        .on_click(move |_, window, cx| new(TabAction::New, window, cx)),
+                ),
         )
         .into_any_element()
 }
