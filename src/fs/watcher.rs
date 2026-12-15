@@ -1,7 +1,7 @@
 //! 디렉터리 변경 감시 — 전용 스레드 + 디바운스 (FR-10, plan D16)
 //!
 //! ReadDirectoryChangesW(overlapped)를 전용 스레드에서 대기하고, 변경이 오면
-//! 300ms 디바운스 후 채널 송신 + `WM_APP_DIR_CHANGED` 게시로 알린다.
+//! 300ms 디바운스 후 채널로 보내고 받는 쪽 창을 깨운다.
 //! 변경 항목 단위 부분 갱신은 하지 않는다 — 통지 수신 측이 전체 재열거한다 (D16).
 //! 정지는 이벤트 신호로 결정적이다 (탭 고속 전환 시 스레드 누수 금지 — T3 Edge).
 use std::path::{Path, PathBuf};
@@ -17,11 +17,7 @@ use windows::Win32::System::IO::{CancelIo, GetOverlappedResult, OVERLAPPED};
 use windows::Win32::System::Threading::{
     CreateEventW, INFINITE, ResetEvent, SetEvent, WaitForMultipleObjects,
 };
-use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
 use windows::core::HSTRING;
-
-/// 감시 폴더에 변경이 있었음을 알리는 메시지 (데이터 없음 — 수신 측이 전체 재열거)
-pub const WM_APP_DIR_CHANGED: u32 = WM_APP + 9;
 
 /// 첫 변경 후 통지까지 묶어 기다리는 시간 — 대량 변경 폭주 억제 (plan D16)
 const DEBOUNCE_MS: u32 = 300;
@@ -44,12 +40,12 @@ pub struct DirWatcher {
 }
 
 impl DirWatcher {
-    /// 감시 시작. 변경이 디바운스된 뒤 tx로 ()를 보내고 notify 창에 WM_APP_DIR_CHANGED를 게시한다.
+    /// 감시 시작. 변경이 디바운스된 뒤 tx로 ()를 보내고 notify 로 받는 쪽 창을 깨운다.
     /// 폴더 열기 실패(네트워크 드라이브 등)는 스레드가 조용히 종료 — 감시 없이 동작 (T3 Edge)
     pub fn start(
         path: PathBuf,
         tx: Sender<()>,
-        notify: Option<windows::Win32::Foundation::HWND>,
+        notify: Option<crate::fs::file_op::Wake>,
     ) -> DirWatcher {
         // 안전성: 정지 신호용 이벤트 생성 — 실패(극히 예외적)하면 정지 수단이 없으므로
         // 스레드를 아예 시작하지 않고 "감시 없이 동작"으로 저하한다
@@ -61,14 +57,13 @@ impl DirWatcher {
             };
         };
         let stop = HandleSend(stop_event.0 as isize);
-        let hwnd = HandleSend(notify.map_or(0, |h| h.0 as isize));
         let watch_path = path.clone();
         let thread = std::thread::spawn(move || {
             watch_loop(
                 &watch_path,
                 HANDLE(stop.0 as *mut core::ffi::c_void),
                 tx,
-                hwnd,
+                notify,
             );
         });
         DirWatcher {
@@ -118,7 +113,7 @@ impl Drop for DirWatcher {
 
 /// 감시 본체 (워커 스레드). 오류(폴더 삭제 등)는 마지막 통지 1회 후 종료 —
 /// 수신 측 재열거가 접근 불가 문구를 표시한다 (T3 Edge, D6)
-fn watch_loop(path: &Path, stop: HANDLE, tx: Sender<()>, notify: HandleSend) {
+fn watch_loop(path: &Path, stop: HANDLE, tx: Sender<()>, notify: Option<crate::fs::file_op::Wake>) {
     // 안전성: 감시 대상 폴더 핸들 — 함수 끝에서 CloseHandle
     let Ok(dir) = (unsafe {
         CreateFileW(
@@ -242,20 +237,9 @@ fn watch_loop(path: &Path, stop: HANDLE, tx: Sender<()>, notify: HandleSend) {
     }
 }
 
-/// 채널 송신 + 창 메시지 게시 (창 파괴·수신자 소멸은 무해 실패)
-fn notify_once(tx: &Sender<()>, notify: &HandleSend) {
+fn notify_once(tx: &Sender<()>, notify: &Option<crate::fs::file_op::Wake>) {
     let _ = tx.send(());
-    if notify.0 != 0 {
-        // 안전성: PostMessageW는 스레드 간 안전 — 창이 파괴됐으면 실패만 반환
-        unsafe {
-            let _ = PostMessageW(
-                Some(windows::Win32::Foundation::HWND(
-                    notify.0 as *mut core::ffi::c_void,
-                )),
-                WM_APP_DIR_CHANGED,
-                WPARAM(0),
-                LPARAM(0),
-            );
-        }
+    if let Some(wake) = notify {
+        wake();
     }
 }

@@ -58,6 +58,42 @@ fn 생성과_삭제가_디바운스된_통지로_수신된다() {
 }
 
 #[test]
+fn 변경이_오면_깨우기를_부른다() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let dir = make_temp_dir("wake");
+    let (tx, rx) = channel();
+    let woken = Arc::new(AtomicUsize::new(0));
+    let counter = woken.clone();
+    let watcher = DirWatcher::start(
+        dir.clone(),
+        tx,
+        Some(Arc::new(move || {
+            counter.fetch_add(1, Ordering::SeqCst);
+        })),
+    );
+    let mut armed = false;
+    for i in 0..20 {
+        std::fs::write(dir.join(format!("arm{i}.txt")), b"x").unwrap();
+        if rx.recv_timeout(Duration::from_millis(500)).is_ok() {
+            armed = true;
+            break;
+        }
+    }
+    assert!(armed, "감시가 시동되지 않았다 (시동 통지 없음)");
+    let deadline = std::time::Instant::now() + Duration::from_secs(1);
+    while woken.load(Ordering::SeqCst) == 0 && std::time::Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(
+        woken.load(Ordering::SeqCst) >= 1,
+        "통지를 보내고도 창을 깨우지 않았다"
+    );
+    drop(watcher);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn 감시_경로를_보관한다() {
     let dir = make_temp_dir("path");
     let (tx, _rx) = channel();

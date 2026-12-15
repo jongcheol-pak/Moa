@@ -309,6 +309,7 @@ pub struct PanelState {
     tree_visible: bool,
     /// 표시 중인 폴더의 변경 감시 (FR-10). 폴더가 바뀌면 통째로 교체된다
     watch: Option<DirWatch>,
+    watch_wake: Option<crate::fs::file_op::Wake>,
     /// 진행 중인 새 폴더·새 파일 생성 (FR-25)
     create: CreateOp,
     /// 주소창에 적힌 원격 주소 — 이번 프레임의 결과로 앱에 올려 보낸다
@@ -411,6 +412,7 @@ impl PanelState {
             tree: FolderTreeView::new(),
             tree_visible: false,
             watch: None,
+            watch_wake: None,
             create: CreateOp::new(),
             pending_remote_url: None,
             close_requested: false,
@@ -669,8 +671,7 @@ impl PanelState {
             return;
         }
         let (tx, rx) = channel();
-        // 감시는 창 메시지를 쓰지 않는다 — 채널만 받아 프레임마다 확인한다 (D7)
-        let watcher = DirWatcher::start(path.to_path_buf(), tx, None);
+        let watcher = DirWatcher::start(path.to_path_buf(), tx, self.watch_wake.clone());
         self.watch = Some(DirWatch { watcher, rx });
     }
 
@@ -704,6 +705,9 @@ impl PanelState {
     }
 
     fn start_load(&mut self, path: PathBuf, nav: PendingNav, repaint: &Repaint) {
+        if self.watch_wake.is_none() {
+            self.watch_wake = Some(repaint.wake());
+        }
         // **다른 폴더로 옮길 때만** 이름 필터를 비운다 (D2·D11). 같은 폴더를 다시 읽는 길
         // (변경 감시(FR-10)·F5·숨김 토글)에서 지우면 사용자가 치던 글자가 예고 없이 사라진다
         if path != self.dir() {

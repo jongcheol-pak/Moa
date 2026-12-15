@@ -357,8 +357,6 @@ mod tests {
 
     #[test]
     fn 콜백_메시지_번호가_기존_것과_겹치지_않는다() {
-        // 겹치면 폴더 변경 통지가 트레이 조작으로 읽힌다 — `fs::watcher`가 `WM_APP + 9`를 쓴다
-        assert_ne!(TRAY_CALLBACK, crate::fs::watcher::WM_APP_DIR_CHANGED);
         assert_eq!(TRAY_CALLBACK, WM_APP + 2);
     }
 
@@ -387,7 +385,6 @@ mod tests {
         assert_ne!(wake, 0);
         assert_ne!(wake, TRAY_CALLBACK);
         assert_ne!(wake, taskbar_created_message());
-        assert_ne!(wake, crate::fs::watcher::WM_APP_DIR_CHANGED);
     }
 
     #[test]
