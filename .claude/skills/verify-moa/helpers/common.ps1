@@ -67,9 +67,51 @@ function Read-Run {
     return Get-Content $path -Raw -Encoding UTF8 | ConvertFrom-Json
 }
 
+Add-Type -Namespace VerifyMoa -Name WinApi -MemberDefinition @'
+public delegate bool EnumProc(System.IntPtr hwnd, System.IntPtr lparam);
+[StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+[DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, System.IntPtr lparam);
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr hwnd, out uint pid);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr hwnd);
+[DllImport("user32.dll")] public static extern bool IsIconic(System.IntPtr hwnd);
+[DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr hwnd, out RECT rect);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowTextW(System.IntPtr hwnd, System.Text.StringBuilder text, int max);
+[DllImport("user32.dll")] public static extern System.IntPtr SetThreadDpiAwarenessContext(System.IntPtr context);
+[DllImport("user32.dll")] public static extern bool PrintWindow(System.IntPtr hwnd, System.IntPtr hdc, uint flags);
+'@
+[void][VerifyMoa.WinApi]::SetThreadDpiAwarenessContext([IntPtr](-4))
+
+function Find-MainWindowWin32 {
+    param([Parameter(Mandatory)][int]$ProcessId)
+    $found = [System.Collections.Generic.List[object]]::new()
+    $cb = [VerifyMoa.WinApi+EnumProc] {
+        param($hwnd, $lparam)
+        $owner = [uint32]0
+        [void][VerifyMoa.WinApi]::GetWindowThreadProcessId($hwnd, [ref]$owner)
+        if ($owner -eq $ProcessId -and [VerifyMoa.WinApi]::IsWindowVisible($hwnd)) { $found.Add($hwnd) }
+        return $true
+    }
+    [void][VerifyMoa.WinApi]::EnumWindows($cb, [IntPtr]::Zero)
+    foreach ($hwnd in $found) {
+        $title = [System.Text.StringBuilder]::new(256)
+        [void][VerifyMoa.WinApi]::GetWindowTextW($hwnd, $title, $title.Capacity)
+        $rect = [VerifyMoa.WinApi+RECT]::new()
+        [void][VerifyMoa.WinApi]::GetWindowRect($hwnd, [ref]$rect)
+        $width = $rect.R - $rect.L
+        if (-not $title.ToString() -or $width -le 200 -or [VerifyMoa.WinApi]::IsIconic($hwnd)) { continue }
+        return [pscustomobject]@{
+            id = $hwnd.ToInt64(); title = $title.ToString()
+            x = $rect.L; y = $rect.T; width = $width; height = $rect.B - $rect.T
+            platform = [pscustomobject]@{ nativeWindowHandle = $hwnd.ToInt64() }
+        }
+    }
+    return $null
+}
+
 # 이 PID 의 MOA 주 창을 찾는다 — 제목 없는 16x16 창(트레이 메시지 창)은 건너뛴다
 function Find-MainWindow {
     param([Parameter(Mandatory)][int]$ProcessId)
+    try { $null = Get-KarinaCli } catch { return Find-MainWindowWin32 -ProcessId $ProcessId }
     $res = Invoke-Karina @('computer', 'list-windows', '--app', "pid:$ProcessId", '--json')
     if (-not $res.ok) { return $null }
     return $res.windows | Where-Object { $_.title -and $_.width -gt 200 -and -not $_.isMinimized } | Select-Object -First 1

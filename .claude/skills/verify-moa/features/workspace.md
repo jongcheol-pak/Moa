@@ -20,7 +20,7 @@ Preconditions:
 
 - `doctor.ps1` 이 `DOCTOR: OK`. 사이드바가 펼쳐져 있다(접혀 있으면 타이틀바 왼쪽 사이드바 토글을 클릭).
 
-- **추가.** 사이드바 `워크스페이스` 제목 줄 오른쪽 끝 `+` 를 `click --restore-window` 로 클릭한다. 1초 뒤 `shot.ps1 -Name <n>-ws-add -NoRaise`. 첫 항목 아래에 `워크스페이스 2` 가 선택된 이름 입력란이 생기고, 타이틀바 가운데가 `워크스페이스 2`, 오른쪽 패널이 사용자 홈을 연다.
+- **추가.** 사이드바 `워크스페이스` 제목 줄 오른쪽 끝 `+` 를 `click --restore-window` 로 클릭한다. 1초 뒤 `shot.ps1 -Name <n>-ws-add`. 첫 항목 아래에 `워크스페이스 2` 가 선택된 이름 입력란이 생기고, 타이틀바 가운데가 `워크스페이스 2`, 오른쪽 패널이 사용자 홈을 연다.
 - **이름 확정.** `press-key --key Return`. 1.5초 뒤 캡처하면 입력란이 닫히고 항목 이름이 `워크스페이스 2` 다. 다른 이름을 시험하려면 Enter 전에 `hotkey --key CmdOrCtrl+A` 와 `type-text --text "<이름>"`.
 - **저장.** 실행 사본 옆 `settings.json` 에서 `"name": "워크스페이스 2"` 를 찾는다: `Select-String -Path (Join-Path (Split-Path $run.exe) settings.json) -Pattern '"name": "워크스페이스'`. 두 줄(1·2)이 나온다.
 - **전환.** 사이드바 첫 항목(`워크스페이스 1`)을 클릭한다. 타이틀바 가운데와 오른쪽 패널이 그 워크스페이스로 바뀐다.

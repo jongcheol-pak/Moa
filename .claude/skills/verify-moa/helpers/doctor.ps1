@@ -43,20 +43,20 @@ if (Test-Path $run.exe) {
 }
 
 # 5. 창이 보이고 화면이 잠기지 않았는가 — 스크린샷 한 장으로 본다
-if ($proc -and $cli) {
+if ($proc) {
     $window = $null
     try {
         $window = Find-MainWindow -ProcessId $run.pid
         Report ([bool]$window) "주 창 보임$(if ($window) { " (id $($window.id), $($window.width)x$($window.height))" })"
     } catch { Report $false "주 창 찾기 — $_" }
-    if ($window) {
+    if ($window -and $cli) {
         # 잠긴 화면·보안 데스크톱이면 커서·입력이 닿지 않는다 — Karina 가 창 상태를 읽을 수 있는지로 본다
         try {
             $state = Invoke-Karina @('computer', 'get-app-state', '--app', "pid:$($run.pid)", '--window-id', "$($window.id)", '--no-screenshot', '--json')
             Report ([bool]$state.ok) "Karina 가 창 상태를 읽음$(if (-not $state.ok) { " — $($state.code) $($state.error)" })"
         } catch { Report $false "Karina 창 상태 읽기 — $_" }
-        Report ($window.id -eq $run.windowId) "창 id 가 launch 때와 같음 ($($run.windowId))"
     }
+    if ($window) { Report ($window.id -eq $run.windowId) "창 id 가 launch 때와 같음 ($($run.windowId))" }
 }
 
 if ($fails -gt 0) { Write-Output "DOCTOR: FAIL $fails 건 — 조작하지 않는다"; exit 1 }

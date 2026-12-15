@@ -1,6 +1,6 @@
 ---
 name: verify-moa
-description: MOA(egui/glow 기반 Windows 파일 탐색기 데스크톱 앱)를 레포에서 빌드해 보관 폴더(`%LOCALAPPDATA%\karina-plugin\verify\moa\`)의 격리 사본으로 띄우고, Karina CLI(karina-computer-use)로 화면 좌표를 눌러 사용자처럼 조작하고, 화면 캡처·파일시스템·settings.json 으로 증거를 남긴다. 코드 변경을 실제 앱에서 증명할 때(pjc:implement 의 화면 확인, pr-verifier 의 merge 전 검증) 쓴다.
+description: MOA(GPUI·gpui-component 기반 Windows 파일 탐색기 데스크톱 앱)를 레포에서 빌드해 보관 폴더(`%LOCALAPPDATA%\karina-plugin\verify\moa\`)의 격리 사본으로 띄우고, Karina CLI(karina-computer-use)로 화면 좌표를 눌러 사용자처럼 조작하고, 화면 캡처·파일시스템·settings.json 으로 증거를 남긴다. 코드 변경을 실제 앱에서 증명할 때(pjc:implement 의 화면 확인, pr-verifier 의 merge 전 검증) 쓴다.
 ---
 
 # verify-moa
@@ -10,8 +10,8 @@ MOA 를 실제로 띄워 사용자 경로로 조작하고 증거를 남기는 �
 ## 이 앱의 성질 — 조작 전에 알아야 할 것
 
 - **표면**: Windows 데스크톱 GUI 하나다(콘솔 창 없음). CLI·HTTP 표면은 없다.
-- **접근성 트리가 없다** — eframe 을 `default-features = false, features = ["glow"]` 로 써서 accesskit 이 빠져 있다. Karina 트리에는 OS 창 틀(제목 표시줄·최소화·복원·닫기)만 잡힌다. **모든 조작은 창 기준 좌표 클릭·키 입력**이고, 좌표는 매번 직전 캡처에서 읽는다.
-- **Karina 스크린샷은 쓰지 않는다** — `get-app-state` 의 캡처(PrintWindow)는 MOA 의 OpenGL 창을 빈 회색으로 잡는다(`--restore-window` 를 줘도 같다, 2026-10-19 실측). 캡처는 `shot.ps1` 이 창을 앞으로 올린 뒤 화면 영역을 직접 복사한다.
+- **접근성 트리로는 조작할 수 없다** — GPUI 창의 UIA 트리는 후손 16개 중 이름 있는 것이 `이름으로 거르기` 입력란 하나뿐이다(2026-12-16 실측). **모든 조작은 창 기준 좌표 클릭·키 입력**이고, 좌표는 매번 직전 캡처에서 읽는다.
+- **캡처는 PrintWindow 로 한다** — GPUI(Direct3D 11) 창은 `PrintWindow(PW_RENDERFULLCONTENT)` 로 화면과 같게 잡힌다(화면 복사와 97.8% 일치, 다른 차이는 화면 복사에 섞인 창 밖 배경 — 2026-12-16 실측). `shot.ps1` 이 그것을 쓰므로 창을 앞으로 올리지 않아도 되고 다른 창에 가려도 찍힌다. 앱 안에 그리는 메뉴·대화·토스트는 찍히고, 앱 창 밖의 별도 창(`기본 메뉴` 의 Windows 표준 메뉴)은 찍히지 않는다.
 - **한 로그온 세션에 MOA 는 하나만 뜬다** — `Local\MOA-single-instance` 뮤텍스. 다른 MOA(설치본 `%LOCALAPPDATA%\Programs\MOA\moa.exe` 포함, 트레이에 숨어 있어도)가 떠 있으면 새로 띄운 것은 그 창을 깨우고 스스로 끝난다. **두 인스턴스를 나란히 띄울 수 없다.** `launch.ps1` 은 다른 MOA 가 보이면 띄우지 않고 실패한다 — 사용자에게 그 MOA 를 종료해 달라고 하고, 남의 프로세스를 내리지 않는다.
 - **데이터 격리** — 설정·세션은 실행 파일 옆 `settings.json`, SSH 지문은 `known_hosts.json` 이다. `launch.ps1` 이 빌드 산출물을 실행 폴더 `app\` 로 복사해 띄우므로 매 실행이 빈 설정에서 시작하고 개발 빌드·설치본 설정을 건드리지 않는다. 사본 폴더에 언인스톨러가 없어 자동 업데이트 확인도 돌지 않는다.
 - **화면 언어**는 빈 설정에서 `시스템 기본`이라 Windows UI 언어를 따른다(한국어 PC 면 한국어). 이 문서와 `features/` 의 라벨은 한국어 기준이고 영어 라벨을 괄호에 함께 적는다.
@@ -35,7 +35,7 @@ pwsh -NoProfile -File "$H\launch.ps1" -RepoRoot <레포 루트> [-Release] [-Run
 pwsh -NoProfile -File "$H\doctor.ps1" -RunDir $R
 ```
 
-읽기 전용이다. Karina CLI 와 `skills get karina-computer-use` exit 0 · PID 생존과 경로가 실행 사본인지 · 다른 MOA 부재 · 사본 해시가 launch 때 및 레포 빌드 산출물과 같은지 · 주 창 보임 · Karina 가 창 상태를 읽는지 · 창 id 가 launch 때와 같은지를 줄마다 `OK`/`FAIL` 로 찍는다. `DOCTOR: OK` 가 아니면 조작하지 않고 그 출력을 보고한다. 조작이 이상하게 먹힐 때 가장 먼저 돌린다.
+읽기 전용이다. Karina CLI 와 `skills get karina-computer-use` exit 0 · PID 생존과 경로가 실행 사본인지 · 다른 MOA 부재 · 사본 해시가 launch 때 및 레포 빌드 산출물과 같은지 · 주 창 보임 · Karina 가 창 상태를 읽는지 · 창 id 가 launch 때와 같은지를 줄마다 `OK`/`FAIL` 로 찍는다. `DOCTOR: OK` 가 아니면 조작하지 않고 그 출력을 보고한다 — 예외는 Karina CLI 가 없는 PC 하나다: 그때는 Karina 줄만 `FAIL` 이고 나머지가 `OK` 면 아래 「Drive」 의 대체 경로로 조작한다. 조작이 이상하게 먹힐 때 가장 먼저 돌린다.
 
 ## Drive
 
@@ -60,16 +60,17 @@ $a   = @('--app', "pid:$($run.pid)", '--window-id', "$($run.windowId)", '--no-sc
 - `click`·`type-text`·`press-key` 의 `action.verification` 은 늘 `synthetic_input`(미확인)이다. **입력이 먹혔는지는 다음 캡처와 부수 효과로만 판정한다.**
 - 입력란 글자 입력은 `type-text` 를 쓴다. `paste-text` 는 사용자 클립보드를 거치므로 쓰지 않는다.
 - 팝업 메뉴는 `Escape` 로 닫는다.
+- **Karina CLI 가 없으면** PowerShell Win32 로 같은 조작을 한다 — 스크립트 첫머리에 `SetThreadDpiAwarenessContext(-4)`(모니터별 DPI 인식)를 불러 좌표를 물리 픽셀로 맞추고, `run.json` 의 창 id(그때는 HWND)의 `GetWindowRect` 왼쪽 위에 캡처 픽셀 좌표를 더해 `SetCursorPos`·`mouse_event` 로 누르며, 키는 `SetForegroundWindow` 뒤 `System.Windows.Forms.SendKeys` 로 보낸다. `launch.ps1`·`shot.ps1`·`doctor.ps1`·`stop.ps1` 은 Karina 없이도 돈다.
 - 기능별 조작법은 `features/README.md` 색인에서 고른다.
 
 ## Evidence
 
 ```powershell
-pwsh -NoProfile -File "$H\shot.ps1" -RunDir $R -Name <증거 이름> [-NoRaise]
+pwsh -NoProfile -File "$H\shot.ps1" -RunDir $R -Name <증거 이름>
 ```
 
 - 증거는 **레포 밖** `%LOCALAPPDATA%\karina-plugin\verify\moa\<RunId>\evidence\` 에 둔다. `shot.ps1` 은 `<이름>.png`(창 캡처, 제목 표시줄 포함)와 `<이름>.json`(창 위치·크기·제목)을 남긴다. 같은 이름의 증거가 이미 있으면 덮어쓰지 않고 실패한다.
-- `shot.ps1` 은 기본으로 창을 최소화·복원해 앞으로 올린 뒤(화면이 한 번 깜박인다) 전경 창이 MOA 인지 확인하고 찍는다. 팝업 메뉴처럼 앞으로 올리면 닫히는 상태를 찍을 때는 `-NoRaise` 를 준다 — 그래도 전경이 MOA 가 아니면 찍지 않고 실패한다.
+- `shot.ps1` 은 창을 건드리지 않고 PrintWindow 로 찍으므로 열린 메뉴·대화가 그대로 남는다. PrintWindow 가 실패하면 찍지 않고 실패한다.
 - 증거 기준:
   - 조작 전 캡처와 조작 후 캡처를 함께 남긴다. 이름은 `<순번>-<기능 ID>-<단계>` 로 짓는다(예: `12-create-menu-after`).
   - 부수 효과는 앱 밖에서 다시 읽는다 — 파일 작업은 `Get-ChildItem $run.workDir` 결과를 `evidence\<이름>.fs.txt` 로, 세션·설정 변경은 실행 사본 옆 `settings.json` 을 읽는다(`stop.ps1` 이 `evidence\settings.final.json` 으로 복사해 둔다).

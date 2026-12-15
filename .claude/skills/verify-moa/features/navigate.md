@@ -33,5 +33,5 @@ Preconditions:
 - 주소창 클릭만으로는 기존 경로가 남아 있다 — `CmdOrCtrl+A` 로 전체 선택한 뒤 친다.
 - 입력란 밖에 포커스가 있으면 `type-text` 가 목록의 이름 찾기 등으로 들어간다 — 입력 뒤 캡처에서 입력란 글자를 확인한다.
 - 사용자 홈 목록이 증거에 찍히지 않게, 첫 캡처 전에 `work\` 로 옮긴다.
-- **더블클릭은 `click` 두 번을 동시에 띄워야 먹는다.** egui 의 더블클릭 한도는 0.3초(`max_double_click_delay`)인데 `karina-cli computer click` 은 한 번에 약 0.4초 걸려, 차례로 두 번 부르면 선택만 된다(2026-10-20 실측 397ms 간격). 창을 먼저 앞으로 올려 둔 뒤(`--restore-window` 클릭을 빈 자리에), `--restore-window` 없는 같은 좌표 `click` 두 개를 `Start-Process -PassThru` 로 120ms 차이로 띄우고 둘 다 기다린다.
+- **더블클릭은 `click` 두 번을 동시에 띄워야 안전하다.** GPUI 는 OS 의 더블클릭 시간(`GetDoubleClickTime` — 이 PC 500ms, 2026-12-16 실측)과 허용 거리(`SM_CXDOUBLECLK`·`SM_CYDOUBLECLK` 4px)로 두 번 누름을 묶는데, `karina-cli computer click` 은 한 번에 약 0.4초 걸려(2026-10-20 실측 397ms 간격) 차례로 두 번 부르면 한도에 걸치거나 넘는다. Win32 대체 경로(SKILL 「Drive」)는 `mouse_event` 누름·뗌을 곧바로 두 번 보내면 된다. 창을 먼저 앞으로 올려 둔 뒤(`--restore-window` 클릭을 빈 자리에), `--restore-window` 없는 같은 좌표 `click` 두 개를 `Start-Process -PassThru` 로 120ms 차이로 띄우고 둘 다 기다린다.
 - 2026-10-20 증명: 경로 입력·없는 경로·위로·뒤로·앞으로·`..` 더블클릭 모두 통과.

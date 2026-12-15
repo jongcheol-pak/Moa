@@ -66,7 +66,7 @@ $run = [ordered]@{
 # 창을 찾기 전에 먼저 적는다 — 준비 판정이 실패해도 stop.ps1 이 PID 로 내릴 수 있게
 $run | ConvertTo-Json | Set-Content (Join-Path $runDir 'run.json') -Encoding UTF8
 
-# 준비 판정: 이 PID 의 제목 있는 주 창이 뜨고, 그 창의 스크린샷이 한 장 잡혀야 한다
+# 준비 판정: 이 PID 의 제목 있는 주 창이 떠야 한다
 $deadline = (Get-Date).AddSeconds(30)
 $window = $null
 while ((Get-Date) -lt $deadline) {
