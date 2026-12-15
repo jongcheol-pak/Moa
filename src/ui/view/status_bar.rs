@@ -38,13 +38,15 @@ pub fn status_bar(panel: u32, line: StatusLine, on: OnStatus, cx: &App) -> AnyEl
         .border_b_1()
         .border_color(theme.border)
         .child(
-            Button::new(ElementId::Name(format!("tree-toggle-{panel}").into()))
-                .ghost()
-                .xsmall()
-                .selected(line.tree_on)
-                .icon(IconName::FolderOpen)
-                .tooltip(line.tree_tip)
-                .on_click(move |_, window, cx| tree(StatusEvent::ToggleTree, window, cx)),
+            div().debug_selector(|| "tree-toggle".into()).child(
+                Button::new(ElementId::Name(format!("tree-toggle-{panel}").into()))
+                    .ghost()
+                    .xsmall()
+                    .selected(line.tree_on)
+                    .icon(IconName::FolderOpen)
+                    .tooltip(line.tree_tip)
+                    .on_click(move |_, window, cx| tree(StatusEvent::ToggleTree, window, cx)),
+            ),
         )
         .child(
             gpui::div()

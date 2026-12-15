@@ -12,6 +12,7 @@ use windows::Win32::UI::Controls::{HIMAGELIST, ILD_TRANSPARENT, ImageList_GetIco
 use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO};
 
 const MAX_RETRIES_PER_KEY: u8 = 3;
+const MAX_RETRIES_PER_FRAME: u8 = 2;
 
 type Key = (isize, i32);
 type Pixels = Option<(u32, u32, Vec<u8>)>;
@@ -26,6 +27,8 @@ pub struct IconImages {
     channels: Option<Channels>,
     wake: Wake,
     requests_sent: usize,
+    retried_this_frame: u8,
+    deferred: bool,
 }
 
 impl IconImages {
@@ -37,6 +40,8 @@ impl IconImages {
             channels: None,
             wake,
             requests_sent: 0,
+            retried_this_frame: 0,
+            deferred: false,
         }
     }
 
@@ -53,7 +58,12 @@ impl IconImages {
                 if *tried >= MAX_RETRIES_PER_KEY {
                     return None;
                 }
+                if self.retried_this_frame >= MAX_RETRIES_PER_FRAME {
+                    self.deferred = true;
+                    return None;
+                }
                 *tried += 1;
+                self.retried_this_frame += 1;
             }
             None => {}
         }
@@ -104,6 +114,15 @@ impl IconImages {
 
     pub fn has_pending(&self) -> bool {
         !self.pending.is_empty()
+    }
+
+    pub fn begin_frame(&mut self) {
+        self.retried_this_frame = 0;
+        self.deferred = false;
+    }
+
+    pub fn retry_deferred(&self) -> bool {
+        self.deferred
     }
 }
 
@@ -237,6 +256,91 @@ mod tests {
 
     fn images() -> IconImages {
         IconImages::new(Arc::new(|| {}))
+    }
+
+    fn settle(images: &mut IconImages, index: i32, ok: bool) {
+        let key = (0, index);
+        images.pending.remove(&key);
+        let image = ok.then(|| render_image(1, 1, vec![0, 0, 0, 255])).flatten();
+        images.by_key.insert(key, image);
+    }
+
+    #[test]
+    fn 한_번_실패한_아이콘도_다음_프레임에_다시_시도한다() {
+        let mut images = images();
+        settle(&mut images, 3, false);
+        images.begin_frame();
+        assert!(images.get(HIMAGELIST(0), 3).is_none());
+        assert_eq!(
+            images.requests_sent, 1,
+            "실패한 아이콘을 다시 청하지 않았다"
+        );
+    }
+
+    #[test]
+    fn 늘_실패하는_아이콘은_세_번_뒤_재시도를_멈춘다() {
+        let mut images = images();
+        settle(&mut images, 3, false);
+        for _ in 0..6 {
+            images.begin_frame();
+            images.get(HIMAGELIST(0), 3);
+            settle(&mut images, 3, false);
+        }
+        assert_eq!(images.requests_sent, usize::from(MAX_RETRIES_PER_KEY));
+    }
+
+    #[test]
+    fn 성공한_아이콘은_다시_변환하지_않는다() {
+        let mut images = images();
+        settle(&mut images, 3, true);
+        images.begin_frame();
+        assert!(images.get(HIMAGELIST(0), 3).is_some());
+        assert_eq!(images.requests_sent, 0);
+    }
+
+    #[test]
+    fn 재시도는_프레임당_두_번까지만_한다() {
+        let mut images = images();
+        for index in 1..=4 {
+            settle(&mut images, index, false);
+        }
+        images.begin_frame();
+        for index in 1..=4 {
+            images.get(HIMAGELIST(0), index);
+        }
+        assert_eq!(
+            images.requests_sent, 2,
+            "한 프레임에 재시도를 너무 많이 했다"
+        );
+        assert!(
+            images.retry_deferred(),
+            "밀린 재시도가 다음 프레임을 청하지 않는다"
+        );
+        images.begin_frame();
+        for index in 1..=4 {
+            images.get(HIMAGELIST(0), index);
+        }
+        assert_eq!(
+            images.requests_sent, 4,
+            "다음 프레임에 남은 재시도를 하지 않았다"
+        );
+    }
+
+    #[test]
+    fn 재시도가_처음_보는_아이콘을_굶기지_않는다() {
+        let mut images = images();
+        for index in 1..=3 {
+            settle(&mut images, index, false);
+        }
+        images.begin_frame();
+        for index in 1..=3 {
+            images.get(HIMAGELIST(0), index);
+        }
+        images.get(HIMAGELIST(0), 9);
+        assert!(
+            images.pending.contains(&(0, 9)),
+            "재시도에 밀려 처음 보는 아이콘을 청하지 않았다"
+        );
     }
 
     fn cache_with(path: &Path, stamp: FileStamp) -> ThumbnailCache {

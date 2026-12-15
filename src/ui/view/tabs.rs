@@ -11,6 +11,13 @@ pub type OnTab = Rc<dyn Fn(TabAction, &mut Window, &mut App)>;
 
 pub const STRIP_HEIGHT: f32 = 32.0;
 const TAB_MAX_WIDTH: f32 = 200.0;
+const TAB_PAD_LEFT: f32 = 12.0;
+const TAB_PAD_RIGHT: f32 = 4.0;
+const TAB_GAP: f32 = 4.0;
+const TAB_ICON_PX: f32 = 12.0;
+const TAB_CLOSE_PX: f32 = 20.0;
+const TAB_MIN_WIDTH: f32 =
+    TAB_PAD_LEFT + TAB_ICON_PX + TAB_GAP * 2.0 + TAB_CLOSE_PX + TAB_PAD_RIGHT + 1.0;
 
 /// 탭 하나의 표시 자료
 pub struct TabRow {
@@ -33,13 +40,15 @@ pub fn tab_strip(
         let close_id = format!("tab-close-{index}");
         div()
             .id(ElementId::Name(format!("tab-{panel}-{index}").into()))
+            .debug_selector(move || format!("tab-{index}"))
             .h_full()
             .max_w(px(TAB_MAX_WIDTH))
-            .pl_3()
-            .pr_1()
+            .min_w(px(TAB_MIN_WIDTH))
+            .pl(px(TAB_PAD_LEFT))
+            .pr(px(TAB_PAD_RIGHT))
             .flex()
             .items_center()
-            .gap_1()
+            .gap(px(TAB_GAP))
             .border_r_1()
             .border_color(theme.border)
             .when(index == active, |tab| tab.bg(theme.tab_active))
@@ -48,18 +57,33 @@ pub fn tab_strip(
             })
             .on_click(move |_, window, cx| switch(TabAction::Switch(index), window, cx))
             .child(
-                gpui_component::Icon::new(if tab.remote {
-                    IconName::Globe
-                } else {
-                    IconName::Folder
-                })
-                .xsmall(),
+                div()
+                    .debug_selector(move || format!("tab-icon-{index}"))
+                    .size(px(TAB_ICON_PX))
+                    .flex_none()
+                    .child(
+                        gpui_component::Icon::new(if tab.remote {
+                            IconName::Globe
+                        } else {
+                            IconName::Folder
+                        })
+                        .xsmall(),
+                    ),
             )
-            .child(div().text_sm().truncate().child(tab.title))
+            .child(
+                div()
+                    .debug_selector(move || format!("tab-title-{index}"))
+                    .min_w_0()
+                    .text_sm()
+                    .truncate()
+                    .child(tab.title),
+            )
             .child(
                 div()
                     .occlude()
+                    .flex_none()
                     .debug_selector(move || close_id.clone())
+                    .size(px(TAB_CLOSE_PX))
                     .child(
                         Button::new(ElementId::Name(format!("tab-close-{panel}-{index}").into()))
                             .ghost()
@@ -73,6 +97,7 @@ pub fn tab_strip(
     });
     let new = on_tab.clone();
     div()
+        .debug_selector(|| "tab-strip".into())
         .h(px(STRIP_HEIGHT))
         .w_full()
         .flex()
@@ -82,7 +107,7 @@ pub fn tab_strip(
         .border_color(theme.border)
         .children(items)
         .child(
-            div().px_1().child(
+            div().flex_none().px_1().child(
                 Button::new(ElementId::Name(format!("tab-new-{panel}").into()))
                     .ghost()
                     .xsmall()

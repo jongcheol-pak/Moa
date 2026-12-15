@@ -14,7 +14,7 @@ use crate::ui::view::file_list::{HeaderEvent, ItemView, ListEvent, OnHeader, OnL
 use crate::ui::view::status_bar::{OnStatus, StatusEvent, StatusLine};
 use crate::ui::view::tabs::TabRow;
 use crate::ui::view::tree::{OnTree, TREE_WIDTH, TreeEvent, TreeRow, TreeRowKind};
-use crate::ui::view_mode::{Flow, GRID_SPACING, ViewMode, fit_count, span};
+use crate::ui::view_mode::{self, Flow, GRID_SPACING, ViewMode, span};
 use crate::ui::window_start::StartRect;
 use gpui::{
     AnyElement, AppContext, Bounds, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
@@ -587,7 +587,7 @@ impl MoaWindow {
             })
         };
         let mut out = Vec::new();
-        if uses_rows(mode) {
+        if mode.uses_rows() {
             for index in range {
                 let Some(view) = item(self, index) else {
                     continue;
@@ -626,8 +626,7 @@ impl MoaWindow {
             vertical: mode.flow() == Flow::Vertical,
         };
         for line in range {
-            let start = line * per_row;
-            let items = (start..(start + per_row).min(len))
+            let items = view_mode::line_items(line, per_row, len)
                 .filter_map(|index| item(self, index).map(|view| (index, view)))
                 .collect();
             out.push(crate::ui::view::file_list::grid_row(
@@ -718,12 +717,9 @@ impl MoaWindow {
         });
         let list_width = rect.w as f32 - if tree_on { TREE_WIDTH } else { 0.0 };
         let cell = mode.cell_size();
-        let per_row = if uses_rows(mode) {
-            1
-        } else {
-            fit_count(list_width, cell.x)
-        };
-        let lines = len.div_ceil(per_row);
+        let list_h = rect.h as f32 - PANE_CHROME_HEIGHT;
+        let per_line = view_mode::per_line(mode, list_width, list_h);
+        let lines = view_mode::line_count(len, per_line);
         let header = mode
             .is_details()
             .then(|| crate::ui::view::file_list::details_header(&columns, sort, on_header, cx));
@@ -737,15 +733,14 @@ impl MoaWindow {
         let (rows, columns_scroll) = (scroll.rows.clone(), scroll.columns.clone());
         let scale = window.scale_factor();
         let list = if mode.flow() == Flow::Vertical {
-            let list_h = rect.h as f32 - PANE_CHROME_HEIGHT;
-            let per_column = fit_count(list_h, cell.y);
-            let count = len.div_ceil(per_column);
-            let pitch = (cell.x + GRID_SPACING).max(1.0);
-            let first = ((-f32::from(columns_scroll.offset().x)) / pitch).floor();
-            let first = (first.max(0.0) as usize).min(count);
-            let shown = ((list_width / pitch).ceil() as usize + 1).min(count - first);
-            let items = self.list_items(id, first..first + shown, per_column, scale, cx);
-            let rest = count - first - shown;
+            let shown = view_mode::visible_lines(
+                -f32::from(columns_scroll.offset().x),
+                list_width,
+                cell.x + GRID_SPACING,
+                lines,
+            );
+            let (first, rest) = (shown.start, lines - shown.end);
+            let items = self.list_items(id, shown, per_line, scale, cx);
             div()
                 .id(ElementId::Name(format!("list-{}", id.0).into()))
                 .flex_1()
@@ -770,7 +765,7 @@ impl MoaWindow {
                 ElementId::Name(format!("list-{}", id.0).into()),
                 lines,
                 cx.processor(move |this, range, window: &mut Window, cx| {
-                    this.list_items(id, range, per_row, window.scale_factor(), cx)
+                    this.list_items(id, range, per_line, window.scale_factor(), cx)
                 }),
             )
             .track_scroll(&rows)
@@ -892,6 +887,7 @@ impl MoaWindow {
             let strip = crate::ui::view::tabs::tab_strip(id.0, tabs, active_tab, on_tab, cx);
             let background = cx.theme().background;
             let pane = div()
+                .debug_selector(move || format!("pane-{}", id.0))
                 .size_full()
                 .flex()
                 .flex_col()
@@ -936,6 +932,10 @@ impl Render for MoaWindow {
             self.apply(request, cx);
         }
         self.icon_images.pump();
+        if self.icon_images.retry_deferred() {
+            self.repaint.request();
+        }
+        self.icon_images.begin_frame();
         if let Some(nav) = crate::ui::shell_host::take_app_nav() {
             self.on_nav(nav == crate::ui::shell_host::AppNav::Back, cx);
         }
@@ -1042,10 +1042,6 @@ fn observed(window: &Window) -> (Option<StartRect>, bool) {
         h: f32::from(bounds.size.height).round() as i32,
     });
     (rect, window.is_maximized())
-}
-
-fn uses_rows(mode: ViewMode) -> bool {
-    matches!(mode, ViewMode::Details | ViewMode::Content)
 }
 
 fn next_view_mode(mode: ViewMode) -> ViewMode {
@@ -2121,5 +2117,220 @@ mod tests {
         assert_eq!(tabs(&view, cx), Some(2));
         click(cx, "tab-close-1");
         assert_eq!(tabs(&view, cx), Some(1));
+    }
+
+    #[gpui::test]
+    fn 로컬_상위_이동을_더블클릭하면_위_폴더로_간다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("parent-row", &[]);
+        let inner = tree.0.join("안쪽");
+        std::fs::create_dir_all(&inner).expect("시험 폴더");
+        std::fs::write(inner.join("a.txt"), b"x").expect("시험 파일");
+        let (view, cx) = open_at(cx, &inner, ViewMode::Details);
+        let parent = index_of(&view, cx, "..");
+        let at = cx
+            .debug_bounds(leak(format!("row-{parent}")))
+            .expect("`..` 줄")
+            .center();
+        press(cx, at, 2);
+        let root = tree.0.to_string_lossy().into_owned();
+        assert!(
+            wait_until(&view, cx, |this| active_list_dir(this) == root),
+            "`..` 을 두 번 눌렀는데 위 폴더로 가지 않았다"
+        );
+    }
+
+    fn show_tree(view: &Entity<MoaWindow>, cx: &mut VisualTestContext) {
+        view.update(cx, |this, cx| {
+            let view = this.app.view_mut();
+            let active = view.active();
+            if let Some(panel) = view.panel_mut(active)
+                && !panel.tree_visible()
+            {
+                panel.toggle_tree();
+            }
+            cx.notify();
+        });
+        cx.run_until_parked();
+    }
+
+    #[gpui::test]
+    fn 보기_버튼은_트리_토글_바로_오른쪽에_선다(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        let active = view.update(cx, |this, _| this.app.view_mut().active());
+        let toggle = cx.debug_bounds("tree-toggle").expect("트리 토글");
+        let modes = cx
+            .debug_bounds(leak(format!("view-mode-{}", active.0)))
+            .expect("상태 줄에 보기 버튼이 없다");
+        assert!(
+            modes.origin.x > toggle.origin.x,
+            "보기 버튼이 트리 토글 왼쪽에 섰다"
+        );
+        assert!(
+            (f32::from(modes.center().y) - f32::from(toggle.center().y)).abs() < 4.0,
+            "보기 버튼이 트리 토글과 다른 줄이다"
+        );
+    }
+
+    #[gpui::test]
+    fn 트리_토글은_문구가_아니라_아이콘으로_트리_위쪽_왼쪽_끝에_선다(
+        cx: &mut TestAppContext,
+    ) {
+        let tree = TempTree::new("tree-toggle", &["a.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        show_tree(&view, cx);
+        let toggle = cx.debug_bounds("tree-toggle").expect("트리 토글");
+        let column = cx.debug_bounds("tree").expect("트리");
+        assert!(
+            toggle.origin.x >= column.origin.x
+                && toggle.origin.x + toggle.size.width <= column.origin.x + column.size.width,
+            "토글이 트리 폭 밖에 있다: 토글 {toggle:?} · 트리 {column:?}"
+        );
+        assert!(
+            toggle.origin.y < column.origin.y,
+            "토글이 트리 위에 있지 않다"
+        );
+        assert!(
+            f32::from(toggle.size.width) <= 32.0,
+            "토글이 아이콘 하나보다 넓다 — 문구가 붙었다: {toggle:?}"
+        );
+    }
+
+    #[gpui::test]
+    fn 트리는_파일_목록과_같은_높이에서_시작한다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("tree-top", &["a.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        show_tree(&view, cx);
+        let column = cx.debug_bounds("tree").expect("트리");
+        let header = cx.debug_bounds("details-header").expect("목록 머리글 줄");
+        assert!(
+            (f32::from(column.origin.y) - f32::from(header.origin.y)).abs() <= 1.0,
+            "트리 {column:?} 와 목록 머리글 {header:?} 의 시작 높이가 다르다"
+        );
+    }
+
+    #[gpui::test]
+    fn 보기_버튼으로_바꾼_모드는_그_탭에만_걸린다(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        cx.simulate_keystrokes("ctrl-t");
+        cx.run_until_parked();
+        let mode = |view: &Entity<MoaWindow>, cx: &mut VisualTestContext| {
+            view.update(cx, |this, _| {
+                let view = this.app.view_mut();
+                let active = view.active();
+                view.panel(active).map(|panel| panel.view_mode())
+            })
+        };
+        let active = view.update(cx, |this, _| this.app.view_mut().active());
+        let before = mode(&view, cx);
+        click(cx, leak(format!("view-mode-{}", active.0)));
+        let changed = mode(&view, cx);
+        assert_ne!(changed, before, "보기 버튼을 눌렀는데 모드가 그대로다");
+        click(cx, "tab-title-0");
+        assert_eq!(mode(&view, cx), before, "다른 탭의 모드까지 바뀌었다");
+        click(cx, "tab-title-1");
+        assert_eq!(mode(&view, cx), changed, "바꾼 탭의 모드가 남지 않았다");
+    }
+
+    #[gpui::test]
+    fn 누르기만_해도_그_패널이_활성이_된다(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        cx.simulate_keystrokes("ctrl-alt-right");
+        cx.run_until_parked();
+        let (panes, active) = view.update(cx, |this, _| {
+            let view = this.app.view_mut();
+            (view.layout().panel_ids(), view.active())
+        });
+        assert_eq!(panes.len(), 2);
+        let other = panes
+            .into_iter()
+            .find(|id| *id != active)
+            .expect("다른 패널");
+        let at = cx
+            .debug_bounds(leak(format!("pane-{}", other.0)))
+            .expect("다른 패널이 그려지지 않았다")
+            .center();
+        cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+        cx.run_until_parked();
+        assert_eq!(
+            view.update(cx, |this, _| this.app.view_mut().active()),
+            other,
+            "누른 패널이 활성이 되지 않았다"
+        );
+        cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+    }
+
+    fn tab_count(view: &Entity<MoaWindow>, cx: &mut VisualTestContext) -> usize {
+        view.update(cx, |this, _| {
+            let view = this.app.view_mut();
+            let active = view.active();
+            view.panel(active).map_or(0, |panel| panel.tabs().len())
+        })
+    }
+
+    fn tab_parts(cx: &mut VisualTestContext, index: usize) -> [gpui::Bounds<Pixels>; 4] {
+        ["tab", "tab-icon", "tab-title", "tab-close"].map(|part| {
+            cx.debug_bounds(leak(format!("{part}-{index}")))
+                .unwrap_or_else(|| panic!("{part}-{index} 가 그려지지 않았다"))
+        })
+    }
+
+    #[gpui::test]
+    fn 닫기_구역_안의_클릭만_닫기로_친다(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        cx.simulate_keystrokes("ctrl-t");
+        cx.run_until_parked();
+        assert_eq!(tab_count(&view, cx), 2);
+        click(cx, "tab-title-1");
+        click(cx, "tab-icon-1");
+        assert_eq!(
+            tab_count(&view, cx),
+            2,
+            "제목·아이콘을 눌렀는데 탭이 닫혔다"
+        );
+        click(cx, "tab-close-1");
+        assert_eq!(tab_count(&view, cx), 1);
+    }
+
+    #[gpui::test]
+    fn 탭이_많아져도_아이콘과_닫기는_제_크기로_탭_안에_선다(
+        cx: &mut TestAppContext,
+    ) {
+        let (view, cx) = open(cx);
+        let [_, icon_one, _, close_one] = tab_parts(cx, 0);
+        for _ in 0..24 {
+            cx.simulate_keystrokes("ctrl-t");
+        }
+        cx.run_until_parked();
+        assert_eq!(tab_count(&view, cx), 25);
+        let strip = cx.debug_bounds("tab-strip").expect("탭 줄");
+        let last = cx.debug_bounds("tab-24").expect("마지막 탭");
+        assert!(
+            last.origin.x + last.size.width <= strip.origin.x + strip.size.width,
+            "탭이 줄어들지 않고 탭 줄 밖으로 넘쳤다: 탭 줄 {strip:?} · 마지막 탭 {last:?}"
+        );
+        for index in 0..25 {
+            let [tab, icon, title, close] = tab_parts(cx, index);
+            assert_eq!(
+                icon.size, icon_one.size,
+                "{index} 번 탭 아이콘이 찌그러졌다"
+            );
+            assert_eq!(
+                close.size, close_one.size,
+                "{index} 번 탭 닫기가 찌그러졌다"
+            );
+            let right = |b: gpui::Bounds<Pixels>| b.origin.x + b.size.width;
+            assert!(
+                close.origin.x >= tab.origin.x && right(close) <= right(tab),
+                "{index} 번 탭 닫기가 탭 밖에 있다"
+            );
+            assert!(
+                right(icon) <= title.origin.x,
+                "{index} 번 탭 아이콘과 제목이 겹친다"
+            );
+            assert!(
+                right(title) <= close.origin.x,
+                "{index} 번 탭 제목과 닫기가 겹친다"
+            );
+        }
     }
 }

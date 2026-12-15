@@ -125,6 +125,10 @@ impl ViewMode {
         self == ViewMode::Details
     }
 
+    pub fn uses_rows(self) -> bool {
+        matches!(self, ViewMode::Details | ViewMode::Content)
+    }
+
     /// 실제 썸네일을 보이는 모드인가 (FR-24).
     ///
     /// 자세히·목록은 16px 형식 아이콘을 유지한다 — 그 크기에서는 미리보기가 알아볼 수 없고,
@@ -162,9 +166,142 @@ pub(crate) fn span(count: usize, size: f32) -> f32 {
     count as f32 * size + (count - 1) as f32 * GRID_SPACING
 }
 
+pub(crate) fn per_line(mode: ViewMode, width: f32, height: f32) -> usize {
+    let cell = mode.cell_size();
+    if mode.uses_rows() {
+        1
+    } else if mode.flow() == Flow::Vertical {
+        fit_count(height, cell.y)
+    } else {
+        fit_count(width, cell.x)
+    }
+}
+
+pub(crate) fn line_count(len: usize, per_line: usize) -> usize {
+    len.div_ceil(per_line.max(1))
+}
+
+pub(crate) fn line_items(line: usize, per_line: usize, len: usize) -> std::ops::Range<usize> {
+    let start = (line * per_line).min(len);
+    start..(start + per_line).min(len)
+}
+
+pub(crate) fn visible_lines(
+    scroll: f32,
+    viewport: f32,
+    pitch: f32,
+    count: usize,
+) -> std::ops::Range<usize> {
+    let pitch = pitch.max(1.0);
+    let first = ((scroll / pitch).floor().max(0.0) as usize).min(count);
+    let shown = ((viewport / pitch).ceil() as usize + 1).min(count - first);
+    first..first + shown
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const ALL: [ViewMode; 8] = [
+        ViewMode::ExtraLargeIcons,
+        ViewMode::LargeIcons,
+        ViewMode::MediumIcons,
+        ViewMode::SmallIcons,
+        ViewMode::List,
+        ViewMode::Details,
+        ViewMode::Tiles,
+        ViewMode::Content,
+    ];
+
+    #[test]
+    fn 아이콘_격자는_가로로_채운_뒤_다음_줄로_넘어간다() {
+        let cell = ViewMode::MediumIcons.cell_size();
+        let width = span(4, cell.x) + 1.0;
+        let per = per_line(ViewMode::MediumIcons, width, 10_000.0);
+        assert_eq!(per, 4, "한 줄에 네 칸이 들어간다");
+        assert_eq!(line_items(0, per, 10), 0..4);
+        assert_eq!(
+            line_items(1, per, 10),
+            4..8,
+            "다섯째 항목은 둘째 줄 첫 칸이다"
+        );
+        assert_eq!(line_items(2, per, 10), 8..10);
+    }
+
+    #[test]
+    fn 목록은_세로로_채운_뒤_오른쪽_열로_넘어간다() {
+        let cell = ViewMode::List.cell_size();
+        let height = span(5, cell.y) + 1.0;
+        let per = per_line(ViewMode::List, 10_000.0, height);
+        assert_eq!(
+            per, 5,
+            "한 열에 다섯 줄이 들어간다 — 폭이 아니라 높이로 정한다"
+        );
+        assert_eq!(line_items(0, per, 12), 0..5, "첫 열이 위에서 아래로 찬다");
+        assert_eq!(line_items(1, per, 12), 5..10);
+        assert_eq!(line_count(12, per), 3);
+    }
+
+    #[test]
+    fn 열_수는_뷰포트_폭에_맞춰_정해진다() {
+        let cell = ViewMode::LargeIcons.cell_size();
+        let narrow = per_line(ViewMode::LargeIcons, span(2, cell.x), 10_000.0);
+        let wide = per_line(ViewMode::LargeIcons, span(6, cell.x), 10_000.0);
+        assert_eq!((narrow, wide), (2, 6));
+    }
+
+    #[test]
+    fn 폭이_한_칸보다_좁아도_한_열은_그린다() {
+        for mode in ALL {
+            assert_eq!(per_line(mode, 1.0, 1.0), 1, "{mode:?}");
+        }
+    }
+
+    #[test]
+    fn 자세히와_내용은_한_줄에_하나씩이다() {
+        for mode in [ViewMode::Details, ViewMode::Content] {
+            assert_eq!(per_line(mode, 10_000.0, 10_000.0), 1, "{mode:?}");
+        }
+    }
+
+    #[test]
+    fn 항목이_없으면_어느_흐름이든_빈_격자다() {
+        for mode in ALL {
+            let per = per_line(mode, 800.0, 600.0);
+            assert_eq!(line_count(0, per), 0, "{mode:?}");
+        }
+    }
+
+    #[test]
+    fn 보이는_범위만_돌려준다() {
+        assert_eq!(visible_lines(0.0, 300.0, 100.0, 50), 0..4);
+    }
+
+    #[test]
+    fn 스크롤을_내리면_범위도_내려간다() {
+        assert_eq!(visible_lines(1_000.0, 300.0, 100.0, 50), 10..14);
+        assert_eq!(visible_lines(1_050.0, 300.0, 100.0, 50), 10..14);
+    }
+
+    #[test]
+    fn 범위는_항목_수를_넘지_않는다() {
+        assert_eq!(visible_lines(4_800.0, 300.0, 100.0, 50), 48..50);
+        assert_eq!(visible_lines(99_999.0, 300.0, 100.0, 50), 50..50);
+        assert_eq!(visible_lines(-50.0, 300.0, 100.0, 2), 0..2);
+    }
+
+    #[test]
+    fn 칸은_서로_겹치지_않고_콘텐츠_크기는_칸과_간격의_합이다() {
+        let size = 76.0;
+        assert_eq!(span(0, size), 0.0);
+        assert_eq!(span(3, size), 3.0 * size + 2.0 * GRID_SPACING);
+        for count in 1..10 {
+            assert!(
+                span(count, size) + GRID_SPACING <= count as f32 * (size + GRID_SPACING),
+                "{count} 칸 뒤의 칸이 앞 칸과 겹친다"
+            );
+        }
+    }
 
     #[test]
     fn 여덟_모드가_모두_들어_있다() {

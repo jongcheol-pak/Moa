@@ -187,6 +187,7 @@ pub fn details_header(
     });
     div()
         .id("details-header")
+        .debug_selector(|| "details-header".into())
         .on_click(|_, _, cx| cx.stop_propagation())
         .relative()
         .h(px(HEADER_HEIGHT))

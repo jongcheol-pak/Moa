@@ -400,4 +400,11 @@ mod tests {
         assert_eq!(id, taskbar_created_message());
         assert_ne!(id, TRAY_CALLBACK, "트레이 콜백과 번호가 겹친다");
     }
+
+    #[test]
+    fn 우리_메시지가_아니면_처리하지_않는다() {
+        // SAFETY: 메시지 번호가 달라 창 핸들을 쓰지 않고 곧바로 돌아오는 경로만 탄다
+        let handled = unsafe { handle_callback(HWND::default(), WM_APP, LPARAM(0)) };
+        assert!(!handled, "남의 메시지를 가로챘다");
+    }
 }

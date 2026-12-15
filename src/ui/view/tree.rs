@@ -79,6 +79,7 @@ pub fn tree(panel: u32, rows: Vec<TreeRow>, on: OnTree, cx: &App) -> AnyElement 
     }
     div()
         .id(ElementId::Name(format!("tree-scroll-{panel}").into()))
+        .debug_selector(|| "tree".into())
         .w(px(TREE_WIDTH))
         .h_full()
         .py_1()
