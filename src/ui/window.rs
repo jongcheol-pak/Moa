@@ -813,6 +813,7 @@ impl MoaWindow {
                     .child(
                         div()
                             .id(ElementId::Name(format!("list-area-{}", id.0).into()))
+                            .debug_selector(move || format!("list-area-{}", id.0))
                             .flex_1()
                             .flex()
                             .flex_col()
@@ -2117,6 +2118,105 @@ mod tests {
         assert_eq!(tabs(&view, cx), Some(2));
         click(cx, "tab-close-1");
         assert_eq!(tabs(&view, cx), Some(1));
+    }
+
+    #[gpui::test]
+    fn 두_패널이_열어_본_드라이브가_모두_모인다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("two-observe", &[]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        tree_setup(
+            &view,
+            cx,
+            &[],
+            vec![drive(r"Q:\", true, false), drive(r"R:\", true, false)],
+        );
+        cx.simulate_keystrokes("ctrl-alt-right");
+        cx.run_until_parked();
+        let repaint = view.read_with(cx, |this, _| this.repaint.clone());
+        view.update(cx, |this, _| {
+            let view = this.app.view_mut();
+            for (id, target) in view
+                .layout()
+                .panel_ids()
+                .into_iter()
+                .zip([r"Q:\없음", r"R:\없음"])
+            {
+                if let Some(panel) = view.panel_mut(id) {
+                    panel.navigate_to(PathBuf::from(target), &repaint);
+                }
+            }
+        });
+        assert!(
+            wait_until(&view, cx, |this| this
+                .app
+                .drive_rows()
+                .iter()
+                .all(|row| row.offline)),
+            "두 패널 가운데 한쪽의 관측만 반영됐다"
+        );
+    }
+
+    #[gpui::test]
+    fn 기본_항목만_있어도_제목과_목록이_그려진다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("fav-default", &[]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        tree_setup(&view, cx, &[], vec![drive(r"C:\", false, false)]);
+        view.update(cx, |this, cx| {
+            *this.app.favorites_mut_for_test() =
+                crate::app::favorites::FavoriteStore::with_defaults(
+                    [(tree.0.clone(), "바탕 화면".to_owned())],
+                    Vec::new(),
+                );
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds("tree-favorites-title").is_some(),
+            "기본 항목만 있는데 제목이 없다"
+        );
+        assert_eq!(
+            tree_index(&view, cx, &tree.0),
+            0,
+            "기본 항목 줄이 맨 위에 없다"
+        );
+        assert!(cx.debug_bounds("tree-separator").is_some());
+    }
+
+    #[gpui::test]
+    fn 트리_줄에는_셸_아이콘이_붙는다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("tree-icon", &[]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        tree_setup(&view, cx, std::slice::from_ref(&tree.0), Vec::new());
+        assert!(
+            wait_until(&view, cx, |this| {
+                let active = this.app.view_mut().active();
+                this.tree_rows(active).iter().any(|row| row.icon.is_some())
+            }),
+            "트리 줄에 셸 아이콘이 붙지 않았다"
+        );
+    }
+
+    #[gpui::test]
+    fn 내용_보기_행은_목록_폭을_채우고_세로로만_쌓인다(
+        cx: &mut TestAppContext,
+    ) {
+        let tree = TempTree::new("content-rows", &["a.txt", "b.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Content);
+        let active = view.update(cx, |this, _| this.app.view_mut().active());
+        let area = cx
+            .debug_bounds(leak(format!("list-area-{}", active.0)))
+            .expect("목록 자리");
+        let first = cx.debug_bounds("row-0").expect("첫 행");
+        let second = cx.debug_bounds("row-1").expect("둘째 행");
+        assert!(
+            (f32::from(first.size.width) - f32::from(area.size.width)).abs() <= 1.0,
+            "행 {first:?} 이 목록 폭 {area:?} 을 채우지 않는다"
+        );
+        assert_eq!(first.origin.x, second.origin.x, "행이 옆으로 놓였다");
+        assert!(
+            second.origin.y > first.origin.y,
+            "둘째 행이 아래에 있지 않다"
+        );
     }
 
     #[gpui::test]

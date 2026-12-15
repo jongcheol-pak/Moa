@@ -177,6 +177,43 @@ mod tests {
     }
 
     #[test]
+    fn 화면_코드에_원본_아이콘_기호가_남아_있지_않다() {
+        const 금지: [(char, &str); 11] = [
+            ('\u{23F8}', "일시정지"),
+            ('\u{2715}', "닫기"),
+            ('\u{29C9}', "복사"),
+            ('\u{25B2}', "위 캐럿"),
+            ('\u{25BC}', "아래 캐럿"),
+            ('\u{2713}', "체크"),
+            ('\u{27F3}', "새로 고침"),
+            ('\u{23F5}', "메뉴 화살표"),
+            ('\u{25BE}', "작은 아래 캐럿"),
+            ('\u{25B4}', "작은 위 캐럿"),
+            ('\u{2022}', "글머리 점"),
+        ];
+        let ui_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ui");
+        let mut files = Vec::new();
+        ui_files(&ui_dir, &mut files);
+        assert!(!files.is_empty());
+        let mut 발견 = Vec::new();
+        for path in files {
+            let text = std::fs::read_to_string(&path).expect("소스를 읽지 못했다");
+            for (line_no, line) in text.lines().enumerate() {
+                let code = line.split("//").next().unwrap_or("");
+                for (glyph, 이름) in 금지 {
+                    if code.contains(&format!("\"{glyph}\"")) {
+                        발견.push(format!("{}:{} {이름}", path.display(), line_no + 1));
+                    }
+                }
+            }
+        }
+        assert!(
+            발견.is_empty(),
+            "아이콘은 아이콘 열거형에서 가져와야 한다 — 원본 기호가 남았다: {발견:?}"
+        );
+    }
+
+    #[test]
     fn 글리프_검사기는_사용자_정의_영역만_센다() {
         assert_eq!(private_glyphs("let icon = \"\u{E136}\";"), 1);
         assert_eq!(private_glyphs("IconName::Folder · 폴더"), 0);
