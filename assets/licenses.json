@@ -1,45 +1,45 @@
 {
   "schema": 1,
-  "lock_fingerprint": 1623520919778316722,
+  "lock_fingerprint": 3938111020567262183,
   "crates": [
     {
       "name": "accesskit",
-      "version": "0.25.2",
+      "version": "0.24.1",
       "spdx": "MIT OR Apache-2.0",
       "authors": [
         "The AccessKit contributors"
       ],
       "text_indices": [
-        25,
-        20
+        18,
+        19
       ],
       "standard_text": true,
       "bundled": false
     },
     {
       "name": "accesskit_consumer",
-      "version": "0.39.3",
+      "version": "0.38.0",
       "spdx": "MIT OR Apache-2.0",
       "authors": [
         "The AccessKit contributors"
       ],
       "text_indices": [
-        25,
-        20
+        18,
+        19
       ],
       "standard_text": true,
       "bundled": false
     },
     {
       "name": "accesskit_windows",
-      "version": "0.35.3",
+      "version": "0.34.0",
       "spdx": "MIT OR Apache-2.0",
       "authors": [
         "The AccessKit contributors"
       ],
       "text_indices": [
-        25,
-        20
+        18,
+        19
       ],
       "standard_text": true,
       "bundled": false
@@ -68,8 +68,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        18,
-        19
+        35,
+        36
       ],
       "standard_text": false,
       "bundled": false
@@ -80,8 +80,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        61,
-        60
+        136,
+        135
       ],
       "standard_text": false,
       "bundled": false
@@ -93,7 +93,7 @@
       "authors": [],
       "text_indices": [
         8,
-        60
+        135
       ],
       "standard_text": false,
       "bundled": false
@@ -106,7 +106,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -121,7 +121,7 @@
       ],
       "text_indices": [
         0,
-        181
+        179
       ],
       "standard_text": false,
       "bundled": false
@@ -134,7 +134,7 @@
         "andylokandy"
       ],
       "text_indices": [
-        189
+        188
       ],
       "standard_text": false,
       "bundled": false
@@ -147,7 +147,7 @@
         "David Roundy"
       ],
       "text_indices": [
-        120
+        115
       ],
       "standard_text": false,
       "bundled": false
@@ -161,7 +161,7 @@
       ],
       "text_indices": [
         0,
-        108
+        103
       ],
       "standard_text": false,
       "bundled": false
@@ -290,7 +290,7 @@
       "text_indices": [
         0,
         1,
-        150
+        148
       ],
       "standard_text": false,
       "bundled": false
@@ -318,7 +318,7 @@
         "Chai T. Rex"
       ],
       "text_indices": [
-        182
+        180
       ],
       "standard_text": false,
       "bundled": false
@@ -332,7 +332,7 @@
       ],
       "text_indices": [
         0,
-        123
+        118
       ],
       "standard_text": false,
       "bundled": false
@@ -346,21 +346,21 @@
       ],
       "text_indices": [
         8,
-        88
+        83
       ],
       "standard_text": false,
       "bundled": false
     },
     {
       "name": "bitflags",
-      "version": "2.13.1",
+      "version": "2.13.2",
       "spdx": "MIT OR Apache-2.0",
       "authors": [
         "The Rust Project Developers"
       ],
       "text_indices": [
         0,
-        32
+        27
       ],
       "standard_text": false,
       "bundled": false
@@ -374,7 +374,7 @@
       ],
       "text_indices": [
         0,
-        32
+        27
       ],
       "standard_text": false,
       "bundled": false
@@ -387,8 +387,8 @@
         "RustCrypto Developers"
       ],
       "text_indices": [
-        162,
-        166
+        160,
+        164
       ],
       "standard_text": false,
       "bundled": false
@@ -414,7 +414,7 @@
       ],
       "text_indices": [
         0,
-        161
+        159
       ],
       "standard_text": false,
       "bundled": false
@@ -427,9 +427,9 @@
         "Lokathor"
       ],
       "text_indices": [
-        83,
-        84,
-        85
+        78,
+        79,
+        80
       ],
       "standard_text": false,
       "bundled": false
@@ -442,9 +442,9 @@
         "Lokathor"
       ],
       "text_indices": [
-        83,
-        84,
-        85
+        78,
+        79,
+        80
       ],
       "standard_text": false,
       "bundled": false
@@ -457,8 +457,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        18,
-        19
+        35,
+        36
       ],
       "standard_text": false,
       "bundled": false
@@ -469,8 +469,8 @@
       "spdx": "Unlicense OR MIT",
       "authors": [],
       "text_indices": [
-        18,
-        19
+        35,
+        36
       ],
       "standard_text": false,
       "bundled": false
@@ -484,7 +484,7 @@
         "Sean McArthur"
       ],
       "text_indices": [
-        40
+        38
       ],
       "standard_text": false,
       "bundled": false
@@ -509,7 +509,7 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        195
+        194
       ],
       "standard_text": false,
       "bundled": false
@@ -522,7 +522,7 @@
         "nwin"
       ],
       "text_indices": [
-        86
+        81
       ],
       "standard_text": false,
       "bundled": false
@@ -551,8 +551,8 @@
         "RustCrypto Developers"
       ],
       "text_indices": [
-        162,
-        164
+        160,
+        162
       ],
       "standard_text": false,
       "bundled": false
@@ -565,7 +565,7 @@
         "rutrum"
       ],
       "text_indices": [
-        34
+        29
       ],
       "standard_text": false,
       "bundled": false
@@ -579,7 +579,7 @@
       ],
       "text_indices": [
         0,
-        187
+        186
       ],
       "standard_text": false,
       "bundled": false
@@ -592,8 +592,8 @@
         "RustCrypto Developers"
       ],
       "text_indices": [
-        162,
-        164
+        160,
+        162
       ],
       "standard_text": false,
       "bundled": false
@@ -657,8 +657,8 @@
         "RustCrypto Developers"
       ],
       "text_indices": [
-        162,
-        170
+        160,
+        168
       ],
       "standard_text": false,
       "bundled": false
@@ -672,7 +672,7 @@
       ],
       "text_indices": [
         0,
-        21
+        50
       ],
       "standard_text": false,
       "bundled": false
@@ -685,7 +685,7 @@
         "Jelte Fennema"
       ],
       "text_indices": [
-        33
+        28
       ],
       "standard_text": false,
       "bundled": false
@@ -698,7 +698,7 @@
         "Jelte Fennema"
       ],
       "text_indices": [
-        33
+        28
       ],
       "standard_text": false,
       "bundled": false
@@ -711,8 +711,8 @@
         "RustCrypto Developers"
       ],
       "text_indices": [
-        162,
-        165
+        160,
+        163
       ],
       "standard_text": false,
       "bundled": false
@@ -725,8 +725,8 @@
         "Simon Ochsenreither"
       ],
       "text_indices": [
-        173,
-        174
+        171,
+        172
       ],
       "standard_text": false,
       "bundled": false
@@ -739,8 +739,8 @@
         "Simon Ochsenreither"
       ],
       "text_indices": [
-        173,
-        174
+        171,
+        172
       ],
       "standard_text": false,
       "bundled": false
@@ -767,7 +767,7 @@
         "Kornel"
       ],
       "text_indices": [
-        193
+        192
       ],
       "standard_text": false,
       "bundled": false
@@ -780,7 +780,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -793,7 +793,7 @@
       "authors": [],
       "text_indices": [
         0,
-        80
+        75
       ],
       "standard_text": false,
       "bundled": false
@@ -806,9 +806,9 @@
         "Henri Sivonen"
       ],
       "text_indices": [
-        58,
-        59,
-        186
+        56,
+        57,
+        185
       ],
       "standard_text": false,
       "bundled": false
@@ -822,7 +822,7 @@
       ],
       "text_indices": [
         0,
-        18
+        35
       ],
       "standard_text": false,
       "bundled": false
@@ -835,7 +835,7 @@
         "Stephane Raux"
       ],
       "text_indices": [
-        155
+        153
       ],
       "standard_text": false,
       "bundled": false
@@ -848,7 +848,7 @@
         "Stephane Raux"
       ],
       "text_indices": [
-        155
+        153
       ],
       "standard_text": false,
       "bundled": false
@@ -861,7 +861,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -874,7 +874,7 @@
       "authors": [],
       "text_indices": [
         0,
-        48
+        46
       ],
       "standard_text": false,
       "bundled": false
@@ -889,7 +889,7 @@
       ],
       "text_indices": [
         0,
-        152
+        150
       ],
       "standard_text": false,
       "bundled": false
@@ -902,8 +902,8 @@
         "Nicolas Silva"
       ],
       "text_indices": [
-        36,
-        37
+        31,
+        32
       ],
       "standard_text": false,
       "bundled": false
@@ -917,7 +917,7 @@
       ],
       "text_indices": [
         0,
-        38
+        33
       ],
       "standard_text": false,
       "bundled": false
@@ -959,7 +959,7 @@
         "johannesvollmer"
       ],
       "text_indices": [
-        87
+        82
       ],
       "standard_text": false,
       "bundled": false
@@ -986,7 +986,7 @@
         "Sebastian K"
       ],
       "text_indices": [
-        104
+        99
       ],
       "standard_text": false,
       "bundled": false
@@ -1000,7 +1000,7 @@
       ],
       "text_indices": [
         4,
-        82
+        77
       ],
       "standard_text": false,
       "bundled": false
@@ -1028,7 +1028,7 @@
         "Mike Dilger"
       ],
       "text_indices": [
-        122
+        117
       ],
       "standard_text": false,
       "bundled": false
@@ -1041,7 +1041,7 @@
         "Scallop Ye"
       ],
       "text_indices": [
-        146
+        144
       ],
       "standard_text": false,
       "bundled": false
@@ -1054,7 +1054,7 @@
         "Joshua Barretto"
       ],
       "text_indices": [
-        63,
+        58,
         1
       ],
       "standard_text": false,
@@ -1068,7 +1068,7 @@
         "Orson Peters"
       ],
       "text_indices": [
-        50
+        181
       ],
       "standard_text": false,
       "bundled": false
@@ -1079,8 +1079,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        130,
-        131
+        125,
+        126
       ],
       "standard_text": false,
       "bundled": false
@@ -1093,7 +1093,7 @@
         "Yevhenii Reizner"
       ],
       "text_indices": [
-        124
+        119
       ],
       "standard_text": false,
       "bundled": false
@@ -1107,7 +1107,7 @@
       ],
       "text_indices": [
         0,
-        52
+        49
       ],
       "standard_text": false,
       "bundled": false
@@ -1121,7 +1121,7 @@
       ],
       "text_indices": [
         0,
-        143
+        142
       ],
       "standard_text": false,
       "bundled": false
@@ -1197,7 +1197,7 @@
       "text_indices": [
         0,
         1,
-        150
+        148
       ],
       "standard_text": false,
       "bundled": false
@@ -1258,8 +1258,8 @@
         "The Rand Project Developers"
       ],
       "text_indices": [
-        27,
-        28
+        22,
+        23
       ],
       "standard_text": false,
       "bundled": false
@@ -1272,8 +1272,8 @@
         "The Rand Project Developers"
       ],
       "text_indices": [
-        27,
-        73
+        22,
+        68
       ],
       "standard_text": false,
       "bundled": false
@@ -1287,7 +1287,7 @@
       ],
       "text_indices": [
         0,
-        95
+        90
       ],
       "standard_text": false,
       "bundled": false
@@ -1301,7 +1301,7 @@
       ],
       "text_indices": [
         0,
-        32
+        27
       ],
       "standard_text": false,
       "bundled": false
@@ -1314,8 +1314,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        18,
-        19
+        35,
+        36
       ],
       "standard_text": false,
       "bundled": false
@@ -1328,95 +1328,73 @@
         "Gilad Naaman"
       ],
       "text_indices": [
-        183
+        182
+      ],
+      "standard_text": false,
+      "bundled": false
+    },
+    {
+      "name": "gpui",
+      "version": "0.3.0",
+      "spdx": "Apache-2.0",
+      "authors": [],
+      "text_indices": [
+        17
       ],
       "standard_text": false,
       "bundled": false
     },
     {
       "name": "gpui-base",
-      "version": "0.13.0",
+      "version": "1.0.0",
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        17
+        134
       ],
       "standard_text": false,
       "bundled": false
     },
     {
       "name": "gpui-component",
-      "version": "0.13.0",
+      "version": "1.0.0",
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        17
+        134
       ],
       "standard_text": false,
       "bundled": false
     },
     {
       "name": "gpui-component-macros",
-      "version": "0.13.0",
+      "version": "1.0.0",
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        17
+        134
       ],
       "standard_text": false,
       "bundled": false
     },
     {
       "name": "gpui-kit-assets",
-      "version": "0.13.0",
+      "version": "1.0.0",
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        156
+        154
       ],
       "standard_text": false,
       "bundled": false
     },
     {
-      "name": "gpui-pre",
-      "version": "0.3.16",
+      "name": "gpui-macros",
+      "version": "0.3.0",
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        24
-      ],
-      "standard_text": false,
-      "bundled": false
-    },
-    {
-      "name": "gpui-pre-d3d11",
-      "version": "0.3.16",
-      "spdx": "Apache-2.0",
-      "authors": [],
-      "text_indices": [
-        24
-      ],
-      "standard_text": false,
-      "bundled": false
-    },
-    {
-      "name": "gpui-pre-derive-refineable",
-      "version": "0.3.16",
-      "spdx": "Apache-2.0",
-      "authors": [],
-      "text_indices": [
-        24
-      ],
-      "standard_text": false,
-      "bundled": false
-    },
-    {
-      "name": "gpui-pre-http-client",
-      "version": "0.3.16",
-      "spdx": "Apache-2.0",
-      "authors": [],
-      "text_indices": [
-        24
+        17
       ],
       "standard_text": false,
       "bundled": false
@@ -1427,84 +1405,117 @@
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        24
+        17
       ],
       "standard_text": false,
       "bundled": false
     },
     {
-      "name": "gpui-pre-platform",
-      "version": "0.3.16",
+      "name": "gpui_derive_refineable",
+      "version": "0.3.0",
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        24
+        17
       ],
       "standard_text": false,
       "bundled": false
     },
     {
-      "name": "gpui-pre-refineable",
-      "version": "0.3.16",
+      "name": "gpui_http_client",
+      "version": "0.3.0",
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        24
+        17
       ],
       "standard_text": false,
       "bundled": false
     },
     {
-      "name": "gpui-pre-scheduler",
-      "version": "0.3.16",
+      "name": "gpui_platform",
+      "version": "0.3.0",
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        24
+        17
       ],
       "standard_text": false,
       "bundled": false
     },
     {
-      "name": "gpui-pre-shared-string",
-      "version": "0.3.16",
+      "name": "gpui_platform_windows",
+      "version": "0.3.0",
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        24
+        17
       ],
       "standard_text": false,
       "bundled": false
     },
     {
-      "name": "gpui-pre-sum-tree",
-      "version": "0.3.16",
+      "name": "gpui_refineable",
+      "version": "0.3.0",
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        24
+        17
       ],
       "standard_text": false,
       "bundled": false
     },
     {
-      "name": "gpui-pre-util",
-      "version": "0.3.16",
+      "name": "gpui_renderer_d3d11",
+      "version": "0.3.0",
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        24
+        17
       ],
       "standard_text": false,
       "bundled": false
     },
     {
-      "name": "gpui-pre-windows",
-      "version": "0.3.16",
+      "name": "gpui_scheduler",
+      "version": "0.3.0",
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        24
+        17
+      ],
+      "standard_text": false,
+      "bundled": false
+    },
+    {
+      "name": "gpui_shared_string",
+      "version": "0.3.0",
+      "spdx": "Apache-2.0",
+      "authors": [],
+      "text_indices": [
+        17
+      ],
+      "standard_text": false,
+      "bundled": false
+    },
+    {
+      "name": "gpui_sum_tree",
+      "version": "0.3.0",
+      "spdx": "Apache-2.0",
+      "authors": [],
+      "text_indices": [
+        17
+      ],
+      "standard_text": false,
+      "bundled": false
+    },
+    {
+      "name": "gpui_util",
+      "version": "0.3.0",
+      "spdx": "Apache-2.0",
+      "authors": [],
+      "text_indices": [
+        17
       ],
       "standard_text": false,
       "bundled": false
@@ -1520,7 +1531,7 @@
         "Bourumir Wyngs"
       ],
       "text_indices": [
-        188
+        187
       ],
       "standard_text": false,
       "bundled": false
@@ -1533,8 +1544,8 @@
         "Kathryn Long"
       ],
       "text_indices": [
-        89,
-        90
+        84,
+        85
       ],
       "standard_text": false,
       "bundled": false
@@ -1545,7 +1556,7 @@
       "spdx": "MIT",
       "authors": [],
       "text_indices": [
-        129
+        124
       ],
       "standard_text": false,
       "bundled": false
@@ -1559,7 +1570,7 @@
       ],
       "text_indices": [
         0,
-        78
+        73
       ],
       "standard_text": false,
       "bundled": false
@@ -1571,7 +1582,21 @@
       "authors": [],
       "text_indices": [
         0,
-        49
+        47
+      ],
+      "standard_text": false,
+      "bundled": false
+    },
+    {
+      "name": "hashbrown",
+      "version": "0.16.1",
+      "spdx": "MIT OR Apache-2.0",
+      "authors": [
+        "Amanieu d'Antras"
+      ],
+      "text_indices": [
+        0,
+        47
       ],
       "standard_text": false,
       "bundled": false
@@ -1587,7 +1612,7 @@
       ],
       "text_indices": [
         0,
-        77
+        72
       ],
       "standard_text": false,
       "bundled": false
@@ -1599,7 +1624,7 @@
       "authors": [],
       "text_indices": [
         0,
-        35
+        30
       ],
       "standard_text": false,
       "bundled": false
@@ -1613,7 +1638,7 @@
       ],
       "text_indices": [
         0,
-        139
+        138
       ],
       "standard_text": false,
       "bundled": false
@@ -1628,8 +1653,8 @@
         "Sean McArthur"
       ],
       "text_indices": [
-        41,
-        42
+        39,
+        40
       ],
       "standard_text": false,
       "bundled": false
@@ -1644,7 +1669,7 @@
         "Sean McArthur"
       ],
       "text_indices": [
-        43
+        41
       ],
       "standard_text": false,
       "bundled": false
@@ -1657,8 +1682,8 @@
         "RustCrypto Developers"
       ],
       "text_indices": [
-        162,
-        167
+        160,
+        165
       ],
       "standard_text": false,
       "bundled": false
@@ -1671,7 +1696,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        55
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -1684,7 +1709,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        55
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -1697,7 +1722,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        55
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -1710,7 +1735,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        55
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -1723,7 +1748,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        55
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -1736,7 +1761,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        55
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -1749,7 +1774,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        55
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -1762,7 +1787,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        55
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -1775,7 +1800,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        55
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -1788,7 +1813,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        55
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -1801,7 +1826,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        55
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -1815,7 +1840,7 @@
       ],
       "text_indices": [
         0,
-        21
+        50
       ],
       "standard_text": false,
       "bundled": false
@@ -1829,7 +1854,7 @@
       ],
       "text_indices": [
         0,
-        54
+        52
       ],
       "standard_text": false,
       "bundled": false
@@ -1842,8 +1867,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        18,
-        19
+        35,
+        36
       ],
       "standard_text": false,
       "bundled": false
@@ -1857,7 +1882,7 @@
       ],
       "text_indices": [
         4,
-        82
+        77
       ],
       "standard_text": false,
       "bundled": false
@@ -1869,7 +1894,7 @@
       "authors": [],
       "text_indices": [
         4,
-        82
+        77
       ],
       "standard_text": false,
       "bundled": false
@@ -1882,7 +1907,7 @@
         "Maid Dog"
       ],
       "text_indices": [
-        132
+        127
       ],
       "standard_text": false,
       "bundled": false
@@ -1894,20 +1919,7 @@
       "authors": [],
       "text_indices": [
         0,
-        47
-      ],
-      "standard_text": false,
-      "bundled": false
-    },
-    {
-      "name": "instant",
-      "version": "0.1.13",
-      "spdx": "BSD-3-Clause",
-      "authors": [
-        "sebcrozet"
-      ],
-      "text_indices": [
-        144
+        45
       ],
       "standard_text": false,
       "bundled": false
@@ -1920,7 +1932,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -1935,7 +1947,7 @@
       ],
       "text_indices": [
         0,
-        80
+        75
       ],
       "standard_text": false,
       "bundled": false
@@ -1949,7 +1961,7 @@
       ],
       "text_indices": [
         0,
-        80
+        75
       ],
       "standard_text": false,
       "bundled": false
@@ -1962,7 +1974,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -1976,8 +1988,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        18,
-        19
+        35,
+        36
       ],
       "standard_text": false,
       "bundled": false
@@ -1990,8 +2002,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        18,
-        19
+        35,
+        36
       ],
       "standard_text": false,
       "bundled": false
@@ -2004,8 +2016,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        18,
-        19
+        35,
+        36
       ],
       "standard_text": false,
       "bundled": false
@@ -2018,8 +2030,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        18,
-        19
+        35,
+        36
       ],
       "standard_text": false,
       "bundled": false
@@ -2032,8 +2044,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        18,
-        19
+        35,
+        36
       ],
       "standard_text": false,
       "bundled": false
@@ -2046,8 +2058,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        18,
-        19
+        35,
+        36
       ],
       "standard_text": false,
       "bundled": false
@@ -2060,8 +2072,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        18,
-        19
+        35,
+        36
       ],
       "standard_text": false,
       "bundled": false
@@ -2074,8 +2086,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        18,
-        19
+        35,
+        36
       ],
       "standard_text": false,
       "bundled": false
@@ -2086,8 +2098,8 @@
       "spdx": "Apache-2.0 OR MIT",
       "authors": [],
       "text_indices": [
-        58,
-        117
+        56,
+        112
       ],
       "standard_text": false,
       "bundled": false
@@ -2100,7 +2112,7 @@
         "Canop"
       ],
       "text_indices": [
-        196
+        195
       ],
       "standard_text": false,
       "bundled": false
@@ -2113,7 +2125,7 @@
         "Canop"
       ],
       "text_indices": [
-        25
+        18
       ],
       "standard_text": true,
       "bundled": false
@@ -2126,19 +2138,19 @@
         "johannesvollmer"
       ],
       "text_indices": [
-        91
+        86
       ],
       "standard_text": false,
       "bundled": false
     },
     {
       "name": "libc",
-      "version": "0.2.189",
+      "version": "0.2.191",
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        20,
-        177
+        19,
+        175
       ],
       "standard_text": false,
       "bundled": false
@@ -2154,7 +2166,7 @@
         "Trevor Gross"
       ],
       "text_indices": [
-        39
+        34
       ],
       "standard_text": false,
       "bundled": false
@@ -2165,7 +2177,7 @@
       "spdx": "BSD-3-Clause",
       "authors": [],
       "text_indices": [
-        199
+        198
       ],
       "standard_text": false,
       "bundled": true
@@ -2197,7 +2209,7 @@
       ],
       "text_indices": [
         0,
-        194
+        193
       ],
       "standard_text": false,
       "bundled": false
@@ -2210,7 +2222,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        55
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -2224,7 +2236,7 @@
       ],
       "text_indices": [
         0,
-        44
+        42
       ],
       "standard_text": false,
       "bundled": false
@@ -2238,7 +2250,7 @@
       ],
       "text_indices": [
         0,
-        32
+        27
       ],
       "standard_text": false,
       "bundled": false
@@ -2252,18 +2264,18 @@
         "Bruno Medeiros"
       ],
       "text_indices": [
-        145
+        143
       ],
       "standard_text": false,
       "bundled": false
     },
     {
       "name": "Lucide Icons (gpui-kit-assets 번들)",
-      "version": "0.13.0",
+      "version": "1.0.0",
       "spdx": "ISC",
       "authors": [],
       "text_indices": [
-        156
+        154
       ],
       "standard_text": false,
       "bundled": true
@@ -2276,8 +2288,8 @@
         "Nicolas Silva"
       ],
       "text_indices": [
-        25,
-        20
+        18,
+        19
       ],
       "standard_text": true,
       "bundled": false
@@ -2290,8 +2302,8 @@
         "Nicolas Silva"
       ],
       "text_indices": [
-        25,
-        20
+        18,
+        19
       ],
       "standard_text": true,
       "bundled": false
@@ -2304,8 +2316,8 @@
         "Jonathan Reem"
       ],
       "text_indices": [
-        25,
-        20
+        18,
+        19
       ],
       "standard_text": true,
       "bundled": false
@@ -2318,7 +2330,7 @@
         "Titus Wormer"
       ],
       "text_indices": [
-        147
+        145
       ],
       "standard_text": false,
       "bundled": false
@@ -2332,7 +2344,7 @@
       ],
       "text_indices": [
         0,
-        139
+        138
       ],
       "standard_text": false,
       "bundled": false
@@ -2346,7 +2358,7 @@
       ],
       "text_indices": [
         0,
-        139
+        138
       ],
       "standard_text": false,
       "bundled": false
@@ -2360,8 +2372,8 @@
         "bluss"
       ],
       "text_indices": [
-        18,
-        19
+        35,
+        36
       ],
       "standard_text": false,
       "bundled": false
@@ -2376,8 +2388,8 @@
         "The Contributors"
       ],
       "text_indices": [
-        125,
-        126
+        120,
+        121
       ],
       "standard_text": false,
       "bundled": false
@@ -2391,7 +2403,7 @@
       ],
       "text_indices": [
         0,
-        159
+        157
       ],
       "standard_text": false,
       "bundled": false
@@ -2404,7 +2416,7 @@
         "Austin Bonander"
       ],
       "text_indices": [
-        158
+        156
       ],
       "standard_text": false,
       "bundled": false
@@ -2435,8 +2447,8 @@
         "Radzivon Bartoshyk"
       ],
       "text_indices": [
-        98,
-        99
+        93,
+        94
       ],
       "standard_text": false,
       "bundled": false
@@ -2449,8 +2461,8 @@
         "Caleb Zulawski"
       ],
       "text_indices": [
-        58,
-        92
+        56,
+        87
       ],
       "standard_text": false,
       "bundled": false
@@ -2463,8 +2475,8 @@
         "Caleb Zulawski"
       ],
       "text_indices": [
-        58,
-        92
+        56,
+        87
       ],
       "standard_text": false,
       "bundled": false
@@ -2477,8 +2489,8 @@
         "Henri Sivonen"
       ],
       "text_indices": [
-        58,
-        59
+        56,
+        57
       ],
       "standard_text": false,
       "bundled": false
@@ -2492,7 +2504,7 @@
       ],
       "text_indices": [
         8,
-        197
+        196
       ],
       "standard_text": false,
       "bundled": false
@@ -2506,7 +2518,7 @@
         "Jonathan Reem"
       ],
       "text_indices": [
-        141
+        140
       ],
       "standard_text": false,
       "bundled": false
@@ -2519,8 +2531,8 @@
         "Parity Technologies"
       ],
       "text_indices": [
-        58,
-        190
+        56,
+        189
       ],
       "standard_text": false,
       "bundled": false
@@ -2533,9 +2545,9 @@
         "dylni"
       ],
       "text_indices": [
-        89,
-        184,
-        185
+        84,
+        183,
+        184
       ],
       "standard_text": false,
       "bundled": false
@@ -2550,7 +2562,7 @@
         "Aron Heinecke"
       ],
       "text_indices": [
-        176
+        174
       ],
       "standard_text": false,
       "bundled": false
@@ -2563,8 +2575,8 @@
         "Daniel Faust"
       ],
       "text_indices": [
-        178,
-        179
+        176,
+        177
       ],
       "standard_text": false,
       "bundled": false
@@ -2578,7 +2590,7 @@
       ],
       "text_indices": [
         0,
-        32
+        27
       ],
       "standard_text": false,
       "bundled": false
@@ -2592,7 +2604,7 @@
       ],
       "text_indices": [
         0,
-        109
+        104
       ],
       "standard_text": false,
       "bundled": false
@@ -2619,7 +2631,7 @@
         "Simon Ochsenreither"
       ],
       "text_indices": [
-        175
+        173
       ],
       "standard_text": false,
       "bundled": false
@@ -2649,7 +2661,7 @@
       ],
       "text_indices": [
         0,
-        44
+        42
       ],
       "standard_text": false,
       "bundled": false
@@ -2663,7 +2675,7 @@
       ],
       "text_indices": [
         0,
-        44
+        42
       ],
       "standard_text": false,
       "bundled": false
@@ -2676,7 +2688,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -2691,7 +2703,7 @@
       ],
       "text_indices": [
         0,
-        21
+        50
       ],
       "standard_text": false,
       "bundled": false
@@ -2704,7 +2716,7 @@
         "Steven Fackler"
       ],
       "text_indices": [
-        140
+        139
       ],
       "standard_text": false,
       "bundled": false
@@ -2717,7 +2729,7 @@
         "Steven Fackler"
       ],
       "text_indices": [
-        140
+        139
       ],
       "standard_text": false,
       "bundled": false
@@ -2730,7 +2742,7 @@
         "Yevhenii Reizner"
       ],
       "text_indices": [
-        114
+        109
       ],
       "standard_text": false,
       "bundled": false
@@ -2795,7 +2807,7 @@
       ],
       "text_indices": [
         0,
-        100
+        95
       ],
       "standard_text": false,
       "bundled": false
@@ -2824,7 +2836,7 @@
       ],
       "text_indices": [
         0,
-        110
+        105
       ],
       "standard_text": false,
       "bundled": false
@@ -2835,8 +2847,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        58,
-        117
+        56,
+        112
       ],
       "standard_text": false,
       "bundled": false
@@ -2849,7 +2861,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        55
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -2862,8 +2874,8 @@
         "The CryptoCorrosion Contributors"
       ],
       "text_indices": [
-        67,
-        68
+        62,
+        63
       ],
       "standard_text": false,
       "bundled": false
@@ -2876,7 +2888,7 @@
         "Emilio Cobos Álvarez"
       ],
       "text_indices": [
-        142
+        141
       ],
       "standard_text": false,
       "bundled": false
@@ -2904,7 +2916,7 @@
         "Alex Crichton"
       ],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -2918,8 +2930,8 @@
         "Philip Degarmo"
       ],
       "text_indices": [
-        25,
-        20
+        18,
+        19
       ],
       "standard_text": true,
       "bundled": false
@@ -2932,8 +2944,8 @@
         "Philip Degarmo"
       ],
       "text_indices": [
-        25,
-        20
+        18,
+        19
       ],
       "standard_text": true,
       "bundled": false
@@ -2946,8 +2958,8 @@
         "Radzivon Bartoshyk"
       ],
       "text_indices": [
-        98,
-        99
+        93,
+        94
       ],
       "standard_text": false,
       "bundled": false
@@ -2960,8 +2972,8 @@
         "Ivan Smirnov"
       ],
       "text_indices": [
-        101,
-        102
+        96,
+        97
       ],
       "standard_text": false,
       "bundled": false
@@ -2976,7 +2988,7 @@
       ],
       "text_indices": [
         8,
-        97
+        92
       ],
       "standard_text": false,
       "bundled": false
@@ -2989,7 +3001,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -3004,8 +3016,8 @@
         "The Rust Project Developers"
       ],
       "text_indices": [
-        65,
-        66
+        60,
+        61
       ],
       "standard_text": false,
       "bundled": false
@@ -3020,8 +3032,8 @@
         "The CryptoCorrosion Contributors"
       ],
       "text_indices": [
-        65,
-        66
+        60,
+        61
       ],
       "standard_text": false,
       "bundled": false
@@ -3035,8 +3047,8 @@
         "The Rust Project Developers"
       ],
       "text_indices": [
-        72,
-        66
+        67,
+        61
       ],
       "standard_text": false,
       "bundled": false
@@ -3050,8 +3062,8 @@
       ],
       "text_indices": [
         4,
-        111,
-        112
+        106,
+        107
       ],
       "standard_text": false,
       "bundled": false
@@ -3063,7 +3075,7 @@
       "authors": [],
       "text_indices": [
         0,
-        79
+        74
       ],
       "standard_text": false,
       "bundled": false
@@ -3075,7 +3087,7 @@
       "authors": [],
       "text_indices": [
         0,
-        79
+        74
       ],
       "standard_text": false,
       "bundled": false
@@ -3086,8 +3098,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        130,
-        131
+        125,
+        126
       ],
       "standard_text": false,
       "bundled": false
@@ -3100,7 +3112,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -3114,7 +3126,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -3130,7 +3142,7 @@
       ],
       "text_indices": [
         0,
-        32
+        27
       ],
       "standard_text": false,
       "bundled": false
@@ -3145,7 +3157,7 @@
       ],
       "text_indices": [
         0,
-        32
+        27
       ],
       "standard_text": false,
       "bundled": false
@@ -3160,7 +3172,7 @@
       ],
       "text_indices": [
         0,
-        32
+        27
       ],
       "standard_text": false,
       "bundled": false
@@ -3171,8 +3183,8 @@
       "spdx": "Apache-2.0 OR MIT",
       "authors": [],
       "text_indices": [
-        89,
-        113
+        84,
+        108
       ],
       "standard_text": false,
       "bundled": false
@@ -3186,7 +3198,7 @@
         "James Forster"
       ],
       "text_indices": [
-        115
+        110
       ],
       "standard_text": false,
       "bundled": false
@@ -3199,8 +3211,8 @@
         "Nathan Vegdahl"
       ],
       "text_indices": [
-        148,
-        149
+        146,
+        147
       ],
       "standard_text": false,
       "bundled": false
@@ -3214,7 +3226,7 @@
       ],
       "text_indices": [
         0,
-        133
+        128
       ],
       "standard_text": false,
       "bundled": false
@@ -3227,7 +3239,7 @@
         "pyrossh"
       ],
       "text_indices": [
-        157
+        155
       ],
       "standard_text": false,
       "bundled": false
@@ -3240,7 +3252,7 @@
         "pyrossh"
       ],
       "text_indices": [
-        157
+        155
       ],
       "standard_text": false,
       "bundled": false
@@ -3253,7 +3265,7 @@
         "pyrossh"
       ],
       "text_indices": [
-        157
+        155
       ],
       "standard_text": false,
       "bundled": false
@@ -3266,7 +3278,7 @@
         "Jason Lee"
       ],
       "text_indices": [
-        180
+        178
       ],
       "standard_text": false,
       "bundled": false
@@ -3277,7 +3289,7 @@
       "spdx": "MIT",
       "authors": [],
       "text_indices": [
-        25
+        18
       ],
       "standard_text": true,
       "bundled": false
@@ -3288,7 +3300,7 @@
       "spdx": "MIT",
       "authors": [],
       "text_indices": [
-        25
+        18
       ],
       "standard_text": true,
       "bundled": false
@@ -3315,7 +3327,7 @@
         "The Rust Project Developers"
       ],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -3331,7 +3343,7 @@
       ],
       "text_indices": [
         0,
-        151,
+        149,
         1
       ],
       "standard_text": false,
@@ -3345,7 +3357,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -3359,8 +3371,8 @@
         "David Tolnay"
       ],
       "text_indices": [
-        20,
-        53
+        19,
+        51
       ],
       "standard_text": false,
       "bundled": false
@@ -3373,8 +3385,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        171,
-        19
+        169,
+        36
       ],
       "standard_text": false,
       "bundled": false
@@ -3388,7 +3400,7 @@
         "Steffen Butzer"
       ],
       "text_indices": [
-        198
+        197
       ],
       "standard_text": false,
       "bundled": false
@@ -3401,7 +3413,7 @@
         "Graham Esau"
       ],
       "text_indices": [
-        76
+        71
       ],
       "standard_text": false,
       "bundled": false
@@ -3414,7 +3426,7 @@
         "Graham Esau"
       ],
       "text_indices": [
-        76
+        71
       ],
       "standard_text": false,
       "bundled": false
@@ -3428,7 +3440,7 @@
       ],
       "text_indices": [
         0,
-        45
+        43
       ],
       "standard_text": false,
       "bundled": false
@@ -3442,7 +3454,7 @@
         "Tom Almeida"
       ],
       "text_indices": [
-        25
+        18
       ],
       "standard_text": true,
       "bundled": false
@@ -3456,7 +3468,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -3468,7 +3480,7 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -3483,7 +3495,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -3498,7 +3510,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -3513,7 +3525,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -3528,7 +3540,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -3542,7 +3554,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -3555,7 +3567,7 @@
       "authors": [],
       "text_indices": [
         8,
-        60
+        135
       ],
       "standard_text": false,
       "bundled": false
@@ -3568,8 +3580,8 @@
         "Anthony Ramine"
       ],
       "text_indices": [
-        20,
-        51
+        19,
+        48
       ],
       "standard_text": false,
       "bundled": false
@@ -3582,7 +3594,7 @@
         "Armin Ronacher"
       ],
       "text_indices": [
-        29
+        24
       ],
       "standard_text": false,
       "bundled": false
@@ -3595,8 +3607,8 @@
         "RustCrypto Developers"
       ],
       "text_indices": [
-        162,
-        163
+        160,
+        161
       ],
       "standard_text": false,
       "bundled": false
@@ -3611,7 +3623,7 @@
       ],
       "text_indices": [
         0,
-        172
+        170
       ],
       "standard_text": false,
       "bundled": false
@@ -3638,7 +3650,7 @@
       ],
       "text_indices": [
         4,
-        90
+        85
       ],
       "standard_text": false,
       "bundled": false
@@ -3665,7 +3677,7 @@
       "authors": [],
       "text_indices": [
         0,
-        134
+        129
       ],
       "standard_text": false,
       "bundled": false
@@ -3678,8 +3690,8 @@
         "Frank Denis"
       ],
       "text_indices": [
-        58,
-        118
+        56,
+        113
       ],
       "standard_text": false,
       "bundled": false
@@ -3690,8 +3702,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        130,
-        131
+        125,
+        126
       ],
       "standard_text": false,
       "bundled": false
@@ -3704,7 +3716,7 @@
         "Carl Lerche"
       ],
       "text_indices": [
-        23
+        37
       ],
       "standard_text": false,
       "bundled": false
@@ -3717,7 +3729,7 @@
         "Orson Peters"
       ],
       "text_indices": [
-        127
+        122
       ],
       "standard_text": false,
       "bundled": false
@@ -3731,7 +3743,7 @@
       ],
       "text_indices": [
         0,
-        46
+        44
       ],
       "standard_text": false,
       "bundled": false
@@ -3775,7 +3787,7 @@
         "Joshua Barretto"
       ],
       "text_indices": [
-        64
+        59
       ],
       "standard_text": false,
       "bundled": false
@@ -3790,7 +3802,7 @@
         "Joshua Barretto"
       ],
       "text_indices": [
-        64
+        59
       ],
       "standard_text": false,
       "bundled": false
@@ -3820,7 +3832,7 @@
       ],
       "text_indices": [
         0,
-        56
+        54
       ],
       "standard_text": false,
       "bundled": false
@@ -3833,8 +3845,8 @@
         "Nikolai Vazquez"
       ],
       "text_indices": [
-        58,
-        192
+        56,
+        191
       ],
       "standard_text": false,
       "bundled": false
@@ -3847,8 +3859,8 @@
         "Nathan Vegdahl"
       ],
       "text_indices": [
-        148,
-        90
+        146,
+        85
       ],
       "standard_text": false,
       "bundled": false
@@ -3861,7 +3873,7 @@
         "Yevhenii Reizner"
       ],
       "text_indices": [
-        121
+        116
       ],
       "standard_text": false,
       "bundled": false
@@ -3875,7 +3887,7 @@
       ],
       "text_indices": [
         0,
-        38
+        33
       ],
       "standard_text": false,
       "bundled": false
@@ -3888,7 +3900,7 @@
         "Peter Glotfelty"
       ],
       "text_indices": [
-        138
+        133
       ],
       "standard_text": false,
       "bundled": false
@@ -3901,7 +3913,7 @@
         "Peter Glotfelty"
       ],
       "text_indices": [
-        138
+        133
       ],
       "standard_text": false,
       "bundled": false
@@ -3914,8 +3926,8 @@
         "Christian Visintin"
       ],
       "text_indices": [
-        25,
-        20
+        18,
+        19
       ],
       "standard_text": true,
       "bundled": false
@@ -3928,8 +3940,8 @@
         "Nicolas Silva"
       ],
       "text_indices": [
-        25,
-        20
+        18,
+        19
       ],
       "standard_text": true,
       "bundled": false
@@ -3941,21 +3953,7 @@
       "authors": [],
       "text_indices": [
         0,
-        116
-      ],
-      "standard_text": false,
-      "bundled": false
-    },
-    {
-      "name": "syn",
-      "version": "3.0.10",
-      "spdx": "MIT OR Apache-2.0",
-      "authors": [
-        "David Tolnay"
-      ],
-      "text_indices": [
-        20,
-        1
+        111
       ],
       "standard_text": false,
       "bundled": false
@@ -3968,7 +3966,21 @@
         "David Tolnay"
       ],
       "text_indices": [
-        20,
+        19,
+        1
+      ],
+      "standard_text": false,
+      "bundled": false
+    },
+    {
+      "name": "syn",
+      "version": "3.0.10",
+      "spdx": "MIT OR Apache-2.0",
+      "authors": [
+        "David Tolnay"
+      ],
+      "text_indices": [
+        19,
         1
       ],
       "standard_text": false,
@@ -3982,7 +3994,7 @@
         "Nika Layzell"
       ],
       "text_indices": [
-        57
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -3995,7 +4007,7 @@
         "Nika Layzell"
       ],
       "text_indices": [
-        57
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -4008,8 +4020,8 @@
         "1Password"
       ],
       "text_indices": [
-        105,
-        153
+        100,
+        151
       ],
       "standard_text": false,
       "bundled": false
@@ -4024,7 +4036,7 @@
         "Nico Burns"
       ],
       "text_indices": [
-        25
+        18
       ],
       "standard_text": true,
       "bundled": false
@@ -4037,8 +4049,8 @@
         "Caleb Zulawski"
       ],
       "text_indices": [
-        58,
-        93
+        56,
+        88
       ],
       "standard_text": false,
       "bundled": false
@@ -4054,7 +4066,7 @@
       ],
       "text_indices": [
         0,
-        143
+        142
       ],
       "standard_text": false,
       "bundled": false
@@ -4067,7 +4079,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -4081,7 +4093,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -4095,7 +4107,7 @@
         "The image-rs Developers"
       ],
       "text_indices": [
-        103
+        98
       ],
       "standard_text": false,
       "bundled": false
@@ -4108,7 +4120,7 @@
         "Yevhenii Reizner"
       ],
       "text_indices": [
-        119
+        114
       ],
       "standard_text": false,
       "bundled": false
@@ -4121,7 +4133,7 @@
         "Yevhenii Reizner"
       ],
       "text_indices": [
-        119
+        114
       ],
       "standard_text": false,
       "bundled": false
@@ -4134,7 +4146,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        55
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -4147,9 +4159,9 @@
         "Lokathor"
       ],
       "text_indices": [
-        58,
-        128,
-        85
+        56,
+        123,
+        80
       ],
       "standard_text": false,
       "bundled": false
@@ -4161,7 +4173,7 @@
       "authors": [],
       "text_indices": [
         8,
-        60
+        135
       ],
       "standard_text": false,
       "bundled": false
@@ -4172,8 +4184,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        61,
-        60
+        136,
+        135
       ],
       "standard_text": false,
       "bundled": false
@@ -4185,7 +4197,7 @@
       "authors": [],
       "text_indices": [
         8,
-        60
+        135
       ],
       "standard_text": false,
       "bundled": false
@@ -4197,7 +4209,7 @@
       "authors": [],
       "text_indices": [
         8,
-        60
+        135
       ],
       "standard_text": false,
       "bundled": false
@@ -4209,7 +4221,7 @@
       "authors": [],
       "text_indices": [
         8,
-        60
+        135
       ],
       "standard_text": false,
       "bundled": false
@@ -4220,8 +4232,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        61,
-        60
+        136,
+        135
       ],
       "standard_text": false,
       "bundled": false
@@ -4233,7 +4245,7 @@
       "authors": [],
       "text_indices": [
         8,
-        60
+        135
       ],
       "standard_text": false,
       "bundled": false
@@ -4247,7 +4259,7 @@
         "Tokio Contributors"
       ],
       "text_indices": [
-        154
+        152
       ],
       "standard_text": false,
       "bundled": false
@@ -4262,7 +4274,7 @@
         "David Barsky"
       ],
       "text_indices": [
-        154
+        152
       ],
       "standard_text": false,
       "bundled": false
@@ -4275,7 +4287,7 @@
         "Tokio Contributors"
       ],
       "text_indices": [
-        154
+        152
       ],
       "standard_text": false,
       "bundled": false
@@ -4289,8 +4301,8 @@
         "The Servo Project Developers"
       ],
       "text_indices": [
-        191,
-        136
+        190,
+        131
       ],
       "standard_text": false,
       "bundled": false
@@ -4307,7 +4319,7 @@
       ],
       "text_indices": [
         0,
-        116
+        111
       ],
       "standard_text": false,
       "bundled": false
@@ -4320,7 +4332,7 @@
         "Chip Senkbeil"
       ],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -4332,8 +4344,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        168,
-        169
+        166,
+        167
       ],
       "standard_text": false,
       "bundled": false
@@ -4347,7 +4359,7 @@
       ],
       "text_indices": [
         0,
-        160
+        158
       ],
       "standard_text": false,
       "bundled": false
@@ -4361,7 +4373,7 @@
       ],
       "text_indices": [
         0,
-        35
+        30
       ],
       "standard_text": false,
       "bundled": false
@@ -4378,7 +4390,7 @@
       ],
       "text_indices": [
         0,
-        35
+        30
       ],
       "standard_text": false,
       "bundled": false
@@ -4391,9 +4403,9 @@
         "David Tolnay"
       ],
       "text_indices": [
-        20,
+        19,
         1,
-        22
+        20
       ],
       "standard_text": false,
       "bundled": false
@@ -4406,7 +4418,7 @@
         "Axel Forsman"
       ],
       "text_indices": [
-        105
+        100
       ],
       "standard_text": false,
       "bundled": false
@@ -4419,8 +4431,8 @@
         "Manish Goregaokar"
       ],
       "text_indices": [
-        135,
-        136
+        130,
+        131
       ],
       "standard_text": false,
       "bundled": false
@@ -4435,7 +4447,7 @@
       ],
       "text_indices": [
         0,
-        35
+        30
       ],
       "standard_text": false,
       "bundled": false
@@ -4449,7 +4461,7 @@
       ],
       "text_indices": [
         0,
-        134
+        129
       ],
       "standard_text": false,
       "bundled": false
@@ -4464,7 +4476,7 @@
       ],
       "text_indices": [
         0,
-        35
+        30
       ],
       "standard_text": false,
       "bundled": false
@@ -4478,7 +4490,7 @@
       ],
       "text_indices": [
         0,
-        21
+        50
       ],
       "standard_text": false,
       "bundled": false
@@ -4489,8 +4501,8 @@
       "spdx": "Apache-2.0 OR MIT",
       "authors": [],
       "text_indices": [
-        89,
-        113
+        84,
+        108
       ],
       "standard_text": false,
       "bundled": false
@@ -4503,7 +4515,7 @@
         "Simon Sapin"
       ],
       "text_indices": [
-        20,
+        19,
         1
       ],
       "standard_text": false,
@@ -4517,8 +4529,8 @@
         "Henri Sivonen"
       ],
       "text_indices": [
-        58,
-        59
+        56,
+        57
       ],
       "standard_text": false,
       "bundled": false
@@ -4534,7 +4546,7 @@
       ],
       "text_indices": [
         0,
-        26
+        21
       ],
       "standard_text": false,
       "bundled": false
@@ -4561,8 +4573,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        18,
-        19
+        35,
+        36
       ],
       "standard_text": false,
       "bundled": false
@@ -4573,8 +4585,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        74,
-        75
+        69,
+        70
       ],
       "standard_text": false,
       "bundled": false
@@ -4588,7 +4600,7 @@
       ],
       "text_indices": [
         0,
-        96
+        91
       ],
       "standard_text": false,
       "bundled": false
@@ -4601,7 +4613,7 @@
         "Harry Fei"
       ],
       "text_indices": [
-        81
+        76
       ],
       "standard_text": false,
       "bundled": false
@@ -4614,8 +4626,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        171,
-        19
+        169,
+        36
       ],
       "standard_text": false,
       "bundled": false
@@ -4626,8 +4638,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        30,
-        31
+        25,
+        26
       ],
       "standard_text": false,
       "bundled": false
@@ -4638,8 +4650,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        30,
-        31
+        25,
+        26
       ],
       "standard_text": false,
       "bundled": false
@@ -4650,8 +4662,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        30,
-        31
+        25,
+        26
       ],
       "standard_text": false,
       "bundled": false
@@ -4662,8 +4674,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        30,
-        31
+        25,
+        26
       ],
       "standard_text": false,
       "bundled": false
@@ -4674,8 +4686,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        30,
-        31
+        25,
+        26
       ],
       "standard_text": false,
       "bundled": false
@@ -4686,8 +4698,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        30,
-        31
+        25,
+        26
       ],
       "standard_text": false,
       "bundled": false
@@ -4698,8 +4710,20 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        30,
-        31
+        25,
+        26
+      ],
+      "standard_text": false,
+      "bundled": false
+    },
+    {
+      "name": "windows-link",
+      "version": "0.101.0",
+      "spdx": "MIT OR Apache-2.0",
+      "authors": [],
+      "text_indices": [
+        25,
+        26
       ],
       "standard_text": false,
       "bundled": false
@@ -4710,8 +4734,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        30,
-        31
+        25,
+        26
       ],
       "standard_text": false,
       "bundled": false
@@ -4722,8 +4746,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        30,
-        31
+        25,
+        26
       ],
       "standard_text": false,
       "bundled": false
@@ -4734,8 +4758,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        30,
-        31
+        25,
+        26
       ],
       "standard_text": false,
       "bundled": false
@@ -4746,8 +4770,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        30,
-        31
+        25,
+        26
       ],
       "standard_text": false,
       "bundled": false
@@ -4758,8 +4782,20 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        30,
-        31
+        25,
+        26
+      ],
+      "standard_text": false,
+      "bundled": false
+    },
+    {
+      "name": "windows-sys",
+      "version": "0.101.0",
+      "spdx": "MIT OR Apache-2.0",
+      "authors": [],
+      "text_indices": [
+        25,
+        26
       ],
       "standard_text": false,
       "bundled": false
@@ -4770,8 +4806,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        30,
-        31
+        25,
+        26
       ],
       "standard_text": false,
       "bundled": false
@@ -4782,7 +4818,7 @@
       "spdx": "MIT",
       "authors": [],
       "text_indices": [
-        62
+        137
       ],
       "standard_text": false,
       "bundled": false
@@ -4793,7 +4829,7 @@
       "spdx": "MIT",
       "authors": [],
       "text_indices": [
-        62
+        137
       ],
       "standard_text": false,
       "bundled": false
@@ -4806,7 +4842,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        55
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -4820,7 +4856,7 @@
       ],
       "text_indices": [
         0,
-        139
+        138
       ],
       "standard_text": false,
       "bundled": false
@@ -4833,7 +4869,7 @@
         "Evgeniy Reizner"
       ],
       "text_indices": [
-        137
+        132
       ],
       "standard_text": false,
       "bundled": false
@@ -4846,7 +4882,7 @@
         "Douman"
       ],
       "text_indices": [
-        53
+        51
       ],
       "standard_text": false,
       "bundled": false
@@ -4859,7 +4895,7 @@
         "Manish Goregaokar"
       ],
       "text_indices": [
-        55
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -4872,7 +4908,7 @@
         "Manish Goregaokar"
       ],
       "text_indices": [
-        55
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -4883,9 +4919,9 @@
       "spdx": "BSD-2-Clause OR Apache-2.0 OR MIT",
       "authors": [],
       "text_indices": [
-        69,
-        70,
-        71
+        64,
+        65,
+        66
       ],
       "standard_text": false,
       "bundled": false
@@ -4896,9 +4932,9 @@
       "spdx": "BSD-2-Clause OR Apache-2.0 OR MIT",
       "authors": [],
       "text_indices": [
-        69,
-        70,
-        71
+        64,
+        65,
+        66
       ],
       "standard_text": false,
       "bundled": false
@@ -4911,7 +4947,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        55
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -4924,7 +4960,7 @@
         "Manish Goregaokar"
       ],
       "text_indices": [
-        55
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -4937,7 +4973,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        55
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -4950,7 +4986,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        55
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -4963,7 +4999,7 @@
         "Manish Goregaokar"
       ],
       "text_indices": [
-        55
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -4979,7 +5015,7 @@
         "Chris Hennick"
       ],
       "text_indices": [
-        64
+        59
       ],
       "standard_text": false,
       "bundled": false
@@ -4990,7 +5026,7 @@
       "spdx": "Zlib",
       "authors": [],
       "text_indices": [
-        200
+        199
       ],
       "standard_text": false,
       "bundled": true
@@ -5014,9 +5050,9 @@
       "spdx": "MIT OR Apache-2.0 OR Zlib",
       "authors": [],
       "text_indices": [
-        105,
-        106,
-        107
+        100,
+        101,
+        102
       ],
       "standard_text": false,
       "bundled": false
@@ -5027,9 +5063,9 @@
       "spdx": "MIT OR Apache-2.0 OR Zlib",
       "authors": [],
       "text_indices": [
-        25,
-        20,
-        94
+        18,
+        19,
+        89
       ],
       "standard_text": true,
       "bundled": false
@@ -5042,9 +5078,9 @@
         "caleb"
       ],
       "text_indices": [
-        105,
-        106,
-        107
+        100,
+        101,
+        102
       ],
       "standard_text": false,
       "bundled": false
@@ -5121,39 +5157,19 @@
     },
     {
       "spdx": "Apache-2.0",
-      "body": "Copyright 2024 - 2026 Longbridge <https://longbridge.com>\n\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\n\n\thttp://www.apache.org/licenses/LICENSE-2.0\n\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.\n\n\n                              Apache License\n                        Version 2.0, January 2004\n                     http://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n   \"License\" shall mean the terms and conditions for use, reproduction,\n   and distribution as defined by Sections 1 through 9 of this document.\n\n   \"Licensor\" shall mean the copyright owner or entity authorized by\n   the copyright owner that is granting the License.\n\n   \"Legal Entity\" shall mean the union of the acting entity and all\n   other entities that control, are controlled by, or are under common\n   control with that entity. For the purposes of this definition,\n   \"control\" means (i) the power, direct or indirect, to cause the\n   direction or management of such entity, whether by contract or\n   otherwise, or (ii) ownership of fifty percent (50%) or more of the\n   outstanding shares, or (iii) beneficial ownership of such entity.\n\n   \"You\" (or \"Your\") shall mean an individual or Legal Entity\n   exercising permissions granted by this License.\n\n   \"Source\" form shall mean the preferred form for making modifications,\n   including but not limited to software source code, documentation\n   source, and configuration files.\n\n   \"Object\" form shall mean any form resulting from mechanical\n   transformation or translation of a Source form, including but\n   not limited to compiled object code, generated documentation,\n   and conversions to other media types.\n\n   \"Work\" shall mean the work of authorship, whether in Source or\n   Object form, made available under the License, as indicated by a\n   copyright notice that is included in or attached to the work\n   (an example is provided in the Appendix below).\n\n   \"Derivative Works\" shall mean any work, whether in Source or Object\n   form, that is based on (or derived from) the Work and for which the\n   editorial revisions, annotations, elaborations, or other modifications\n   represent, as a whole, an original work of authorship. For the purposes\n   of this License, Derivative Works shall not include works that remain\n   separable from, or merely link (or bind by name) to the interfaces of,\n   the Work and Derivative Works thereof.\n\n   \"Contribution\" shall mean any work of authorship, including\n   the original version of the Work and any modifications or additions\n   to that Work or Derivative Works thereof, that is intentionally\n   submitted to Licensor for inclusion in the Work by the copyright owner\n   or by an individual or Legal Entity authorized to submit on behalf of\n   the copyright owner. For the purposes of this definition, \"submitted\"\n   means any form of electronic, verbal, or written communication sent\n   to the Licensor or its representatives, including but not limited to\n   communication on electronic mailing lists, source code control systems,\n   and issue tracking systems that are managed by, or on behalf of, the\n   Licensor for the purpose of discussing and improving the Work, but\n   excluding communication that is conspicuously marked or otherwise\n   designated in writing by the copyright owner as \"Not a Contribution.\"\n\n   \"Contributor\" shall mean Licensor and any individual or Legal Entity\n   on behalf of whom a Contribution has been received by Licensor and\n   subsequently incorporated within the Work.\n\n2. Grant of Copyright License. Subject to the terms and conditions of\n   this License, each Contributor hereby grants to You a perpetual,\n   worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n   copyright license to reproduce, prepare Derivative Works of,\n   publicly display, publicly perform, sublicense, and distribute the\n   Work and such Derivative Works in Source or Object form.\n\n3. Grant of Patent License. Subject to the terms and conditions of\n   this License, each Contributor hereby grants to You a perpetual,\n   worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n   (except as stated in this section) patent license to make, have made,\n   use, offer to sell, sell, import, and otherwise transfer the Work,\n   where such license applies only to those patent claims licensable\n   by such Contributor that are necessarily infringed by their\n   Contribution(s) alone or by combination of their Contribution(s)\n   with the Work to which such Contribution(s) was submitted. If You\n   institute patent litigation against any entity (including a\n   cross-claim or counterclaim in a lawsuit) alleging that the Work\n   or a Contribution incorporated within the Work constitutes direct\n   or contributory patent infringement, then any patent licenses\n   granted to You under this License for that Work shall terminate\n   as of the date such litigation is filed.\n\n4. Redistribution. You may reproduce and distribute copies of the\n   Work or Derivative Works thereof in any medium, with or without\n   modifications, and in Source or Object form, provided that You\n   meet the following conditions:\n\n   (a) You must give any other recipients of the Work or\n       Derivative Works a copy of this License; and\n\n   (b) You must cause any modified files to carry prominent notices\n       stating that You changed the files; and\n\n   (c) You must retain, in the Source form of any Derivative Works\n       that You distribute, all copyright, patent, trademark, and\n       attribution notices from the Source form of the Work,\n       excluding those notices that do not pertain to any part of\n       the Derivative Works; and\n\n   (d) If the Work includes a \"NOTICE\" text file as part of its\n       distribution, then any Derivative Works that You distribute must\n       include a readable copy of the attribution notices contained\n       within such NOTICE file, excluding those notices that do not\n       pertain to any part of the Derivative Works, in at least one\n       of the following places: within a NOTICE text file distributed\n       as part of the Derivative Works; within the Source form or\n       documentation, if provided along with the Derivative Works; or,\n       within a display generated by the Derivative Works, if and\n       wherever such third-party notices normally appear. The contents\n       of the NOTICE file are for informational purposes only and\n       do not modify the License. You may add Your own attribution\n       notices within Derivative Works that You distribute, alongside\n       or as an addendum to the NOTICE text from the Work, provided\n       that such additional attribution notices cannot be construed\n       as modifying the License.\n\n   You may add Your own copyright statement to Your modifications and\n   may provide additional or different license terms and conditions\n   for use, reproduction, or distribution of Your modifications, or\n   for any such Derivative Works as a whole, provided Your use,\n   reproduction, and distribution of the Work otherwise complies with\n   the conditions stated in this License.\n\n5. Submission of Contributions. Unless You explicitly state otherwise,\n   any Contribution intentionally submitted for inclusion in the Work\n   by You to the Licensor shall be under the terms and conditions of\n   this License, without any additional terms or conditions.\n   Notwithstanding the above, nothing herein shall supersede or modify\n   the terms of any separate license agreement you may have executed\n   with Licensor regarding such Contributions.\n\n6. Trademarks. This License does not grant permission to use the trade\n   names, trademarks, service marks, or product names of the Licensor,\n   except as required for reasonable and customary use in describing the\n   origin of the Work and reproducing the content of the NOTICE file.\n\n7. Disclaimer of Warranty. Unless required by applicable law or\n   agreed to in writing, Licensor provides the Work (and each\n   Contributor provides its Contributions) on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n   implied, including, without limitation, any warranties or conditions\n   of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n   PARTICULAR PURPOSE. You are solely responsible for determining the\n   appropriateness of using or redistributing the Work and assume any\n   risks associated with Your exercise of permissions under this License.\n\n8. Limitation of Liability. In no event and under no legal theory,\n   whether in tort (including negligence), contract, or otherwise,\n   unless required by applicable law (such as deliberate and grossly\n   negligent acts) or agreed to in writing, shall any Contributor be\n   liable to You for damages, including any direct, indirect, special,\n   incidental, or consequential damages of any character arising as a\n   result of this License or out of the use or inability to use the\n   Work (including but not limited to damages for loss of goodwill,\n   work stoppage, computer failure or malfunction, or any and all\n   other commercial damages or losses), even if such Contributor\n   has been advised of the possibility of such damages.\n\n9. Accepting Warranty or Additional Liability. While redistributing\n   the Work or Derivative Works thereof, You may choose to offer,\n   and charge a fee for, acceptance of support, warranty, indemnity,\n   or other liability obligations and/or rights consistent with this\n   License. However, in accepting such obligations, You may act only\n   on Your own behalf and on Your sole responsibility, not on behalf\n   of any other Contributor, and only if You agree to indemnify,\n   defend, and hold each Contributor harmless for any liability\n   incurred by, or claims asserted against, such Contributor by reason\n   of your accepting any such warranty or additional liability.\n\nEND OF TERMS AND CONDITIONS"
+      "body": "Copyright 2022 - 2025 Zed Industries, Inc.\n\n\n   Licensed under the Apache License, Version 2.0 (the \"License\");\n   you may not use this file except in compliance with the License.\n   You may obtain a copy of the License at\n\n\n       http://www.apache.org/licenses/LICENSE-2.0\n\n\n   Unless required by applicable law or agreed to in writing, software\n   distributed under the License is distributed on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n   See the License for the specific language governing permissions and\n   limitations under the License.\n\n\n\n\nApache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n\n   1. Definitions.\n\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n\n      \"Object\" form shall mean any form resulting from mechanical\n      transformation or translation of a Source form, including but\n      not limited to compiled object code, generated documentation,\n      and conversions to other media types.\n\n\n      \"Work\" shall mean the work of authorship, whether in Source or\n      Object form, made available under the License, as indicated by a\n      copyright notice that is included in or attached to the work\n      (an example is provided in the Appendix below).\n\n\n      \"Derivative Works\" shall mean any work, whether in Source or Object\n      form, that is based on (or derived from) the Work and for which the\n      editorial revisions, annotations, elaborations, or other modifications\n      represent, as a whole, an original work of authorship. For the purposes\n      of this License, Derivative Works shall not include works that remain\n      separable from, or merely link (or bind by name) to the interfaces of,\n      the Work and Derivative Works thereof.\n\n\n      \"Contribution\" shall mean any work of authorship, including\n      the original version of the Work and any modifications or additions\n      to that Work or Derivative Works thereof, that is intentionally\n      submitted to Licensor for inclusion in the Work by the copyright owner\n      or by an individual or Legal Entity authorized to submit on behalf of\n      the copyright owner. For the purposes of this definition, \"submitted\"\n      means any form of electronic, verbal, or written communication sent\n      to the Licensor or its representatives, including but not limited to\n      communication on electronic mailing lists, source code control systems,\n      and issue tracking systems that are managed by, or on behalf of, the\n      Licensor for the purpose of discussing and improving the Work, but\n      excluding communication that is conspicuously marked or otherwise\n      designated in writing by the copyright owner as \"Not a Contribution.\"\n\n\n      \"Contributor\" shall mean Licensor and any individual or Legal Entity\n      on behalf of whom a Contribution has been received by Licensor and\n      subsequently incorporated within the Work.\n\n\n   2. Grant of Copyright License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      copyright license to reproduce, prepare Derivative Works of,\n      publicly display, publicly perform, sublicense, and distribute the\n      Work and such Derivative Works in Source or Object form.\n\n\n   3. Grant of Patent License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      (except as stated in this section) patent license to make, have made,\n      use, offer to sell, sell, import, and otherwise transfer the Work,\n      where such license applies only to those patent claims licensable\n      by such Contributor that are necessarily infringed by their\n      Contribution(s) alone or by combination of their Contribution(s)\n      with the Work to which such Contribution(s) was submitted. If You\n      institute patent litigation against any entity (including a\n      cross-claim or counterclaim in a lawsuit) alleging that the Work\n      or a Contribution incorporated within the Work constitutes direct\n      or contributory patent infringement, then any patent licenses\n      granted to You under this License for that Work shall terminate\n      as of the date such litigation is filed.\n\n\n   4. Redistribution. You may reproduce and distribute copies of the\n      Work or Derivative Works thereof in any medium, with or without\n      modifications, and in Source or Object form, provided that You\n      meet the following conditions:\n\n\n      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n\n      (b) You must cause any modified files to carry prominent notices\n          stating that You changed the files; and\n\n\n      (c) You must retain, in the Source form of any Derivative Works\n          that You distribute, all copyright, patent, trademark, and\n          attribution notices from the Source form of the Work,\n          excluding those notices that do not pertain to any part of\n          the Derivative Works; and\n\n\n      (d) If the Work includes a \"NOTICE\" text file as part of its\n          distribution, then any Derivative Works that You distribute must\n          include a readable copy of the attribution notices contained\n          within such NOTICE file, excluding those notices that do not\n          pertain to any part of the Derivative Works, in at least one\n          of the following places: within a NOTICE text file distributed\n          as part of the Derivative Works; within the Source form or\n          documentation, if provided along with the Derivative Works; or,\n          within a display generated by the Derivative Works, if and\n          wherever such third-party notices normally appear. The contents\n          of the NOTICE file are for informational purposes only and\n          do not modify the License. You may add Your own attribution\n          notices within Derivative Works that You distribute, alongside\n          or as an addendum to the NOTICE text from the Work, provided\n          that such additional attribution notices cannot be construed\n          as modifying the License.\n\n\n      You may add Your own copyright statement to Your modifications and\n      may provide additional or different license terms and conditions\n      for use, reproduction, or distribution of Your modifications, or\n      for any such Derivative Works as a whole, provided Your use,\n      reproduction, and distribution of the Work otherwise complies with\n      the conditions stated in this License.\n\n\n   5. Submission of Contributions. Unless You explicitly state otherwise,\n      any Contribution intentionally submitted for inclusion in the Work\n      by You to the Licensor shall be under the terms and conditions of\n      this License, without any additional terms or conditions.\n      Notwithstanding the above, nothing herein shall supersede or modify\n      the terms of any separate license agreement you may have executed\n      with Licensor regarding such Contributions.\n\n\n   6. Trademarks. This License does not grant permission to use the trade\n      names, trademarks, service marks, or product names of the Licensor,\n      except as required for reasonable and customary use in describing the\n      origin of the Work and reproducing the content of the NOTICE file.\n\n\n   7. Disclaimer of Warranty. Unless required by applicable law or\n      agreed to in writing, Licensor provides the Work (and each\n      Contributor provides its Contributions) on an \"AS IS\" BASIS,\n      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n      implied, including, without limitation, any warranties or conditions\n      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n      PARTICULAR PURPOSE. You are solely responsible for determining the\n      appropriateness of using or redistributing the Work and assume any\n      risks associated with Your exercise of permissions under this License.\n\n\n   8. Limitation of Liability. In no event and under no legal theory,\n      whether in tort (including negligence), contract, or otherwise,\n      unless required by applicable law (such as deliberate and grossly\n      negligent acts) or agreed to in writing, shall any Contributor be\n      liable to You for damages, including any direct, indirect, special,\n      incidental, or consequential damages of any character arising as a\n      result of this License or out of the use or inability to use the\n      Work (including but not limited to damages for loss of goodwill,\n      work stoppage, computer failure or malfunction, or any and all\n      other commercial damages or losses), even if such Contributor\n      has been advised of the possibility of such damages.\n\n\n   9. Accepting Warranty or Additional Liability. While redistributing\n      the Work or Derivative Works thereof, You may choose to offer,\n      and charge a fee for, acceptance of support, warranty, indemnity,\n      or other liability obligations and/or rights consistent with this\n      License. However, in accepting such obligations, You may act only\n      on Your own behalf and on Your sole responsibility, not on behalf\n      of any other Contributor, and only if You agree to indemnify,\n      defend, and hold each Contributor harmless for any liability\n      incurred by, or claims asserted against, such Contributor by reason\n      of your accepting any such warranty or additional liability.\n\n\n   END OF TERMS AND CONDITIONS"
     },
     {
       "spdx": "MIT",
-      "body": "The MIT License (MIT)\n\nCopyright (c) 2015 Andrew Gallant\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in\nall copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\nTHE SOFTWARE."
-    },
-    {
-      "spdx": "Unlicense",
-      "body": "This is free and unencumbered software released into the public domain.\n\nAnyone is free to copy, modify, publish, use, compile, sell, or\ndistribute this software, either in source code form or as a compiled\nbinary, for any purpose, commercial or non-commercial, and by any\nmeans.\n\nIn jurisdictions that recognize copyright laws, the author or authors\nof this software dedicate any and all copyright interest in the\nsoftware to the public domain. We make this dedication for the benefit\nof the public at large and to the detriment of our heirs and\nsuccessors. We intend this dedication to be an overt act of\nrelinquishment in perpetuity of all present and future rights to this\nsoftware under copyright law.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\nIN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR\nOTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,\nARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR\nOTHER DEALINGS IN THE SOFTWARE.\n\nFor more information, please refer to <http://unlicense.org/>"
+      "body": "Copyright (c) <year> <copyright holders>\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE."
     },
     {
       "spdx": "Apache-2.0",
       "body": "                              Apache License\n                        Version 2.0, January 2004\n                     http://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n   \"License\" shall mean the terms and conditions for use, reproduction,\n   and distribution as defined by Sections 1 through 9 of this document.\n\n   \"Licensor\" shall mean the copyright owner or entity authorized by\n   the copyright owner that is granting the License.\n\n   \"Legal Entity\" shall mean the union of the acting entity and all\n   other entities that control, are controlled by, or are under common\n   control with that entity. For the purposes of this definition,\n   \"control\" means (i) the power, direct or indirect, to cause the\n   direction or management of such entity, whether by contract or\n   otherwise, or (ii) ownership of fifty percent (50%) or more of the\n   outstanding shares, or (iii) beneficial ownership of such entity.\n\n   \"You\" (or \"Your\") shall mean an individual or Legal Entity\n   exercising permissions granted by this License.\n\n   \"Source\" form shall mean the preferred form for making modifications,\n   including but not limited to software source code, documentation\n   source, and configuration files.\n\n   \"Object\" form shall mean any form resulting from mechanical\n   transformation or translation of a Source form, including but\n   not limited to compiled object code, generated documentation,\n   and conversions to other media types.\n\n   \"Work\" shall mean the work of authorship, whether in Source or\n   Object form, made available under the License, as indicated by a\n   copyright notice that is included in or attached to the work\n   (an example is provided in the Appendix below).\n\n   \"Derivative Works\" shall mean any work, whether in Source or Object\n   form, that is based on (or derived from) the Work and for which the\n   editorial revisions, annotations, elaborations, or other modifications\n   represent, as a whole, an original work of authorship. For the purposes\n   of this License, Derivative Works shall not include works that remain\n   separable from, or merely link (or bind by name) to the interfaces of,\n   the Work and Derivative Works thereof.\n\n   \"Contribution\" shall mean any work of authorship, including\n   the original version of the Work and any modifications or additions\n   to that Work or Derivative Works thereof, that is intentionally\n   submitted to Licensor for inclusion in the Work by the copyright owner\n   or by an individual or Legal Entity authorized to submit on behalf of\n   the copyright owner. For the purposes of this definition, \"submitted\"\n   means any form of electronic, verbal, or written communication sent\n   to the Licensor or its representatives, including but not limited to\n   communication on electronic mailing lists, source code control systems,\n   and issue tracking systems that are managed by, or on behalf of, the\n   Licensor for the purpose of discussing and improving the Work, but\n   excluding communication that is conspicuously marked or otherwise\n   designated in writing by the copyright owner as \"Not a Contribution.\"\n\n   \"Contributor\" shall mean Licensor and any individual or Legal Entity\n   on behalf of whom a Contribution has been received by Licensor and\n   subsequently incorporated within the Work.\n\n2. Grant of Copyright License. Subject to the terms and conditions of\n   this License, each Contributor hereby grants to You a perpetual,\n   worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n   copyright license to reproduce, prepare Derivative Works of,\n   publicly display, publicly perform, sublicense, and distribute the\n   Work and such Derivative Works in Source or Object form.\n\n3. Grant of Patent License. Subject to the terms and conditions of\n   this License, each Contributor hereby grants to You a perpetual,\n   worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n   (except as stated in this section) patent license to make, have made,\n   use, offer to sell, sell, import, and otherwise transfer the Work,\n   where such license applies only to those patent claims licensable\n   by such Contributor that are necessarily infringed by their\n   Contribution(s) alone or by combination of their Contribution(s)\n   with the Work to which such Contribution(s) was submitted. If You\n   institute patent litigation against any entity (including a\n   cross-claim or counterclaim in a lawsuit) alleging that the Work\n   or a Contribution incorporated within the Work constitutes direct\n   or contributory patent infringement, then any patent licenses\n   granted to You under this License for that Work shall terminate\n   as of the date such litigation is filed.\n\n4. Redistribution. You may reproduce and distribute copies of the\n   Work or Derivative Works thereof in any medium, with or without\n   modifications, and in Source or Object form, provided that You\n   meet the following conditions:\n\n   (a) You must give any other recipients of the Work or\n       Derivative Works a copy of this License; and\n\n   (b) You must cause any modified files to carry prominent notices\n       stating that You changed the files; and\n\n   (c) You must retain, in the Source form of any Derivative Works\n       that You distribute, all copyright, patent, trademark, and\n       attribution notices from the Source form of the Work,\n       excluding those notices that do not pertain to any part of\n       the Derivative Works; and\n\n   (d) If the Work includes a \"NOTICE\" text file as part of its\n       distribution, then any Derivative Works that You distribute must\n       include a readable copy of the attribution notices contained\n       within such NOTICE file, excluding those notices that do not\n       pertain to any part of the Derivative Works, in at least one\n       of the following places: within a NOTICE text file distributed\n       as part of the Derivative Works; within the Source form or\n       documentation, if provided along with the Derivative Works; or,\n       within a display generated by the Derivative Works, if and\n       wherever such third-party notices normally appear. The contents\n       of the NOTICE file are for informational purposes only and\n       do not modify the License. You may add Your own attribution\n       notices within Derivative Works that You distribute, alongside\n       or as an addendum to the NOTICE text from the Work, provided\n       that such additional attribution notices cannot be construed\n       as modifying the License.\n\n   You may add Your own copyright statement to Your modifications and\n   may provide additional or different license terms and conditions\n   for use, reproduction, or distribution of Your modifications, or\n   for any such Derivative Works as a whole, provided Your use,\n   reproduction, and distribution of the Work otherwise complies with\n   the conditions stated in this License.\n\n5. Submission of Contributions. Unless You explicitly state otherwise,\n   any Contribution intentionally submitted for inclusion in the Work\n   by You to the Licensor shall be under the terms and conditions of\n   this License, without any additional terms or conditions.\n   Notwithstanding the above, nothing herein shall supersede or modify\n   the terms of any separate license agreement you may have executed\n   with Licensor regarding such Contributions.\n\n6. Trademarks. This License does not grant permission to use the trade\n   names, trademarks, service marks, or product names of the Licensor,\n   except as required for reasonable and customary use in describing the\n   origin of the Work and reproducing the content of the NOTICE file.\n\n7. Disclaimer of Warranty. Unless required by applicable law or\n   agreed to in writing, Licensor provides the Work (and each\n   Contributor provides its Contributions) on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n   implied, including, without limitation, any warranties or conditions\n   of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n   PARTICULAR PURPOSE. You are solely responsible for determining the\n   appropriateness of using or redistributing the Work and assume any\n   risks associated with Your exercise of permissions under this License.\n\n8. Limitation of Liability. In no event and under no legal theory,\n   whether in tort (including negligence), contract, or otherwise,\n   unless required by applicable law (such as deliberate and grossly\n   negligent acts) or agreed to in writing, shall any Contributor be\n   liable to You for damages, including any direct, indirect, special,\n   incidental, or consequential damages of any character arising as a\n   result of this License or out of the use or inability to use the\n   Work (including but not limited to damages for loss of goodwill,\n   work stoppage, computer failure or malfunction, or any and all\n   other commercial damages or losses), even if such Contributor\n   has been advised of the possibility of such damages.\n\n9. Accepting Warranty or Additional Liability. While redistributing\n   the Work or Derivative Works thereof, You may choose to offer,\n   and charge a fee for, acceptance of support, warranty, indemnity,\n   or other liability obligations and/or rights consistent with this\n   License. However, in accepting such obligations, You may act only\n   on Your own behalf and on Your sole responsibility, not on behalf\n   of any other Contributor, and only if You agree to indemnify,\n   defend, and hold each Contributor harmless for any liability\n   incurred by, or claims asserted against, such Contributor by reason\n   of your accepting any such warranty or additional liability.\n\nEND OF TERMS AND CONDITIONS"
     },
     {
-      "spdx": "MIT",
-      "body": "Copyright (c) 2013-2025 The rust-url developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE."
-    },
-    {
       "spdx": "UNICODE",
       "body": "UNICODE LICENSE V3\n\nCOPYRIGHT AND PERMISSION NOTICE\n\nCopyright © 1991-2023 Unicode, Inc.\n\nNOTICE TO USER: Carefully read the following legal agreement. BY\nDOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR\nSOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE\nTERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT\nDOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.\n\nPermission is hereby granted, free of charge, to any person obtaining a\ncopy of data files and any associated documentation (the \"Data Files\") or\nsoftware and any associated documentation (the \"Software\") to deal in the\nData Files or Software without restriction, including without limitation\nthe rights to use, copy, modify, merge, publish, distribute, and/or sell\ncopies of the Data Files or Software, and to permit persons to whom the\nData Files or Software are furnished to do so, provided that either (a)\nthis copyright and permission notice appear with all copies of the Data\nFiles or Software, or (b) this copyright and permission notice appear in\nassociated Documentation.\n\nTHE DATA FILES AND SOFTWARE ARE PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY\nKIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF\nTHIRD PARTY RIGHTS.\n\nIN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE\nBE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,\nOR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,\nWHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,\nARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA\nFILES OR SOFTWARE.\n\nExcept as contained in this notice, the name of a copyright holder shall\nnot be used in advertising or otherwise to promote the sale, use or other\ndealings in these Data Files or Software without prior written\nauthorization of the copyright holder."
-    },
-    {
-      "spdx": "MIT",
-      "body": "Copyright (c) 2019 Carl Lerche\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE."
-    },
-    {
-      "spdx": "Apache-2.0",
-      "body": "Copyright 2022 - 2025 Zed Industries, Inc.\n\n\n   Licensed under the Apache License, Version 2.0 (the \"License\");\n   you may not use this file except in compliance with the License.\n   You may obtain a copy of the License at\n\n\n       http://www.apache.org/licenses/LICENSE-2.0\n\n\n   Unless required by applicable law or agreed to in writing, software\n   distributed under the License is distributed on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n   See the License for the specific language governing permissions and\n   limitations under the License.\n\n\n\n\nApache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n\n   1. Definitions.\n\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n\n      \"Object\" form shall mean any form resulting from mechanical\n      transformation or translation of a Source form, including but\n      not limited to compiled object code, generated documentation,\n      and conversions to other media types.\n\n\n      \"Work\" shall mean the work of authorship, whether in Source or\n      Object form, made available under the License, as indicated by a\n      copyright notice that is included in or attached to the work\n      (an example is provided in the Appendix below).\n\n\n      \"Derivative Works\" shall mean any work, whether in Source or Object\n      form, that is based on (or derived from) the Work and for which the\n      editorial revisions, annotations, elaborations, or other modifications\n      represent, as a whole, an original work of authorship. For the purposes\n      of this License, Derivative Works shall not include works that remain\n      separable from, or merely link (or bind by name) to the interfaces of,\n      the Work and Derivative Works thereof.\n\n\n      \"Contribution\" shall mean any work of authorship, including\n      the original version of the Work and any modifications or additions\n      to that Work or Derivative Works thereof, that is intentionally\n      submitted to Licensor for inclusion in the Work by the copyright owner\n      or by an individual or Legal Entity authorized to submit on behalf of\n      the copyright owner. For the purposes of this definition, \"submitted\"\n      means any form of electronic, verbal, or written communication sent\n      to the Licensor or its representatives, including but not limited to\n      communication on electronic mailing lists, source code control systems,\n      and issue tracking systems that are managed by, or on behalf of, the\n      Licensor for the purpose of discussing and improving the Work, but\n      excluding communication that is conspicuously marked or otherwise\n      designated in writing by the copyright owner as \"Not a Contribution.\"\n\n\n      \"Contributor\" shall mean Licensor and any individual or Legal Entity\n      on behalf of whom a Contribution has been received by Licensor and\n      subsequently incorporated within the Work.\n\n\n   2. Grant of Copyright License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      copyright license to reproduce, prepare Derivative Works of,\n      publicly display, publicly perform, sublicense, and distribute the\n      Work and such Derivative Works in Source or Object form.\n\n\n   3. Grant of Patent License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      (except as stated in this section) patent license to make, have made,\n      use, offer to sell, sell, import, and otherwise transfer the Work,\n      where such license applies only to those patent claims licensable\n      by such Contributor that are necessarily infringed by their\n      Contribution(s) alone or by combination of their Contribution(s)\n      with the Work to which such Contribution(s) was submitted. If You\n      institute patent litigation against any entity (including a\n      cross-claim or counterclaim in a lawsuit) alleging that the Work\n      or a Contribution incorporated within the Work constitutes direct\n      or contributory patent infringement, then any patent licenses\n      granted to You under this License for that Work shall terminate\n      as of the date such litigation is filed.\n\n\n   4. Redistribution. You may reproduce and distribute copies of the\n      Work or Derivative Works thereof in any medium, with or without\n      modifications, and in Source or Object form, provided that You\n      meet the following conditions:\n\n\n      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n\n      (b) You must cause any modified files to carry prominent notices\n          stating that You changed the files; and\n\n\n      (c) You must retain, in the Source form of any Derivative Works\n          that You distribute, all copyright, patent, trademark, and\n          attribution notices from the Source form of the Work,\n          excluding those notices that do not pertain to any part of\n          the Derivative Works; and\n\n\n      (d) If the Work includes a \"NOTICE\" text file as part of its\n          distribution, then any Derivative Works that You distribute must\n          include a readable copy of the attribution notices contained\n          within such NOTICE file, excluding those notices that do not\n          pertain to any part of the Derivative Works, in at least one\n          of the following places: within a NOTICE text file distributed\n          as part of the Derivative Works; within the Source form or\n          documentation, if provided along with the Derivative Works; or,\n          within a display generated by the Derivative Works, if and\n          wherever such third-party notices normally appear. The contents\n          of the NOTICE file are for informational purposes only and\n          do not modify the License. You may add Your own attribution\n          notices within Derivative Works that You distribute, alongside\n          or as an addendum to the NOTICE text from the Work, provided\n          that such additional attribution notices cannot be construed\n          as modifying the License.\n\n\n      You may add Your own copyright statement to Your modifications and\n      may provide additional or different license terms and conditions\n      for use, reproduction, or distribution of Your modifications, or\n      for any such Derivative Works as a whole, provided Your use,\n      reproduction, and distribution of the Work otherwise complies with\n      the conditions stated in this License.\n\n\n   5. Submission of Contributions. Unless You explicitly state otherwise,\n      any Contribution intentionally submitted for inclusion in the Work\n      by You to the Licensor shall be under the terms and conditions of\n      this License, without any additional terms or conditions.\n      Notwithstanding the above, nothing herein shall supersede or modify\n      the terms of any separate license agreement you may have executed\n      with Licensor regarding such Contributions.\n\n\n   6. Trademarks. This License does not grant permission to use the trade\n      names, trademarks, service marks, or product names of the Licensor,\n      except as required for reasonable and customary use in describing the\n      origin of the Work and reproducing the content of the NOTICE file.\n\n\n   7. Disclaimer of Warranty. Unless required by applicable law or\n      agreed to in writing, Licensor provides the Work (and each\n      Contributor provides its Contributions) on an \"AS IS\" BASIS,\n      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n      implied, including, without limitation, any warranties or conditions\n      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n      PARTICULAR PURPOSE. You are solely responsible for determining the\n      appropriateness of using or redistributing the Work and assume any\n      risks associated with Your exercise of permissions under this License.\n\n\n   8. Limitation of Liability. In no event and under no legal theory,\n      whether in tort (including negligence), contract, or otherwise,\n      unless required by applicable law (such as deliberate and grossly\n      negligent acts) or agreed to in writing, shall any Contributor be\n      liable to You for damages, including any direct, indirect, special,\n      incidental, or consequential damages of any character arising as a\n      result of this License or out of the use or inability to use the\n      Work (including but not limited to damages for loss of goodwill,\n      work stoppage, computer failure or malfunction, or any and all\n      other commercial damages or losses), even if such Contributor\n      has been advised of the possibility of such damages.\n\n\n   9. Accepting Warranty or Additional Liability. While redistributing\n      the Work or Derivative Works thereof, You may choose to offer,\n      and charge a fee for, acceptance of support, warranty, indemnity,\n      or other liability obligations and/or rights consistent with this\n      License. However, in accepting such obligations, You may act only\n      on Your own behalf and on Your sole responsibility, not on behalf\n      of any other Contributor, and only if You agree to indemnify,\n      defend, and hold each Contributor harmless for any liability\n      incurred by, or claims asserted against, such Contributor by reason\n      of your accepting any such warranty or additional liability.\n\n\n   END OF TERMS AND CONDITIONS"
-    },
-    {
-      "spdx": "MIT",
-      "body": "Copyright (c) <year> <copyright holders>\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE."
     },
     {
       "spdx": "MIT",
@@ -5213,6 +5229,18 @@
     },
     {
       "spdx": "MIT",
+      "body": "The MIT License (MIT)\n\nCopyright (c) 2015 Andrew Gallant\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in\nall copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\nTHE SOFTWARE."
+    },
+    {
+      "spdx": "Unlicense",
+      "body": "This is free and unencumbered software released into the public domain.\n\nAnyone is free to copy, modify, publish, use, compile, sell, or\ndistribute this software, either in source code form or as a compiled\nbinary, for any purpose, commercial or non-commercial, and by any\nmeans.\n\nIn jurisdictions that recognize copyright laws, the author or authors\nof this software dedicate any and all copyright interest in the\nsoftware to the public domain. We make this dedication for the benefit\nof the public at large and to the detriment of our heirs and\nsuccessors. We intend this dedication to be an overt act of\nrelinquishment in perpetuity of all present and future rights to this\nsoftware under copyright law.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\nIN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR\nOTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,\nARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR\nOTHER DEALINGS IN THE SOFTWARE.\n\nFor more information, please refer to <http://unlicense.org/>"
+    },
+    {
+      "spdx": "MIT",
+      "body": "Copyright (c) 2019 Carl Lerche\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE."
+    },
+    {
+      "spdx": "MIT",
       "body": "Copyright (c) 2018 Carl Lerche\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE."
     },
     {
@@ -5252,16 +5280,16 @@
       "body": "Copyright (c) 2016 Amanieu d'Antras\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE."
     },
     {
-      "spdx": "Zlib",
-      "body": "Copyright (c) 2024 Orson Peters\n\nThis software is provided 'as-is', without any express or implied warranty. In\nno event will the authors be held liable for any damages arising from the use of\nthis software.\n\nPermission is granted to anyone to use this software for any purpose, including\ncommercial applications, and to alter it and redistribute it freely, subject to\nthe following restrictions:\n\n1. The origin of this software must not be misrepresented; you must not claim\n    that you wrote the original software. If you use this software in a product,\n    an acknowledgment in the product documentation would be appreciated but is\n    not required.\n\n2. Altered source versions must be plainly marked as such, and must not be\n    misrepresented as being the original software.\n\n3. This notice may not be removed or altered from any source distribution."
-    },
-    {
       "spdx": "MIT",
       "body": "Copyright (c) 2016 Anthony Ramine\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE."
     },
     {
       "spdx": "MIT",
       "body": "Copyright (c) 2013-2016 The rust-url developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE."
+    },
+    {
+      "spdx": "MIT",
+      "body": "Copyright (c) 2013-2025 The rust-url developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE."
     },
     {
       "spdx": "BSL-1.0",
@@ -5290,18 +5318,6 @@
     {
       "spdx": "MIT",
       "body": "Copyright Mozilla Foundation\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE."
-    },
-    {
-      "spdx": "MIT",
-      "body": "Copyright (c) Individual contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
-    },
-    {
-      "spdx": "Apache-2.0",
-      "body": "                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n      \"Object\" form shall mean any form resulting from mechanical\n      transformation or translation of a Source form, including but\n      not limited to compiled object code, generated documentation,\n      and conversions to other media types.\n\n      \"Work\" shall mean the work of authorship, whether in Source or\n      Object form, made available under the License, as indicated by a\n      copyright notice that is included in or attached to the work\n      (an example is provided in the Appendix below).\n\n      \"Derivative Works\" shall mean any work, whether in Source or Object\n      form, that is based on (or derived from) the Work and for which the\n      editorial revisions, annotations, elaborations, or other modifications\n      represent, as a whole, an original work of authorship. For the purposes\n      of this License, Derivative Works shall not include works that remain\n      separable from, or merely link (or bind by name) to the interfaces of,\n      the Work and Derivative Works thereof.\n\n      \"Contribution\" shall mean any work of authorship, including\n      the original version of the Work and any modifications or additions\n      to that Work or Derivative Works thereof, that is intentionally\n      submitted to Licensor for inclusion in the Work by the copyright owner\n      or by an individual or Legal Entity authorized to submit on behalf of\n      the copyright owner. For the purposes of this definition, \"submitted\"\n      means any form of electronic, verbal, or written communication sent\n      to the Licensor or its representatives, including but not limited to\n      communication on electronic mailing lists, source code control systems,\n      and issue tracking systems that are managed by, or on behalf of, the\n      Licensor for the purpose of discussing and improving the Work, but\n      excluding communication that is conspicuously marked or otherwise\n      designated in writing by the copyright owner as \"Not a Contribution.\"\n\n      \"Contributor\" shall mean Licensor and any individual or Legal Entity\n      on behalf of whom a Contribution has been received by Licensor and\n      subsequently incorporated within the Work.\n\n   2. Grant of Copyright License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      copyright license to reproduce, prepare Derivative Works of,\n      publicly display, publicly perform, sublicense, and distribute the\n      Work and such Derivative Works in Source or Object form.\n\n   3. Grant of Patent License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      (except as stated in this section) patent license to make, have made,\n      use, offer to sell, sell, import, and otherwise transfer the Work,\n      where such license applies only to those patent claims licensable\n      by such Contributor that are necessarily infringed by their\n      Contribution(s) alone or by combination of their Contribution(s)\n      with the Work to which such Contribution(s) was submitted. If You\n      institute patent litigation against any entity (including a\n      cross-claim or counterclaim in a lawsuit) alleging that the Work\n      or a Contribution incorporated within the Work constitutes direct\n      or contributory patent infringement, then any patent licenses\n      granted to You under this License for that Work shall terminate\n      as of the date such litigation is filed.\n\n   4. Redistribution. You may reproduce and distribute copies of the\n      Work or Derivative Works thereof in any medium, with or without\n      modifications, and in Source or Object form, provided that You\n      meet the following conditions:\n\n      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n      (b) You must cause any modified files to carry prominent notices\n          stating that You changed the files; and\n\n      (c) You must retain, in the Source form of any Derivative Works\n          that You distribute, all copyright, patent, trademark, and\n          attribution notices from the Source form of the Work,\n          excluding those notices that do not pertain to any part of\n          the Derivative Works; and\n\n      (d) If the Work includes a \"NOTICE\" text file as part of its\n          distribution, then any Derivative Works that You distribute must\n          include a readable copy of the attribution notices contained\n          within such NOTICE file, excluding those notices that do not\n          pertain to any part of the Derivative Works, in at least one\n          of the following places: within a NOTICE text file distributed\n          as part of the Derivative Works; within the Source form or\n          documentation, if provided along with the Derivative Works; or,\n          within a display generated by the Derivative Works, if and\n          wherever such third-party notices normally appear. The contents\n          of the NOTICE file are for informational purposes only and\n          do not modify the License. You may add Your own attribution\n          notices within Derivative Works that You distribute, alongside\n          or as an addendum to the NOTICE text from the Work, provided\n          that such additional attribution notices cannot be construed\n          as modifying the License.\n\n      You may add Your own copyright statement to Your modifications and\n      may provide additional or different license terms and conditions\n      for use, reproduction, or distribution of Your modifications, or\n      for any such Derivative Works as a whole, provided Your use,\n      reproduction, and distribution of the Work otherwise complies with\n      the conditions stated in this License.\n\n   5. Submission of Contributions. Unless You explicitly state otherwise,\n      any Contribution intentionally submitted for inclusion in the Work\n      by You to the Licensor shall be under the terms and conditions of\n      this License, without any additional terms or conditions.\n      Notwithstanding the above, nothing herein shall supersede or modify\n      the terms of any separate license agreement you may have executed\n      with Licensor regarding such Contributions.\n\n   6. Trademarks. This License does not grant permission to use the trade\n      names, trademarks, service marks, or product names of the Licensor,\n      except as required for reasonable and customary use in describing the\n      origin of the Work and reproducing the content of the NOTICE file.\n\n   7. Disclaimer of Warranty. Unless required by applicable law or\n      agreed to in writing, Licensor provides the Work (and each\n      Contributor provides its Contributions) on an \"AS IS\" BASIS,\n      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n      implied, including, without limitation, any warranties or conditions\n      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n      PARTICULAR PURPOSE. You are solely responsible for determining the\n      appropriateness of using or redistributing the Work and assume any\n      risks associated with Your exercise of permissions under this License.\n\n   8. Limitation of Liability. In no event and under no legal theory,\n      whether in tort (including negligence), contract, or otherwise,\n      unless required by applicable law (such as deliberate and grossly\n      negligent acts) or agreed to in writing, shall any Contributor be\n      liable to You for damages, including any direct, indirect, special,\n      incidental, or consequential damages of any character arising as a\n      result of this License or out of the use or inability to use the\n      Work (including but not limited to damages for loss of goodwill,\n      work stoppage, computer failure or malfunction, or any and all\n      other commercial damages or losses), even if such Contributor\n      has been advised of the possibility of such damages.\n\n   9. Accepting Warranty or Additional Liability. While redistributing\n      the Work or Derivative Works thereof, You may choose to offer,\n      and charge a fee for, acceptance of support, warranty, indemnity,\n      or other liability obligations and/or rights consistent with this\n      License. However, in accepting such obligations, You may act only\n      on Your own behalf and on Your sole responsibility, not on behalf\n      of any other Contributor, and only if You agree to indemnify,\n      defend, and hold each Contributor harmless for any liability\n      incurred by, or claims asserted against, such Contributor by reason\n      of your accepting any such warranty or additional liability.\n\n   END OF TERMS AND CONDITIONS\n\n   APPENDIX: How to apply the Apache License to your work.\n\n      To apply the Apache License to your work, attach the following\n      boilerplate notice, with the fields enclosed by brackets \"{}\"\n      replaced with your own identifying information. (Don't include\n      the brackets!)  The text should be enclosed in the appropriate\n      comment syntax for the file format. We also recommend that a\n      file or class name and description of purpose be included on the\n      same \"printed page\" as the copyright notice for easier\n      identification within third-party archives.\n\n   Copyright Individual contributors\n\n   Licensed under the Apache License, Version 2.0 (the \"License\");\n   you may not use this file except in compliance with the License.\n   You may obtain a copy of the License at\n\n       http://www.apache.org/licenses/LICENSE-2.0\n\n   Unless required by applicable law or agreed to in writing, software\n   distributed under the License is distributed on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n   See the License for the specific language governing permissions and\n   limitations under the License."
-    },
-    {
-      "spdx": "MIT",
-      "body": "Permission is hereby granted, free of charge, to any person obtaining\na copy of this software and associated documentation files (the\n\"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be\nincluded in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\nNONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE\nLIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
     },
     {
       "spdx": "Apache-2.0",
@@ -5608,6 +5624,22 @@
       "body": "MIT License\n\nCopyright (c) 2019 Peter Glotfelty\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
     },
     {
+      "spdx": "Apache-2.0",
+      "body": "Copyright 2024 - 2026 Longbridge <https://longbridge.com>\n\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\n\n\thttp://www.apache.org/licenses/LICENSE-2.0\n\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.\n\n\n                              Apache License\n                        Version 2.0, January 2004\n                     http://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n   \"License\" shall mean the terms and conditions for use, reproduction,\n   and distribution as defined by Sections 1 through 9 of this document.\n\n   \"Licensor\" shall mean the copyright owner or entity authorized by\n   the copyright owner that is granting the License.\n\n   \"Legal Entity\" shall mean the union of the acting entity and all\n   other entities that control, are controlled by, or are under common\n   control with that entity. For the purposes of this definition,\n   \"control\" means (i) the power, direct or indirect, to cause the\n   direction or management of such entity, whether by contract or\n   otherwise, or (ii) ownership of fifty percent (50%) or more of the\n   outstanding shares, or (iii) beneficial ownership of such entity.\n\n   \"You\" (or \"Your\") shall mean an individual or Legal Entity\n   exercising permissions granted by this License.\n\n   \"Source\" form shall mean the preferred form for making modifications,\n   including but not limited to software source code, documentation\n   source, and configuration files.\n\n   \"Object\" form shall mean any form resulting from mechanical\n   transformation or translation of a Source form, including but\n   not limited to compiled object code, generated documentation,\n   and conversions to other media types.\n\n   \"Work\" shall mean the work of authorship, whether in Source or\n   Object form, made available under the License, as indicated by a\n   copyright notice that is included in or attached to the work\n   (an example is provided in the Appendix below).\n\n   \"Derivative Works\" shall mean any work, whether in Source or Object\n   form, that is based on (or derived from) the Work and for which the\n   editorial revisions, annotations, elaborations, or other modifications\n   represent, as a whole, an original work of authorship. For the purposes\n   of this License, Derivative Works shall not include works that remain\n   separable from, or merely link (or bind by name) to the interfaces of,\n   the Work and Derivative Works thereof.\n\n   \"Contribution\" shall mean any work of authorship, including\n   the original version of the Work and any modifications or additions\n   to that Work or Derivative Works thereof, that is intentionally\n   submitted to Licensor for inclusion in the Work by the copyright owner\n   or by an individual or Legal Entity authorized to submit on behalf of\n   the copyright owner. For the purposes of this definition, \"submitted\"\n   means any form of electronic, verbal, or written communication sent\n   to the Licensor or its representatives, including but not limited to\n   communication on electronic mailing lists, source code control systems,\n   and issue tracking systems that are managed by, or on behalf of, the\n   Licensor for the purpose of discussing and improving the Work, but\n   excluding communication that is conspicuously marked or otherwise\n   designated in writing by the copyright owner as \"Not a Contribution.\"\n\n   \"Contributor\" shall mean Licensor and any individual or Legal Entity\n   on behalf of whom a Contribution has been received by Licensor and\n   subsequently incorporated within the Work.\n\n2. Grant of Copyright License. Subject to the terms and conditions of\n   this License, each Contributor hereby grants to You a perpetual,\n   worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n   copyright license to reproduce, prepare Derivative Works of,\n   publicly display, publicly perform, sublicense, and distribute the\n   Work and such Derivative Works in Source or Object form.\n\n3. Grant of Patent License. Subject to the terms and conditions of\n   this License, each Contributor hereby grants to You a perpetual,\n   worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n   (except as stated in this section) patent license to make, have made,\n   use, offer to sell, sell, import, and otherwise transfer the Work,\n   where such license applies only to those patent claims licensable\n   by such Contributor that are necessarily infringed by their\n   Contribution(s) alone or by combination of their Contribution(s)\n   with the Work to which such Contribution(s) was submitted. If You\n   institute patent litigation against any entity (including a\n   cross-claim or counterclaim in a lawsuit) alleging that the Work\n   or a Contribution incorporated within the Work constitutes direct\n   or contributory patent infringement, then any patent licenses\n   granted to You under this License for that Work shall terminate\n   as of the date such litigation is filed.\n\n4. Redistribution. You may reproduce and distribute copies of the\n   Work or Derivative Works thereof in any medium, with or without\n   modifications, and in Source or Object form, provided that You\n   meet the following conditions:\n\n   (a) You must give any other recipients of the Work or\n       Derivative Works a copy of this License; and\n\n   (b) You must cause any modified files to carry prominent notices\n       stating that You changed the files; and\n\n   (c) You must retain, in the Source form of any Derivative Works\n       that You distribute, all copyright, patent, trademark, and\n       attribution notices from the Source form of the Work,\n       excluding those notices that do not pertain to any part of\n       the Derivative Works; and\n\n   (d) If the Work includes a \"NOTICE\" text file as part of its\n       distribution, then any Derivative Works that You distribute must\n       include a readable copy of the attribution notices contained\n       within such NOTICE file, excluding those notices that do not\n       pertain to any part of the Derivative Works, in at least one\n       of the following places: within a NOTICE text file distributed\n       as part of the Derivative Works; within the Source form or\n       documentation, if provided along with the Derivative Works; or,\n       within a display generated by the Derivative Works, if and\n       wherever such third-party notices normally appear. The contents\n       of the NOTICE file are for informational purposes only and\n       do not modify the License. You may add Your own attribution\n       notices within Derivative Works that You distribute, alongside\n       or as an addendum to the NOTICE text from the Work, provided\n       that such additional attribution notices cannot be construed\n       as modifying the License.\n\n   You may add Your own copyright statement to Your modifications and\n   may provide additional or different license terms and conditions\n   for use, reproduction, or distribution of Your modifications, or\n   for any such Derivative Works as a whole, provided Your use,\n   reproduction, and distribution of the Work otherwise complies with\n   the conditions stated in this License.\n\n5. Submission of Contributions. Unless You explicitly state otherwise,\n   any Contribution intentionally submitted for inclusion in the Work\n   by You to the Licensor shall be under the terms and conditions of\n   this License, without any additional terms or conditions.\n   Notwithstanding the above, nothing herein shall supersede or modify\n   the terms of any separate license agreement you may have executed\n   with Licensor regarding such Contributions.\n\n6. Trademarks. This License does not grant permission to use the trade\n   names, trademarks, service marks, or product names of the Licensor,\n   except as required for reasonable and customary use in describing the\n   origin of the Work and reproducing the content of the NOTICE file.\n\n7. Disclaimer of Warranty. Unless required by applicable law or\n   agreed to in writing, Licensor provides the Work (and each\n   Contributor provides its Contributions) on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n   implied, including, without limitation, any warranties or conditions\n   of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n   PARTICULAR PURPOSE. You are solely responsible for determining the\n   appropriateness of using or redistributing the Work and assume any\n   risks associated with Your exercise of permissions under this License.\n\n8. Limitation of Liability. In no event and under no legal theory,\n   whether in tort (including negligence), contract, or otherwise,\n   unless required by applicable law (such as deliberate and grossly\n   negligent acts) or agreed to in writing, shall any Contributor be\n   liable to You for damages, including any direct, indirect, special,\n   incidental, or consequential damages of any character arising as a\n   result of this License or out of the use or inability to use the\n   Work (including but not limited to damages for loss of goodwill,\n   work stoppage, computer failure or malfunction, or any and all\n   other commercial damages or losses), even if such Contributor\n   has been advised of the possibility of such damages.\n\n9. Accepting Warranty or Additional Liability. While redistributing\n   the Work or Derivative Works thereof, You may choose to offer,\n   and charge a fee for, acceptance of support, warranty, indemnity,\n   or other liability obligations and/or rights consistent with this\n   License. However, in accepting such obligations, You may act only\n   on Your own behalf and on Your sole responsibility, not on behalf\n   of any other Contributor, and only if You agree to indemnify,\n   defend, and hold each Contributor harmless for any liability\n   incurred by, or claims asserted against, such Contributor by reason\n   of your accepting any such warranty or additional liability.\n\nEND OF TERMS AND CONDITIONS"
+    },
+    {
+      "spdx": "MIT",
+      "body": "Copyright (c) Individual contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
+    },
+    {
+      "spdx": "Apache-2.0",
+      "body": "                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n      \"Object\" form shall mean any form resulting from mechanical\n      transformation or translation of a Source form, including but\n      not limited to compiled object code, generated documentation,\n      and conversions to other media types.\n\n      \"Work\" shall mean the work of authorship, whether in Source or\n      Object form, made available under the License, as indicated by a\n      copyright notice that is included in or attached to the work\n      (an example is provided in the Appendix below).\n\n      \"Derivative Works\" shall mean any work, whether in Source or Object\n      form, that is based on (or derived from) the Work and for which the\n      editorial revisions, annotations, elaborations, or other modifications\n      represent, as a whole, an original work of authorship. For the purposes\n      of this License, Derivative Works shall not include works that remain\n      separable from, or merely link (or bind by name) to the interfaces of,\n      the Work and Derivative Works thereof.\n\n      \"Contribution\" shall mean any work of authorship, including\n      the original version of the Work and any modifications or additions\n      to that Work or Derivative Works thereof, that is intentionally\n      submitted to Licensor for inclusion in the Work by the copyright owner\n      or by an individual or Legal Entity authorized to submit on behalf of\n      the copyright owner. For the purposes of this definition, \"submitted\"\n      means any form of electronic, verbal, or written communication sent\n      to the Licensor or its representatives, including but not limited to\n      communication on electronic mailing lists, source code control systems,\n      and issue tracking systems that are managed by, or on behalf of, the\n      Licensor for the purpose of discussing and improving the Work, but\n      excluding communication that is conspicuously marked or otherwise\n      designated in writing by the copyright owner as \"Not a Contribution.\"\n\n      \"Contributor\" shall mean Licensor and any individual or Legal Entity\n      on behalf of whom a Contribution has been received by Licensor and\n      subsequently incorporated within the Work.\n\n   2. Grant of Copyright License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      copyright license to reproduce, prepare Derivative Works of,\n      publicly display, publicly perform, sublicense, and distribute the\n      Work and such Derivative Works in Source or Object form.\n\n   3. Grant of Patent License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      (except as stated in this section) patent license to make, have made,\n      use, offer to sell, sell, import, and otherwise transfer the Work,\n      where such license applies only to those patent claims licensable\n      by such Contributor that are necessarily infringed by their\n      Contribution(s) alone or by combination of their Contribution(s)\n      with the Work to which such Contribution(s) was submitted. If You\n      institute patent litigation against any entity (including a\n      cross-claim or counterclaim in a lawsuit) alleging that the Work\n      or a Contribution incorporated within the Work constitutes direct\n      or contributory patent infringement, then any patent licenses\n      granted to You under this License for that Work shall terminate\n      as of the date such litigation is filed.\n\n   4. Redistribution. You may reproduce and distribute copies of the\n      Work or Derivative Works thereof in any medium, with or without\n      modifications, and in Source or Object form, provided that You\n      meet the following conditions:\n\n      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n      (b) You must cause any modified files to carry prominent notices\n          stating that You changed the files; and\n\n      (c) You must retain, in the Source form of any Derivative Works\n          that You distribute, all copyright, patent, trademark, and\n          attribution notices from the Source form of the Work,\n          excluding those notices that do not pertain to any part of\n          the Derivative Works; and\n\n      (d) If the Work includes a \"NOTICE\" text file as part of its\n          distribution, then any Derivative Works that You distribute must\n          include a readable copy of the attribution notices contained\n          within such NOTICE file, excluding those notices that do not\n          pertain to any part of the Derivative Works, in at least one\n          of the following places: within a NOTICE text file distributed\n          as part of the Derivative Works; within the Source form or\n          documentation, if provided along with the Derivative Works; or,\n          within a display generated by the Derivative Works, if and\n          wherever such third-party notices normally appear. The contents\n          of the NOTICE file are for informational purposes only and\n          do not modify the License. You may add Your own attribution\n          notices within Derivative Works that You distribute, alongside\n          or as an addendum to the NOTICE text from the Work, provided\n          that such additional attribution notices cannot be construed\n          as modifying the License.\n\n      You may add Your own copyright statement to Your modifications and\n      may provide additional or different license terms and conditions\n      for use, reproduction, or distribution of Your modifications, or\n      for any such Derivative Works as a whole, provided Your use,\n      reproduction, and distribution of the Work otherwise complies with\n      the conditions stated in this License.\n\n   5. Submission of Contributions. Unless You explicitly state otherwise,\n      any Contribution intentionally submitted for inclusion in the Work\n      by You to the Licensor shall be under the terms and conditions of\n      this License, without any additional terms or conditions.\n      Notwithstanding the above, nothing herein shall supersede or modify\n      the terms of any separate license agreement you may have executed\n      with Licensor regarding such Contributions.\n\n   6. Trademarks. This License does not grant permission to use the trade\n      names, trademarks, service marks, or product names of the Licensor,\n      except as required for reasonable and customary use in describing the\n      origin of the Work and reproducing the content of the NOTICE file.\n\n   7. Disclaimer of Warranty. Unless required by applicable law or\n      agreed to in writing, Licensor provides the Work (and each\n      Contributor provides its Contributions) on an \"AS IS\" BASIS,\n      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n      implied, including, without limitation, any warranties or conditions\n      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n      PARTICULAR PURPOSE. You are solely responsible for determining the\n      appropriateness of using or redistributing the Work and assume any\n      risks associated with Your exercise of permissions under this License.\n\n   8. Limitation of Liability. In no event and under no legal theory,\n      whether in tort (including negligence), contract, or otherwise,\n      unless required by applicable law (such as deliberate and grossly\n      negligent acts) or agreed to in writing, shall any Contributor be\n      liable to You for damages, including any direct, indirect, special,\n      incidental, or consequential damages of any character arising as a\n      result of this License or out of the use or inability to use the\n      Work (including but not limited to damages for loss of goodwill,\n      work stoppage, computer failure or malfunction, or any and all\n      other commercial damages or losses), even if such Contributor\n      has been advised of the possibility of such damages.\n\n   9. Accepting Warranty or Additional Liability. While redistributing\n      the Work or Derivative Works thereof, You may choose to offer,\n      and charge a fee for, acceptance of support, warranty, indemnity,\n      or other liability obligations and/or rights consistent with this\n      License. However, in accepting such obligations, You may act only\n      on Your own behalf and on Your sole responsibility, not on behalf\n      of any other Contributor, and only if You agree to indemnify,\n      defend, and hold each Contributor harmless for any liability\n      incurred by, or claims asserted against, such Contributor by reason\n      of your accepting any such warranty or additional liability.\n\n   END OF TERMS AND CONDITIONS\n\n   APPENDIX: How to apply the Apache License to your work.\n\n      To apply the Apache License to your work, attach the following\n      boilerplate notice, with the fields enclosed by brackets \"{}\"\n      replaced with your own identifying information. (Don't include\n      the brackets!)  The text should be enclosed in the appropriate\n      comment syntax for the file format. We also recommend that a\n      file or class name and description of purpose be included on the\n      same \"printed page\" as the copyright notice for easier\n      identification within third-party archives.\n\n   Copyright Individual contributors\n\n   Licensed under the Apache License, Version 2.0 (the \"License\");\n   you may not use this file except in compliance with the License.\n   You may obtain a copy of the License at\n\n       http://www.apache.org/licenses/LICENSE-2.0\n\n   Unless required by applicable law or agreed to in writing, software\n   distributed under the License is distributed on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n   See the License for the specific language governing permissions and\n   limitations under the License."
+    },
+    {
+      "spdx": "MIT",
+      "body": "Permission is hereby granted, free of charge, to any person obtaining\na copy of this software and associated documentation files (the\n\"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be\nincluded in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\nNONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE\nLIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+    },
+    {
       "spdx": "MIT",
       "body": "Copyright (c) 2014 The html5ever Project Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE."
     },
@@ -5626,10 +5658,6 @@
     {
       "spdx": "MIT",
       "body": "Copyright (c) 2015 Keegan McAllister\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE."
-    },
-    {
-      "spdx": "BSD-3-Clause",
-      "body": "Copyright (c) 2019, Sébastien Crozet\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\n3. Neither the name of the author nor the names of its contributors may be used\n   to endorse or promote products derived from this software without specific\n   prior written permission.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\" AND\nANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED\nWARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE."
     },
     {
       "spdx": "MIT",
@@ -5782,6 +5810,10 @@
     {
       "spdx": "MIT",
       "body": "Copyright (c) 2015 François Bernier\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in\nall copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\nTHE SOFTWARE."
+    },
+    {
+      "spdx": "Zlib",
+      "body": "Copyright (c) 2024 Orson Peters\n\nThis software is provided 'as-is', without any express or implied warranty. In\nno event will the authors be held liable for any damages arising from the use of\nthis software.\n\nPermission is granted to anyone to use this software for any purpose, including\ncommercial applications, and to alter it and redistribute it freely, subject to\nthe following restrictions:\n\n1. The origin of this software must not be misrepresented; you must not claim\n    that you wrote the original software. If you use this software in a product,\n    an acknowledgment in the product documentation would be appreciated but is\n    not required.\n\n2. Altered source versions must be plainly marked as such, and must not be\n    misrepresented as being the original software.\n\n3. This notice may not be removed or altered from any source distribution."
     },
     {
       "spdx": "MIT",

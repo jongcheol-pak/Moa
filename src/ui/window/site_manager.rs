@@ -189,7 +189,7 @@ mod tests {
 
     fn open_manager(cx: &mut VisualTestContext) {
         click(cx, "sites-add");
-        click(cx, "connect-menu-manager");
+        cx.simulate_keystrokes("up enter");
         assert!(
             cx.debug_bounds("site-manager").is_some(),
             "사이트 관리자가 뜨지 않았다"
@@ -660,7 +660,12 @@ mod tests {
     fn 편집기_밖을_누르면_이름이_확정된다(cx: &mut TestAppContext) {
         let (view, cx) = open(cx);
         let site = add_site(&view, cx, "배포 서버");
-        open_manager(cx);
+        click(cx, "sites-add");
+        click(cx, "connect-menu-manager");
+        assert!(
+            cx.debug_bounds("site-manager").is_some(),
+            "메뉴의 사이트 관리자 줄을 눌러도 관리자가 뜨지 않았다"
+        );
         double_click(cx, row(site));
         assert!(
             cx.debug_bounds("sm-rename").is_some(),
