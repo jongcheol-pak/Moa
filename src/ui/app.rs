@@ -53,7 +53,6 @@ mod fake_remote;
 mod remote;
 pub(crate) mod shell_menu;
 mod transfer_conflict;
-#[allow(dead_code)]
 mod update;
 
 pub use dock::{AppStatus, DockEvent, DockStrip, QueueCell, QueueMenuRow, QueueRowView};
@@ -62,6 +61,7 @@ pub use fake_remote::fake_remote_requested;
 pub use remote::RemoteDialogView;
 use remote::{RelistPending, RemoteOps};
 use transfer_conflict::ConflictCheck;
+pub use update::UPDATE_DIALOG_WIDTH;
 
 /// 세션이 없을 때의 창 크기·위치 (첫 실행)
 const DEFAULT_WINDOW: WindowState = WindowState {
@@ -693,6 +693,11 @@ pub struct ExplorerApp {
     pub(crate) palette_log: Vec<crate::app::palette::Target>,
     #[cfg(test)]
     pub(crate) delete_log: Option<Vec<(Vec<PathBuf>, bool)>>,
+    #[cfg(test)]
+    pub(crate) installer_log: Vec<PathBuf>,
+    about_dialog: crate::ui::about_dialog::AboutDialog,
+    quit_pending: bool,
+    open_urls: Vec<&'static str>,
     preview: crate::ui::preview::PreviewPane,
     /// 이름 바꾸기·삭제의 결과를 받는 자리 (FR-64) — 복사와 같은 방식이다
     file_op_tx: std::sync::mpsc::Sender<crate::fs::file_op::FileOpOutcome>,
@@ -851,6 +856,11 @@ impl ExplorerApp {
             palette_log: Vec::new(),
             #[cfg(test)]
             delete_log: None,
+            #[cfg(test)]
+            installer_log: Vec::new(),
+            about_dialog: crate::ui::about_dialog::AboutDialog::default(),
+            quit_pending: false,
+            open_urls: Vec::new(),
             preview: crate::ui::preview::PreviewPane::new(),
             file_op_tx,
             file_op_rx,
@@ -933,6 +943,7 @@ impl ExplorerApp {
                 self.settings.transfer_retry_count,
             ));
         self.poll_remote(now);
+        self.pump_update(now);
         self.pump_relist(now);
         self.poll_drives();
         while let Ok((site, files, skipped)) = self.expand_rx.try_recv() {
@@ -1017,6 +1028,9 @@ impl ExplorerApp {
                     requests.push(WindowRequest::Quit);
                 }
             }
+        }
+        if std::mem::take(&mut self.quit_pending) {
+            requests.push(WindowRequest::Quit);
         }
         if self.hide_on_start {
             self.hide_on_start = false;
@@ -1150,6 +1164,22 @@ impl ExplorerApp {
     /// 화면 글꼴 이름 (FR-48)
     pub fn font_family(&self, text: &gpui::TextSystem) -> String {
         theme::ui_font_family(text, self.settings.selected_font())
+    }
+
+    pub fn take_open_urls(&mut self) -> Vec<&'static str> {
+        std::mem::take(&mut self.open_urls)
+    }
+
+    pub fn settings_dialog_open(&self) -> bool {
+        self.settings_dialog.is_open()
+    }
+
+    pub fn license_dialog_open(&self) -> bool {
+        self.license_dialog.is_open()
+    }
+
+    pub fn about_dialog_open(&self) -> bool {
+        self.about_dialog.is_open()
     }
 
     pub fn workspace_list(&self) -> &WorkspaceList {
@@ -1496,6 +1526,12 @@ impl ExplorerApp {
                 }
             }
             Command::ToggleSidebar => self.toggle_sidebar(),
+            Command::OpenAppSettings => self.settings_dialog.open(),
+            Command::OpenLicenses => self.license_dialog.open(),
+            Command::OpenAbout => self.about_dialog.open(),
+            Command::CheckUpdate => self.check_update_by_hand(),
+            Command::StartUpdate => self.start_update(),
+            Command::OpenReleaseNotes => self.open_urls.push(crate::i18n::releases_url()),
             Command::QuickOpen => self.open_quick_open(),
             Command::TogglePreview => self.preview.toggle(),
             Command::CompareWith(other) => {

@@ -26,6 +26,25 @@ const META_FONT_PX: f32 = 12.0;
 /// 본문 폭 (D5) — 96px 아이콘 좌우로 여백이 남는다. 프레임 폭은 여기에 셸의 여백이 더해진다
 const BODY_WIDTH: f32 = 248.0;
 
+#[derive(Debug, Default)]
+pub struct AboutDialog {
+    open: bool,
+}
+
+impl AboutDialog {
+    pub fn open(&mut self) {
+        self.open = true;
+    }
+
+    pub fn is_open(&self) -> bool {
+        self.open
+    }
+
+    pub fn close(&mut self) {
+        self.open = false;
+    }
+}
+
 /// 들고 있는 텍스처를 그대로 쓸 수 있는가 — 만든 물리 크기가 요청과 같을 때만이다
 fn cache_hit(cached: Option<u32>, requested: u32) -> bool {
     cached == Some(requested)

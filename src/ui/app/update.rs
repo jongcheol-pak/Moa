@@ -12,7 +12,7 @@ use super::ExplorerApp;
 use crate::ui::titlebar;
 
 /// 업데이트 확인 대화 본문 폭 — 두 줄짜리 문장이 들어가 삭제 확인(360)보다 넓다
-const UPDATE_DIALOG_WIDTH: f32 = 420.0;
+pub const UPDATE_DIALOG_WIDTH: f32 = 420.0;
 
 impl ExplorerApp {
     /// 설정 메뉴의 `업데이트` — 지금 다시 확인하고 **결과를 알린다**.
@@ -22,6 +22,95 @@ impl ExplorerApp {
     pub(super) fn check_update_by_hand(&mut self) {
         self.update_asked_by_hand = true;
         self.update.start_check(self.repaint.clone());
+    }
+
+    pub(super) fn start_update(&mut self) {
+        let active = self.pending_transfer_count();
+        if active > 0 {
+            self.update_confirm = Some(active);
+            return;
+        }
+        self.proceed_update();
+    }
+
+    pub fn update_confirm(&self) -> Option<usize> {
+        self.update_confirm
+    }
+
+    pub fn answer_update_confirm(&mut self, proceed: bool) {
+        if self.update_confirm.take().is_some() && proceed {
+            self.proceed_update();
+        }
+    }
+
+    fn proceed_update(&mut self) {
+        use crate::app::update::UpdateStatus;
+        match self.update.status() {
+            UpdateStatus::Available(_) => self.update.start_download(self.repaint.clone()),
+            UpdateStatus::Ready(path) => {
+                let path = path.clone();
+                self.install_update(&path);
+            }
+            _ => {}
+        }
+    }
+
+    fn install_update(&mut self, installer: &std::path::Path) {
+        #[cfg(test)]
+        let launched = {
+            self.installer_log.push(installer.to_path_buf());
+            true
+        };
+        #[cfg(not(test))]
+        let launched = crate::app::update::install::launch_installer(installer);
+        if launched {
+            self.quitting = true;
+            self.hidden = false;
+            self.quit_pending = true;
+            return;
+        }
+        self.toast
+            .show(crate::i18n::update_launch_failed(), self.now);
+    }
+
+    pub(super) fn pump_update(&mut self, now: f64) {
+        use crate::app::update::{UpdateError, UpdateStatus};
+        let before = self.update.status().clone();
+        self.update.pump();
+        let after = self.update.status().clone();
+        if before == after {
+            return;
+        }
+        if let UpdateStatus::Ready(path) = &after {
+            let path = path.clone();
+            self.install_update(&path);
+            return;
+        }
+        let text = match &after {
+            UpdateStatus::UpToDate if self.update_asked_by_hand => {
+                Some(crate::i18n::update_latest())
+            }
+            UpdateStatus::Failed(error) => Some(match error {
+                UpdateError::ChecksumMismatch => crate::i18n::update_verify_failed(),
+                UpdateError::Download => crate::i18n::update_download_failed(),
+                _ => crate::i18n::update_check_failed(),
+            }),
+            _ => None,
+        };
+        if !matches!(
+            after,
+            UpdateStatus::Checking | UpdateStatus::Downloading { .. }
+        ) {
+            self.update_asked_by_hand = false;
+        }
+        if let Some(text) = text {
+            self.toast.show(text, now);
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_update_for_test(&mut self, service: crate::app::update::UpdateService) {
+        self.update = service;
     }
 
     /// 아직 끝나지 않은 전송 건수 — 대기·진행을 함께 센다
@@ -34,7 +123,7 @@ impl ExplorerApp {
     }
 
     /// 타이틀바에 넘길 배지 상태 — 상태 기계를 화면 값 둘로 옮긴다
-    pub(super) fn update_badge(&self) -> titlebar::UpdateBadge {
+    pub fn update_badge(&self) -> titlebar::UpdateBadge {
         use crate::app::update::UpdateStatus;
         let enabled = self.update.enabled();
         match self.update.status() {

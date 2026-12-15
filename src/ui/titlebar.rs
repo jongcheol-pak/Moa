@@ -49,9 +49,18 @@ pub struct UpdateBadge {
 ///
 /// **확인 중(`Checking`)은 막지 않는다** — 대개 1초 안에 끝나 그 사이 비활성으로
 /// 깜빡이면 오히려 눈에 거슬리고, 사람이 그 구간을 노려 누르기도 어렵다
-#[allow(dead_code)]
-fn update_menu_enabled(badge: UpdateBadge) -> bool {
+pub fn update_menu_enabled(badge: UpdateBadge) -> bool {
     badge.update_enabled && !badge.downloading
+}
+
+pub fn badge_label(badge: UpdateBadge) -> String {
+    if !badge.downloading {
+        return crate::i18n::update_available().to_owned();
+    }
+    match badge.percent {
+        Some(percent) => crate::i18n::dynamic::update_downloading_percent(percent),
+        None => crate::i18n::update_downloading().to_owned(),
+    }
 }
 
 #[cfg(test)]

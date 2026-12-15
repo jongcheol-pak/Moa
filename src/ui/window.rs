@@ -33,6 +33,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+mod app_dialogs;
 mod dock;
 mod remote;
 mod site_manager;
@@ -104,6 +105,8 @@ pub struct MoaWindow {
     remote: remote::RemoteUi,
     site_ui: site_manager::SiteManagerUi,
     dock_ui: dock::DockUi,
+    #[cfg(test)]
+    app_ui: app_dialogs::AppDialogsUi,
     _wake: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
@@ -167,6 +170,8 @@ impl MoaWindow {
             remote: remote::RemoteUi::default(),
             site_ui: site_manager::SiteManagerUi::default(),
             dock_ui: dock::DockUi::default(),
+            #[cfg(test)]
+            app_ui: app_dialogs::AppDialogsUi::default(),
             preview_drag: None,
             _wake: wake,
             _subscriptions: vec![bounds, quit, closed],
@@ -866,6 +871,9 @@ impl MoaWindow {
             return Some(dialog);
         }
         if let Some(dialog) = self.site_manager_dialog(window, cx) {
+            return Some(dialog);
+        }
+        if let Some(dialog) = self.app_dialog(window, cx) {
             return Some(dialog);
         }
         let name = self.app.pending_remove_name()?;
@@ -1903,10 +1911,17 @@ impl Render for MoaWindow {
             .child(crate::ui::view::titlebar::titlebar(
                 self.app.active_workspace_name().to_owned().into(),
                 collapsed,
+                self.app.update_badge(),
                 cx.listener(|this, _, _, cx| {
                     this.app.toggle_sidebar();
                     cx.notify();
                 }),
+                {
+                    let entity = cx.entity().downgrade();
+                    Rc::new(move |command, _, cx| {
+                        let _ = entity.update(cx, |this, cx| this.on_title_command(command, cx));
+                    })
+                },
             ))
             .children(shell_notice)
             .child(body)
