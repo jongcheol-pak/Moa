@@ -1026,6 +1026,18 @@ impl ExplorerApp {
         self.saver = saver;
     }
 
+    #[cfg(test)]
+    pub(crate) fn favorites_mut_for_test(&mut self) -> &mut FavoriteStore {
+        &mut self.favorites
+    }
+
+    #[cfg(test)]
+    pub(crate) fn replace_drives_for_test(&mut self, rows: Vec<crate::fs::drives::DriveRow>) {
+        self.drive_scan = None;
+        self.drive_watch = std::sync::mpsc::channel().1;
+        self.drives.replace(rows);
+    }
+
     /// 느린 프레임을 구간별로 남긴다 (`crate::perf`)
     pub fn finish_frame(&mut self) {
         self.frame_timer.mark("ui_rest");
@@ -1576,6 +1588,13 @@ impl ExplorerApp {
         // 다음 주기 확인(30초)에야 돌아온다(`DriveList::refresh` doc)
         while let Ok(rows) = self.drive_watch.try_recv() {
             self.drives.refresh(rows);
+        }
+        for view in self.views.values_mut() {
+            for panel in view.panels.values_mut() {
+                if let Some((path, reachable)) = panel.take_observed_drive() {
+                    self.drives.observe(&path, reachable);
+                }
+            }
         }
         let Some(rx) = &self.drive_scan else {
             return;

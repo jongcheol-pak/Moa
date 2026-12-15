@@ -2733,6 +2733,25 @@ fn 목록_자리는_읽는_중_자리표시_안내_목록으로_갈린다() {
 }
 
 #[test]
+fn 관측은_한_번_올리면_비워진다() {
+    let mut icons = IconCache::new();
+    let mut panel = PanelState::new(std::path::PathBuf::from(r"C:\"));
+    panel.deferred_start = None;
+    panel.pending_dir = std::path::PathBuf::from(r"Z:\");
+    panel.pending_nav = PendingNav::Push;
+    enumerated(&mut panel, EnumOutcome::Error { network: true }, &mut icons);
+    assert_eq!(
+        panel.take_observed_drive(),
+        Some((std::path::PathBuf::from(r"Z:\"), false))
+    );
+    assert_eq!(
+        panel.take_observed_drive(),
+        None,
+        "한 번 올린 관측이 남았다"
+    );
+}
+
+#[test]
 fn 숨김_항목만_흐려진다() {
     let mut icons = IconCache::new();
     let mut panel = PanelState::new(std::path::PathBuf::from(r"C:\Users"));

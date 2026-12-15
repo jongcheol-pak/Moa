@@ -13,7 +13,7 @@ use crate::ui::view::address_bar::{AddressEvent, OnAddress};
 use crate::ui::view::file_list::{ItemView, ListEvent, OnList};
 use crate::ui::view::status_bar::{OnStatus, StatusEvent, StatusLine};
 use crate::ui::view::tabs::TabRow;
-use crate::ui::view::tree::{OnTree, TREE_WIDTH, TreeEvent, TreeRow};
+use crate::ui::view::tree::{OnTree, TREE_WIDTH, TreeEvent, TreeRow, TreeRowKind};
 use crate::ui::view_mode::{Flow, GRID_SPACING, ViewMode, fit_count, span};
 use crate::ui::window_start::StartRect;
 use gpui::{
@@ -373,13 +373,21 @@ impl MoaWindow {
         let drives = self.app.drive_rows();
         let himl = self.app.icons_mut().himl();
         let mut out = Vec::new();
-        let mut paths: Vec<(PathBuf, String, usize, Option<i32>)> = Vec::new();
+        let mut paths: Vec<(PathBuf, String, usize, Option<i32>, TreeRowKind)> = Vec::new();
         for favorite in &favorites {
             let label = favorite
                 .label
                 .clone()
                 .unwrap_or_else(|| crate::ui::tree::display_name(&favorite.path));
-            paths.push((favorite.path.clone(), label, 0, None));
+            paths.push((
+                favorite.path.clone(),
+                label,
+                0,
+                None,
+                TreeRowKind::Favorite {
+                    missing: favorite.missing,
+                },
+            ));
         }
         let Some(panel) = self.app.view_mut().panel_mut(id) else {
             return out;
@@ -390,7 +398,7 @@ impl MoaWindow {
             tree: &crate::ui::tree::FolderTreeView,
             path: &std::path::Path,
             depth: usize,
-            out: &mut Vec<(PathBuf, String, usize, Option<i32>)>,
+            out: &mut Vec<(PathBuf, String, usize, Option<i32>, TreeRowKind)>,
         ) {
             if !tree.is_expanded(path) {
                 return;
@@ -404,17 +412,26 @@ impl MoaWindow {
                     crate::ui::tree::display_name(child),
                     depth,
                     None,
+                    TreeRowKind::Folder,
                 ));
                 walk(tree, child, depth + 1, out);
             }
         }
         for drive in &drives {
-            paths.push((drive.path.clone(), drive.label.clone(), 0, Some(drive.icon)));
+            paths.push((
+                drive.path.clone(),
+                drive.label.clone(),
+                0,
+                Some(drive.icon),
+                TreeRowKind::Drive {
+                    offline: drive.offline,
+                },
+            ));
             walk(tree, &drive.path, 1, &mut paths);
         }
         let looks: Vec<(bool, bool, bool)> = paths
             .iter()
-            .map(|(path, _, _, _)| {
+            .map(|(path, _, _, _, _)| {
                 let expanded = tree.is_expanded(path);
                 let expandable = tree
                     .loaded_children(path)
@@ -422,7 +439,7 @@ impl MoaWindow {
                 (expandable, expanded, tree.is_chosen(path))
             })
             .collect();
-        for ((path, label, depth, icon), (expandable, expanded, chosen)) in
+        for ((path, label, depth, icon, kind), (expandable, expanded, chosen)) in
             paths.into_iter().zip(looks)
         {
             let index = icon.unwrap_or_else(|| {
@@ -438,6 +455,7 @@ impl MoaWindow {
                 expandable,
                 expanded,
                 chosen,
+                kind,
             });
         }
         out
@@ -1333,6 +1351,202 @@ mod tests {
             cx.debug_bounds("list-hint").is_none(),
             "항목이 있는데 안내가 섰다"
         );
+    }
+
+    fn drive(path: &str, network: bool, offline: bool) -> crate::fs::drives::DriveRow {
+        crate::fs::drives::DriveRow {
+            path: PathBuf::from(path),
+            label: format!("드라이브 ({path})"),
+            icon: 0,
+            network,
+            offline,
+        }
+    }
+
+    fn tree_setup(
+        view: &Entity<MoaWindow>,
+        cx: &mut VisualTestContext,
+        favorites: &[PathBuf],
+        drives: Vec<crate::fs::drives::DriveRow>,
+    ) {
+        view.update(cx, |this, cx| {
+            *this.app.favorites_mut_for_test() =
+                crate::app::favorites::FavoriteStore::with_defaults(Vec::new(), favorites.to_vec());
+            this.app.replace_drives_for_test(drives);
+            let view = this.app.view_mut();
+            let active = view.active();
+            if let Some(panel) = view.panel_mut(active)
+                && !panel.tree_visible()
+            {
+                panel.toggle_tree();
+            }
+            cx.notify();
+        });
+        cx.run_until_parked();
+    }
+
+    fn tree_index(
+        view: &Entity<MoaWindow>,
+        cx: &mut VisualTestContext,
+        path: &std::path::Path,
+    ) -> usize {
+        view.update(cx, |this, _| {
+            let active = this.app.view_mut().active();
+            this.tree_rows(active)
+                .iter()
+                .position(|row| row.path == path)
+        })
+        .expect("트리에 그 줄이 없다")
+    }
+
+    fn leak(text: String) -> &'static str {
+        Box::leak(text.into_boxed_str())
+    }
+
+    #[gpui::test]
+    fn 즐겨찾기_목록_위에_제목이_서고_드라이브_앞에_구분선이_선다(
+        cx: &mut TestAppContext,
+    ) {
+        let tree = TempTree::new("fav-title", &[]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        tree_setup(
+            &view,
+            cx,
+            std::slice::from_ref(&tree.0),
+            vec![drive(r"C:\", false, false)],
+        );
+        let title = cx
+            .debug_bounds("tree-favorites-title")
+            .expect("제목이 없다");
+        let favorite = cx.debug_bounds("tree-row-0").expect("즐겨찾기 줄이 없다");
+        let separator = cx.debug_bounds("tree-separator").expect("구분선이 없다");
+        let first_drive = cx.debug_bounds("tree-row-1").expect("드라이브 줄이 없다");
+        assert!(
+            title.origin.y < favorite.origin.y,
+            "제목이 즐겨찾기 위에 있지 않다"
+        );
+        assert!(separator.origin.y > favorite.origin.y);
+        assert!(
+            separator.origin.y < first_drive.origin.y,
+            "구분선이 드라이브 앞에 있지 않다"
+        );
+    }
+
+    #[gpui::test]
+    fn 즐겨찾기가_없으면_제목과_구분선도_그리지_않는다(
+        cx: &mut TestAppContext,
+    ) {
+        let tree = TempTree::new("fav-none", &[]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        tree_setup(&view, cx, &[], vec![drive(r"C:\", false, false)]);
+        assert!(
+            cx.debug_bounds("tree-row-0").is_some(),
+            "드라이브 줄이 없다"
+        );
+        assert!(cx.debug_bounds("tree-favorites-title").is_none());
+        assert!(cx.debug_bounds("tree-separator").is_none());
+    }
+
+    #[gpui::test]
+    fn 즐겨찾기를_누르면_그_폴더로_옮겨가고_사라진_즐겨찾기는_옮겨가지_않는다(
+        cx: &mut TestAppContext,
+    ) {
+        let start = TempTree::new("fav-start", &["a.txt"]);
+        let target = TempTree::new("fav-target", &["b.txt"]);
+        let gone = start.0.join("없어진곳");
+        let (view, cx) = open_at(cx, &start.0, ViewMode::Details);
+        tree_setup(
+            &view,
+            cx,
+            &[gone.clone(), target.0.clone()],
+            vec![drive(r"C:\", false, false)],
+        );
+        view.update(cx, |this, cx| {
+            this.app
+                .favorites_mut_for_test()
+                .set_missing(std::slice::from_ref(&gone));
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let gone_index = tree_index(&view, cx, &gone);
+        assert!(
+            cx.debug_bounds(leak(format!("tree-missing-{gone_index}")))
+                .is_some(),
+            "사라진 즐겨찾기가 흐려지지 않았다"
+        );
+        click(cx, leak(format!("tree-row-{gone_index}")));
+        cx.run_until_parked();
+        let chose_gone = view.update(cx, |this, _| {
+            let view = this.app.view_mut();
+            let active = view.active();
+            view.panel_mut(active)
+                .is_some_and(|panel| panel.tree().is_chosen(&gone))
+        });
+        assert!(!chose_gone, "사라진 즐겨찾기를 눌렀는데 그쪽으로 옮겨갔다");
+        let target_index = tree_index(&view, cx, &target.0);
+        click(cx, leak(format!("tree-row-{target_index}")));
+        let target_text = target.0.to_string_lossy().into_owned();
+        assert!(
+            wait_until(&view, cx, |this| active_list_dir(this) == target_text),
+            "즐겨찾기를 눌렀는데 그 폴더로 옮겨가지 않았다"
+        );
+    }
+
+    #[gpui::test]
+    fn 끊긴_네트워크_드라이브_줄에만_배지가_붙는다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("badge", &[]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        tree_setup(
+            &view,
+            cx,
+            std::slice::from_ref(&tree.0),
+            vec![
+                drive(r"C:\", false, false),
+                drive(r"Q:\", true, true),
+                drive(r"R:\", true, false),
+            ],
+        );
+        let q = tree_index(&view, cx, std::path::Path::new(r"Q:\"));
+        let r = tree_index(&view, cx, std::path::Path::new(r"R:\"));
+        let c = tree_index(&view, cx, std::path::Path::new(r"C:\"));
+        let favorite = tree_index(&view, cx, &tree.0);
+        assert!(
+            cx.debug_bounds(leak(format!("tree-badge-{q}"))).is_some(),
+            "끊긴 드라이브에 배지가 없다"
+        );
+        for index in [r, c, favorite] {
+            assert!(
+                cx.debug_bounds(leak(format!("tree-badge-{index}")))
+                    .is_none(),
+                "{index} 번 줄에 배지가 붙었다"
+            );
+        }
+    }
+
+    #[gpui::test]
+    fn 열어_본_드라이브의_닿음이_트리_배지로_반영된다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("observe", &[]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        tree_setup(&view, cx, &[], vec![drive(r"Q:\", true, false)]);
+        let q = tree_index(&view, cx, std::path::Path::new(r"Q:\"));
+        assert!(cx.debug_bounds(leak(format!("tree-badge-{q}"))).is_none());
+        let repaint = view.read_with(cx, |this, _| this.repaint.clone());
+        view.update(cx, |this, _| {
+            let view = this.app.view_mut();
+            let active = view.active();
+            if let Some(panel) = view.panel_mut(active) {
+                panel.navigate_to(PathBuf::from(r"Q:\없는폴더"), &repaint);
+            }
+        });
+        assert!(
+            wait_until(&view, cx, |this| this
+                .app
+                .drive_rows()
+                .iter()
+                .any(|row| row.offline)),
+            "열지 못한 드라이브가 끊김으로 반영되지 않았다"
+        );
+        assert!(cx.debug_bounds(leak(format!("tree-badge-{q}"))).is_some());
     }
 
     struct SkeletonProbe;

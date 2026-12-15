@@ -2462,6 +2462,10 @@ impl PanelState {
         }
     }
 
+    pub(crate) fn take_observed_drive(&mut self) -> Option<(PathBuf, bool)> {
+        self.observed_drive.take()
+    }
+
     pub(crate) fn list_area(&self) -> ListArea {
         if self.shows_loading_placeholder() {
             ListArea::Loading
