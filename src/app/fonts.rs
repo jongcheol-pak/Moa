@@ -11,8 +11,6 @@ use windows::Win32::Graphics::Gdi::{
 /// `LOGFONTW.lfFaceName`의 칸 수 — Win32가 정한 상한(널 종단 포함 32)
 const FACE_NAME_LEN: usize = 32;
 
-/// 한글 문자셋을 가진 글꼴 이름을 가나다순으로 — 한글 글리프가 없는 글꼴(`Wingdings` 등)을
-/// 고르면 파일명과 화면 문구가 통째로 두부(□)가 된다 (사용자 결정)
 pub fn hangul_face_names() -> Vec<String> {
     let mut names = enumerate_hangul_faces();
     names.sort();

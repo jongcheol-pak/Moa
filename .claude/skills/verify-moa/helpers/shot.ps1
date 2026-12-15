@@ -1,7 +1,5 @@
 ﻿# 검증 중인 MOA 창의 스크린샷을 증거 폴더에 이름 붙여 남긴다.
 #
-# 사용: pwsh -File shot.ps1 -RunDir <실행 폴더> -Name <증거 이름>
-# 결과: evidence\<Name>.png 와 evidence\<Name>.json(창 위치·크기).
 # 마지막 줄에 SHOT=<png 경로> 를 찍는다 — 다음 클릭 좌표는 이 그림의 픽셀(창 기준)로 읽는다.
 param(
     [Parameter(Mandatory)][string]$RunDir,
