@@ -1872,6 +1872,44 @@ fn 표시_설정을_바꿔도_고치던_이름은_남는다() {
 }
 
 #[test]
+fn 잘라내기_표시는_패널을_거쳐_목록에_닿는다() {
+    let (mut panel, _) = panel_with_local_rows(r"C:\테스트", vec![local_entry("a.txt", false)]);
+    let 담은것 = [std::path::PathBuf::from(r"C:\테스트\a.txt")];
+    panel.set_cut_marks(&담은것);
+    assert!(panel.list.is_cut(std::path::Path::new(r"C:\테스트\a.txt")));
+    panel.clear_cut_marks();
+    assert!(!panel.list.is_cut(std::path::Path::new(r"C:\테스트\a.txt")));
+}
+
+#[test]
+fn 잘라낸_줄은_흐리게_그린다() {
+    let (mut panel, _) = panel_with_local_rows(
+        r"C:\테스트",
+        vec![local_entry("a.txt", false), local_entry("b.txt", false)],
+    );
+    let kinds = [crate::ui::list_details::ColumnKind::Name];
+    panel.set_cut_marks(&[std::path::PathBuf::from(r"C:\테스트\a.txt")]);
+    let dimmed = |panel: &PanelState, index| {
+        panel
+            .list
+            .row_view(index, &kinds)
+            .map(|row| row.hidden)
+            .expect("줄이 있다")
+    };
+    assert!(dimmed(&panel, 1), "잘라낸 a.txt 가 흐리지 않다");
+    assert!(!dimmed(&panel, 2), "잘라내지 않은 b.txt 까지 흐리다");
+    panel.clear_cut_marks();
+    assert!(!dimmed(&panel, 1), "표시를 풀었는데 흐리다");
+}
+
+#[test]
+fn 고른_것이_없으면_파일_대상_명령은_대상을_얻지_못한다() {
+    let (mut panel, _) = panel_with_local_rows(r"C:\테스트", vec![local_entry("a.txt", false)]);
+    assert!(panel.selected_local().is_empty(), "고른 것이 없다");
+    assert!(!panel.begin_rename_selected(), "편집도 열리지 않는다");
+}
+
+#[test]
 fn 새_폴더를_만들면_경로가_올라온다() {
     use std::time::{Duration, Instant};
     let repaint = crate::ui::repaint::Repaint::noop();

@@ -1471,6 +1471,118 @@ mod tests {
         );
     }
 
+    fn rename_row(view: &Entity<MoaWindow>, cx: &mut VisualTestContext, name: &str, typed: &str) {
+        let index = index_of(view, cx, name);
+        click(cx, leak(format!("row-{index}")));
+        cx.simulate_keystrokes("f2");
+        cx.run_until_parked();
+        cx.simulate_input(typed);
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+    }
+
+    fn settle_until(
+        view: &Entity<MoaWindow>,
+        cx: &mut VisualTestContext,
+        done: impl Fn() -> bool,
+    ) -> bool {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !done() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+            view.update(cx, |_, cx| cx.notify());
+            cx.run_until_parked();
+        }
+        done()
+    }
+
+    #[gpui::test]
+    fn ctrl_z_는_방금_바꾼_이름을_되돌린다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("undo-rename", &["a.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        rename_row(&view, cx, "a.txt", "바뀐");
+        let renamed = tree.0.join("바뀐.txt");
+        assert!(
+            settle_until(&view, cx, || renamed.exists()),
+            "이름이 먼저 바뀌어야 한다"
+        );
+        let original = tree.0.join("a.txt");
+        assert!(
+            wait_until(&view, cx, |this| {
+                let depth = this.app.undo_depth();
+                let view = this.app.view_mut();
+                let active = view.active();
+                depth == 1
+                    && view
+                        .panel(active)
+                        .is_some_and(|panel| panel.list().len() == 2)
+            }),
+            "이름 바꾸기 결과가 되돌리기 기록에 담기지 않았다"
+        );
+        click(cx, "row-1");
+        cx.simulate_keystrokes("ctrl-z");
+        cx.run_until_parked();
+        assert!(
+            settle_until(&view, cx, || original.exists() && !renamed.exists()),
+            "Ctrl+Z 가 이름 바꾸기를 되돌리지 않았다"
+        );
+    }
+
+    #[gpui::test]
+    #[ignore = "MOA_TEST_RECYCLE=1 일 때만 — 사용자 휴지통에 쌓인다"]
+    fn delete_는_고른_파일을_휴지통으로_보낸다(cx: &mut TestAppContext) {
+        if std::env::var("MOA_TEST_RECYCLE").as_deref() != Ok("1") {
+            panic!("MOA_TEST_RECYCLE=1 로 돌린다");
+        }
+        let tree = TempTree::new("recycle", &["a.txt", "b.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let a = index_of(&view, cx, "a.txt");
+        click(cx, leak(format!("row-{a}")));
+        cx.simulate_keystrokes("delete");
+        cx.run_until_parked();
+        let gone = tree.0.join("a.txt");
+        assert!(
+            settle_until(&view, cx, || !gone.exists()),
+            "Delete 가 지우지 않았다"
+        );
+        assert!(tree.0.join("b.txt").exists(), "고르지 않은 것까지 지웠다");
+    }
+
+    #[gpui::test]
+    #[ignore = "MOA_TEST_CLIPBOARD=1 일 때만 — 이 PC 의 클립보드를 덮는다"]
+    fn ctrl_c_와_ctrl_v_가_다른_폴더로_복사한다(cx: &mut TestAppContext) {
+        if std::env::var("MOA_TEST_CLIPBOARD").as_deref() != Ok("1") {
+            panic!("MOA_TEST_CLIPBOARD=1 로 돌린다");
+        }
+        // SAFETY: 이 시험 스레드에서 OLE 를 연다 — 실제 앱은 GPUI 플랫폼이 UI 스레드에서 연다
+        let ole = unsafe { windows::Win32::System::Ole::OleInitialize(None) };
+        assert!(ole.is_ok(), "시험 스레드에서 OLE 를 열지 못했다: {ole:?}");
+        let tree = TempTree::new("clip-copy", &["a.txt"]);
+        std::fs::create_dir_all(tree.0.join("안")).expect("시험 폴더");
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let a = index_of(&view, cx, "a.txt");
+        click(cx, leak(format!("row-{a}")));
+        cx.simulate_keystrokes("ctrl-c");
+        cx.run_until_parked();
+        let repaint = view.read_with(cx, |this, _| this.repaint.clone());
+        view.update(cx, |this, _| {
+            let active = this.app.view_mut().active();
+            if let Some(panel) = this.app.view_mut().panel_mut(active) {
+                panel.navigate_to(tree.0.join("안"), &repaint);
+            }
+        });
+        let inner = tree.0.join("안").to_string_lossy().into_owned();
+        assert!(wait_until(&view, cx, |this| active_list_dir(this) == inner));
+        click(cx, "list-area-0");
+        cx.simulate_keystrokes("ctrl-v");
+        cx.run_until_parked();
+        let pasted = tree.0.join("안").join("a.txt");
+        assert!(
+            settle_until(&view, cx, || pasted.exists()),
+            "Ctrl+V 가 붙여넣지 않았다"
+        );
+        assert!(tree.0.join("a.txt").exists(), "복사인데 원본이 사라졌다");
+    }
+
     #[gpui::test]
     fn esc_는_이름을_바꾸지_않는다(cx: &mut TestAppContext) {
         let tree = TempTree::new("rename-esc", &["a.txt"]);

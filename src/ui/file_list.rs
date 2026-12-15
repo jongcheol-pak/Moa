@@ -843,10 +843,11 @@ impl FileListView {
         let (cells, is_dir, hidden) = match &self.model {
             ListModel::Local(rows) | ListModel::Zip(rows) => {
                 let row = rows.get(index)?;
+                let cut = !self.cut_marks.is_empty() && self.is_cut(&row.path_in(&self.dir));
                 (
                     cells(row, kinds, type_name, self.show_extensions),
                     row.is_dir(),
-                    row.is_hidden(),
+                    row.is_hidden() || cut,
                 )
             }
             ListModel::Remote(rows) => {

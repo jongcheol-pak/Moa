@@ -13,13 +13,11 @@ use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_V};
 use windows::Win32::UI::Shell::{
     DefSubclassProc, SHELLEXECUTEINFOW, SetWindowSubclass, ShellExecuteExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    HTCAPTION, HTTOP, SW_HIDE, SW_SHOW, SW_SHOWNORMAL, ShowWindow, WM_APPCOMMAND, WM_KEYDOWN,
-    WM_NCHITTEST,
+    HTCAPTION, HTTOP, SW_HIDE, SW_SHOW, SW_SHOWNORMAL, ShowWindow, WM_APPCOMMAND, WM_NCHITTEST,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -134,16 +132,6 @@ pub enum AppNav {
 thread_local! {
     /// 마우스 옆 버튼(뒤로·앞으로)이 눌렸다 — 다음 프레임이 거둬 간다.
     static NAV_PRESSED: std::cell::Cell<Option<AppNav>> = const { std::cell::Cell::new(None) };
-
-    /// `Ctrl+V`가 눌렸다 — 다음 프레임이 거둬 간다 (FR-12).
-    ///
-    /// UI 스레드 전용이라 `thread_local`로 충분하다 — 창 프로시저도 그 스레드에서 돈다
-    static PASTE_PRESSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-/// `Ctrl+V`가 눌렸는지 거두고 표시를 내린다 — 프레임마다 한 번 부른다
-pub fn take_paste_pressed() -> bool {
-    PASTE_PRESSED.replace(false)
 }
 
 /// 마우스 옆 버튼이 눌렸는지 거두고 표시를 내린다 — 프레임마다 한 번 부른다
@@ -217,13 +205,6 @@ unsafe extern "system" fn shell_menu_proc(
             wake();
         }
         return LRESULT(1);
-    }
-    if msg == WM_KEYDOWN && wparam.0 as u16 == VK_V.0 {
-        // 안전성: `GetKeyState`는 이 스레드의 키보드 상태를 읽기만 한다
-        let ctrl = unsafe { GetKeyState(VK_CONTROL.0 as i32) } < 0;
-        if ctrl {
-            PASTE_PRESSED.set(true);
-        }
     }
     // SAFETY: 받은 메시지를 그대로 원래 창 프로시저에 넘긴다
     unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }

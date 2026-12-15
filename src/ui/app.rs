@@ -663,6 +663,7 @@ pub struct ExplorerApp {
     /// 상태 줄에 잠깐 띄울 사유와 그 만료 시각 — 원격 파일 작업의 실패(FR-39)와
     /// 로컬 복사의 실패·취소(FR-60)가 같은 자리를 쓴다
     notice: Option<(String, f64)>,
+    now: f64,
     /// 지금 펼치고 있는 로컬 폴더 수 (T22 Edge Case) — 상태 줄이 이것을 알린다.
     /// 펼치기는 별도 스레드에서 돌아 화면이 멈추지는 않지만, 아무 표시가 없으면
     /// 사용자는 아무 일도 안 일어난 줄 안다 (F-7 리뷰 M1)
@@ -823,6 +824,7 @@ impl ExplorerApp {
             remote_ops: RemoteOps::default(),
             relist: RelistPending::default(),
             notice: None,
+            now: 0.0,
             expanding: 0,
             tree_cache: TreeCache::new(),
             pending_tree_lists: HashMap::new(),
@@ -907,6 +909,7 @@ impl ExplorerApp {
 
     /// 프레임마다 그리기 전에 돈다 — 워커 결과를 거두고 저장·재조회 주기를 민다
     pub fn logic(&mut self, now: f64, repaint: &crate::ui::repaint::Repaint) {
+        self.now = now;
         self.queue.set_wall_now(system_time_now());
         self.runner
             .set_retry_limit(crate::app::settings::transfer_retry_count(
@@ -1031,6 +1034,11 @@ impl ExplorerApp {
         self.drive_scan = None;
         self.drive_watch = std::sync::mpsc::channel().1;
         self.drives.replace(rows);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn undo_depth(&self) -> usize {
+        self.undo_log.len()
     }
 
     pub(crate) fn notify(&mut self, text: String, now: f64) {
@@ -1191,6 +1199,23 @@ impl ExplorerApp {
                 }
                 if let Some(panel) = self.command_panel_mut(target) {
                     panel.begin_rename_selected();
+                }
+            }
+            Command::Delete { permanent } => {
+                if self.route_to_remote(command, target) {
+                    return;
+                }
+                self.delete_selected(target, permanent);
+            }
+            Command::ClipboardCopy => self.clipboard_put(target, false),
+            Command::ClipboardCut => self.clipboard_put(target, true),
+            Command::ClipboardPaste => self.clipboard_paste(target),
+            Command::Undo => {
+                if !self
+                    .command_panel_mut(target)
+                    .is_some_and(|panel| panel.is_zip())
+                {
+                    self.undo_last(self.now);
                 }
             }
             Command::NewTab
@@ -1843,7 +1868,6 @@ impl ExplorerApp {
     ///
     /// 고른 것이 없으면 아무 일도 하지 않는다 — `Delete`를 헛눌렀을 때 대화만 뜨는 것보다
     /// 조용한 편이 낫다. 원격 탭은 여기 오지 않는다(`selected_local`이 빈 목록을 준다)
-    #[allow(dead_code)]
     fn delete_selected(&mut self, target: Option<PanelId>, permanent: bool) {
         let owner = self.owner_hwnd();
         let Some(panel) = self.command_panel_mut(target) else {
@@ -1867,7 +1891,6 @@ impl ExplorerApp {
     ///
     /// 담긴 뒤에만 화면의 잘라내기 표시를 손댄다 — 담기지 못했으면 클립보드에는 종전 것이
     /// 그대로 남아 있어, 표시를 바꾸면 화면과 클립보드가 어긋난다
-    #[allow(dead_code)]
     fn clipboard_put(&mut self, target: Option<PanelId>, cut: bool) {
         let Some(panel) = self.command_panel_mut(target) else {
             return;
@@ -1897,7 +1920,6 @@ impl ExplorerApp {
     ///
     /// 옮기기가 걸렸으면 잘라내기 표시를 푼다 — 셸이 실제로 옮기기를 마치기 전이지만,
     /// 그 결과를 기다려 푸는 것은 워커가 돌아올 때까지 화면이 거짓을 보이게 한다
-    #[allow(dead_code)]
     fn clipboard_paste(&mut self, target: Option<PanelId>) {
         let files = crate::fs::clipboard::take();
         // **읽은 값으로 화면의 잘라내기 표시부터 맞춘다** (FR-64 세 번째 해제 조건).
@@ -1958,7 +1980,6 @@ impl ExplorerApp {
     ///
     /// 표시를 연 패널에만 두지 않는 이유: 한쪽에서 잘라내 다른 쪽에 붙여넣는 것이 보통이라,
     /// 같은 폴더를 보고 있는 옆 패널에서 그 항목만 멀쩡해 보이면 어느 쪽이 맞는지 알 수 없다
-    #[allow(dead_code)]
     fn set_cut_marks(&mut self, paths: &[std::path::PathBuf]) {
         let view = self.ensure_active_view();
         for panel in view.panels.values_mut() {
@@ -1967,7 +1988,6 @@ impl ExplorerApp {
     }
 
     /// 잘라내기 표시를 모두 푼다 — 다른 것이 클립보드에 담겼을 때 (FR-64)
-    #[allow(dead_code)]
     fn clear_cut_marks(&mut self) {
         let view = self.ensure_active_view();
         for panel in view.panels.values_mut() {
@@ -2067,7 +2087,6 @@ impl ExplorerApp {
     }
 
     /// 마지막 기록을 되돌린다 (FR-74) — 돌고 있는 되돌리기가 있으면 무시한다(plan D5)
-    #[allow(dead_code)]
     fn undo_last(&mut self, now: f64) {
         if self.undo_running {
             return;

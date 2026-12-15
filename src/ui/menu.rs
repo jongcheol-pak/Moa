@@ -257,7 +257,7 @@ fn targets_file_list(command: Command) -> bool {
 ///
 /// **이 표가 유일한 대응이며 사용자가 바꿀 길을 두지 않는다** — 키 매핑 설정 화면도,
 /// 그것을 담을 설정 항목도 만들지 않았다(요청에 없다 — plan T10 Design ④)
-fn shortcut_table() -> [(crate::ui::geom::Modifiers, crate::ui::geom::Key, Command); 25] {
+fn shortcut_table() -> [(crate::ui::geom::Modifiers, crate::ui::geom::Key, Command); 28] {
     let ctrl_shift = crate::ui::geom::Modifiers::CTRL | crate::ui::geom::Modifiers::SHIFT;
     let ctrl_alt = crate::ui::geom::Modifiers::CTRL | crate::ui::geom::Modifiers::ALT;
     [
@@ -394,6 +394,21 @@ fn shortcut_table() -> [(crate::ui::geom::Modifiers, crate::ui::geom::Key, Comma
             crate::ui::geom::Modifiers::NONE,
             crate::ui::geom::Key::Delete,
             Command::Delete { permanent: false },
+        ),
+        (
+            crate::ui::geom::Modifiers::CTRL,
+            crate::ui::geom::Key::C,
+            Command::ClipboardCopy,
+        ),
+        (
+            crate::ui::geom::Modifiers::CTRL,
+            crate::ui::geom::Key::X,
+            Command::ClipboardCut,
+        ),
+        (
+            crate::ui::geom::Modifiers::CTRL,
+            crate::ui::geom::Key::V,
+            Command::ClipboardPaste,
         ),
     ]
 }
@@ -689,15 +704,11 @@ mod tests {
                 },
                 Command::Rename,
                 Command::Delete { permanent: false },
+                Command::ClipboardCopy,
+                Command::ClipboardCut,
+                Command::ClipboardPaste,
             ]
         );
-        for command in [
-            Command::ClipboardCopy,
-            Command::ClipboardCut,
-            Command::ClipboardPaste,
-        ] {
-            assert!(targets_file_list(command), "{command:?}");
-        }
         // 새 폴더는 **고른 것이 아니라 보고 있는 폴더**가 대상이라 여기 없다
         assert!(!targets_file_list(Command::NewFolder));
     }
@@ -753,12 +764,46 @@ mod tests {
             ),
             Some(Command::Delete { permanent: true })
         );
-        for key in [
-            crate::ui::geom::Key::C,
-            crate::ui::geom::Key::X,
-            crate::ui::geom::Key::V,
-        ] {
-            assert_eq!(찾기(ctrl, key), None, "{key:?}는 표에 있으면 안 된다");
+        assert_eq!(
+            찾기(ctrl, crate::ui::geom::Key::C),
+            Some(Command::ClipboardCopy)
+        );
+        assert_eq!(
+            찾기(ctrl, crate::ui::geom::Key::X),
+            Some(Command::ClipboardCut)
+        );
+        assert_eq!(
+            찾기(ctrl, crate::ui::geom::Key::V),
+            Some(Command::ClipboardPaste)
+        );
+    }
+
+    #[test]
+    fn 클립보드_키는_표의_명령이다() {
+        use crate::ui::geom::{Key, Modifiers};
+        let 누름 = |key| shortcut_command(Modifiers::CTRL, key, KeyOwner::FileList);
+        assert_eq!(누름(Key::C), Some(Command::ClipboardCopy));
+        assert_eq!(누름(Key::X), Some(Command::ClipboardCut));
+        assert_eq!(누름(Key::V), Some(Command::ClipboardPaste));
+        assert_eq!(
+            shortcut_command(Modifiers::CTRL, Key::V, KeyOwner::Sidebar),
+            None,
+            "사이드바가 키를 쥐면 붙여넣지 않는다"
+        );
+    }
+
+    #[test]
+    fn ctrl_없는_c_는_명령이_아니다() {
+        use crate::ui::geom::{Key, Modifiers};
+        for key in [Key::C, Key::X, Key::V] {
+            assert_eq!(
+                shortcut_command(Modifiers::NONE, key, KeyOwner::FileList),
+                None
+            );
+            assert_eq!(
+                shortcut_command(Modifiers::CTRL | Modifiers::SHIFT, key, KeyOwner::FileList),
+                None
+            );
         }
     }
 
