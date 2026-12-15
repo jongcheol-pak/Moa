@@ -28,9 +28,7 @@ pub mod palette;
 pub mod panel;
 pub mod preview;
 pub mod queue_panel;
-#[allow(dead_code)]
 pub mod remote_menu;
-#[allow(dead_code)]
 pub mod remote_states;
 pub mod repaint;
 pub mod session;

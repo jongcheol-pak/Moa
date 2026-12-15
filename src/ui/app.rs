@@ -50,10 +50,8 @@ mod compare;
 mod dock;
 #[cfg(any(test, debug_assertions))]
 mod fake_remote;
-#[allow(dead_code)]
 mod remote;
 pub(crate) mod shell_menu;
-#[allow(dead_code)]
 mod transfer_conflict;
 #[allow(dead_code)]
 mod update;
@@ -384,7 +382,6 @@ impl WorkspaceView {
     }
 
     /// 지금의 전송 대상 — 사라진 탭을 가리키고 있으면 먼저 되돌린다 (FR-54)
-    #[allow(dead_code)]
     fn transfer_targets(&mut self) -> TransferTargets {
         self.last_local_tab = self.resolve_target(self.last_local_tab, false);
         self.last_remote_tab = self.resolve_target(self.last_remote_tab, true);
@@ -400,7 +397,6 @@ impl WorkspaceView {
     ///
     /// 폴백이 활성 탭만 보는 이유: 아무 배경 탭이나 집으면 화면에서 아이콘을 찾기 어렵고,
     /// 올리기 원본도 활성 탭의 선택에서만 나온다
-    #[allow(dead_code)]
     fn resolve_target(&self, current: Option<TabId>, remote: bool) -> Option<TabId> {
         // 그 탭이 아직 그 종류인가 — 받기 대상 탭이 zip 에 들어가면 로컬 폴더가 없다 (FR-78)
         let still_fits = |source: &TabSource| {
@@ -531,7 +527,6 @@ fn upload_target_of(source: &TabSource, sites: &SiteStore) -> Option<UploadTarge
 /// 적는다 — 경로 전체를 적으면 깊은 곳에서 줄이 길어져 어느 서버인지가 묻힌다.
 ///
 /// 클립보드·전송에 쓰이는 값이 아니라 **보여 주는 글자**라 여기서 만든다
-#[allow(dead_code)]
 pub(super) fn upload_menu_label(site_name: &str, path: &RemotePath) -> String {
     match path.file_name() {
         Some(folder) => format!("{site_name} › {folder}"),

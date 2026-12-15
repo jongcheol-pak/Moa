@@ -1350,6 +1350,29 @@ mod tests {
     }
 
     #[gpui::test]
+    fn 취소한_대화는_그_자리에서_닫힌다(cx: &mut TestAppContext) {
+        let local = Scratch::new("cancel", &[]);
+        let (view, cx) = open(cx);
+        let (_, right) = connect_beside_local(&view, cx, &local.0);
+        let at = row_center(&view, cx, right, "data.bin");
+        open_menu_on(cx, &view, at);
+        click(cx, "remote-menu-newfolder");
+        assert!(
+            cx.debug_bounds("remote-name").is_some(),
+            "이름 대화가 뜨지 않았다"
+        );
+        click(cx, "remote-name-button-1");
+        assert!(
+            cx.debug_bounds("remote-name").is_none(),
+            "취소했는데 대화가 남았다"
+        );
+        assert!(
+            view.read_with(cx, |this, _| this.app.remote_dialog_view().is_none()),
+            "취소한 대화가 상태에 남았다"
+        );
+    }
+
+    #[gpui::test]
     fn 삭제는_확인한_뒤에만_서버에서_지운다(cx: &mut TestAppContext) {
         let local = Scratch::new("delete", &[]);
         let (view, cx) = open(cx);
@@ -1506,6 +1529,68 @@ mod tests {
         assert_eq!(
             worker.join().ok(),
             Some(crate::remote::hostkey::HostKeyDecision::Reject)
+        );
+    }
+
+    #[gpui::test]
+    fn 원격_폴더를_열면_그_폴더의_목록을_청한다(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        connect(&view, cx);
+        let panel = active_panel(&view, cx);
+        assert!(wait_until(&view, cx, |this| {
+            this.app
+                .view_mut()
+                .panel(panel)
+                .is_some_and(|panel| panel.list().len() >= 5)
+        }));
+        let lists = |view: &Entity<MoaWindow>, cx: &mut VisualTestContext| {
+            view.read_with(cx, |this, _| {
+                this.app.fake_server().map_or(0, |server| {
+                    server.calls().iter().filter(|c| *c == "list").count()
+                })
+            })
+        };
+        let before = lists(&view, cx);
+        let at = row_center(&view, cx, panel, "docs");
+        for click_count in [1, 2] {
+            cx.simulate_event(gpui::MouseDownEvent {
+                button: MouseButton::Left,
+                position: at,
+                modifiers: Modifiers::none(),
+                click_count,
+                first_mouse: false,
+            });
+            cx.simulate_event(gpui::MouseUpEvent {
+                button: MouseButton::Left,
+                position: at,
+                modifiers: Modifiers::none(),
+                click_count,
+            });
+        }
+        cx.run_until_parked();
+        assert!(
+            wait_until(&view, cx, |this| {
+                this.app.fake_server().is_some_and(|server| {
+                    server.calls().iter().filter(|c| *c == "list").count() > before
+                })
+            }),
+            "원격 폴더를 열었는데 목록을 청하지 않았다"
+        );
+        assert!(lists(&view, cx) > before);
+    }
+
+    #[gpui::test]
+    fn 주소창에_적은_원격_주소로_사이트를_연다(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        let site = add_site(&view, cx, "배포 서버");
+        click(cx, "address-input-0");
+        cx.simulate_keystrokes("ctrl-a");
+        cx.simulate_input("ftp://fake.invalid/docs");
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert!(
+            connected_to(&view, cx, site),
+            "주소창의 원격 주소로 열지 않았다"
         );
     }
 

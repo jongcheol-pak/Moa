@@ -8,24 +8,6 @@
 use crate::remote::types::RemotePath;
 use crate::ui::tabs::TransferTargets;
 
-/// 메뉴 폭 — 일반 메뉴와 같은 값 (`FileExplorer-FTP.dc.html:355` 계열)
-const MENU_WIDTH: f32 = 180.0;
-
-/// 확인 대화 제목 글꼴 크기
-const TITLE_FONT_PX: f32 = 16.0;
-
-/// 이름·권한 대화의 본문 폭 — 한 줄짜리 입력과 체크박스 세 줄이 드는 너비
-const INPUT_BODY_WIDTH: f32 = 360.0;
-
-/// 권한 대화의 8진 세 자리 입력칸 폭
-const OCTAL_FIELD_WIDTH: f32 = 80.0;
-
-/// 목록을 보이는 확인 대화의 본문 폭 — 경로가 길어 입력 대화보다 넓다
-const LIST_BODY_WIDTH: f32 = 420.0;
-
-/// 목록 미리보기에 보일 항목 수 — 그보다 많으면 말줄임표 한 줄로 줄인다
-const PREVIEW_LIMIT: usize = 5;
-
 /// 메뉴가 다룰 원격 항목 하나.
 ///
 /// 폴더 여부와 크기까지 함께 든다 — `받기`가 폴더를 만나면 그 아래를 훑어야 하고(FR-38),
@@ -200,10 +182,6 @@ pub fn join_paths(paths: &[RemotePath]) -> String {
         .collect::<Vec<_>>()
         .join("\r\n")
 }
-
-/// 구분선 한 줄이 차지하는 높이 — egui `Separator`의 기본 `spacing`이다
-/// (`ui::shell_context_menu`의 같은 값과 근거가 같다)
-const SEPARATOR_HEIGHT: f32 = 6.0;
 
 /// 원격 이름으로 쓸 수 있는가 (plan Edge Case).
 ///

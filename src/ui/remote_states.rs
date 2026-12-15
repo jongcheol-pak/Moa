@@ -16,22 +16,6 @@ use crate::remote::sites::SiteStore;
 use crate::remote::types::{FailureKind, Protocol, SiteId};
 
 // ── 시각 토큰 (plan `## 시각 요소 분해` 1:1, 96DPI 기준 고정 px) ──
-/// 호스트 키 확인 대화의 본문 폭 — SHA256 지문 한 줄이 접히지 않는 너비
-const HOSTKEY_BODY_WIDTH: f32 = 460.0;
-/// 호스트 키 확인 대화의 제목 글꼴 크기 — 다른 확인 대화와 같은 값
-const HOSTKEY_TITLE_FONT_PX: f32 = 16.0;
-
-/// 배지 높이 (README §4)
-const BADGE_HEIGHT: f32 = 15.0;
-/// 배지 좌우 여백
-const BADGE_PAD_X: f32 = 5.0;
-/// 배지 글자 크기
-const BADGE_TEXT_PX: f32 = 11.0;
-/// 배지와 그 앞 이름 사이 간격
-const BADGE_GAP: f32 = 4.0;
-/// 배지 안 상태 점 지름
-const BADGE_DOT: f32 = 5.0;
-
 /// 연결 중 자리 표시 막대 수 (README §4)
 pub(crate) const SKELETON_BARS: usize = 8;
 /// 막대 하나의 높이
@@ -41,25 +25,6 @@ pub(crate) const SKELETON_GAP: f32 = 6.0;
 /// 막대 묶음 위 여백
 pub(crate) const SKELETON_TOP: f32 = 14.0;
 pub(crate) const SKELETON_FILL: u32 = 0x26_26_26;
-
-/// 실패 화면의 아이콘 원 지름 (HTML:245)
-const FAIL_ICON_SIZE: f32 = 34.0;
-/// 실패 화면 요소 사이 간격
-const FAIL_GAP: f32 = 14.0;
-/// 실패 화면 좌우 여백
-const FAIL_PAD_X: f32 = 28.0;
-/// 실패 화면 버튼 높이·좌우 여백 (HTML:249)
-const FAIL_BUTTON_HEIGHT: f32 = 28.0;
-const FAIL_BUTTON_PAD_X: f32 = 16.0;
-/// 사유 문구가 길 때 보일 최대 줄 수 — 그보다 길면 말줄임한다
-const FAIL_REASON_MAX_ROWS: usize = 3;
-
-/// `서버 로그 보기` 글자 크기 — 버튼보다 한 단계 작다
-const VIEW_LOG_FONT_PX: f32 = 12.0;
-
-/// 연결 중 취소 버튼 높이·좌우 여백 (HTML:228)
-const CANCEL_BUTTON_HEIGHT: f32 = 22.0;
-const CANCEL_PAD_X: f32 = 10.0;
 
 /// 미연결 원격 패널의 항목 수 표기 (인벤토리 #95)
 pub const UNKNOWN_COUNT: &str = "—";

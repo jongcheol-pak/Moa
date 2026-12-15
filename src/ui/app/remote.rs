@@ -35,7 +35,7 @@ use crate::remote::url::RemoteUrl;
 use crate::ui::list_common::{DragItem, DropOutcome, DropTarget};
 use crate::ui::menu::Command;
 use crate::ui::panel::{PanelState, RemoteAction};
-use crate::ui::remote_menu::{self, DialogOutcome, Permissions, RemoteMenuAction, RemoteTarget};
+use crate::ui::remote_menu::{self, Permissions, RemoteMenuAction, RemoteTarget};
 use crate::ui::site_manager::{
     FileRequest, SiteField, SiteManagerEvent, SiteManagerOutcome, SiteManagerView,
 };
@@ -661,6 +661,23 @@ impl ExplorerApp {
         if !quiet {
             self.notice = Some((text, now + NOTICE_SECS));
         }
+    }
+
+    pub(crate) fn pump_panel_requests(&mut self, area: LayoutRect) {
+        let urls: Vec<(PanelId, RemoteUrl)> = self
+            .views
+            .get_mut(&self.workspaces.active().id)
+            .map(|view| {
+                view.panels
+                    .iter_mut()
+                    .filter_map(|(id, panel)| panel.take_remote_url().map(|url| (*id, url)))
+                    .collect()
+            })
+            .unwrap_or_default();
+        for (target, url) in urls {
+            self.open_remote_url(target, url, area);
+        }
+        self.list_moved_panels();
     }
 
     /// 원격 위치가 바뀐 패널들이 새 위치의 목록을 청한다 (T24 Acceptance ⑤).
@@ -1449,27 +1466,6 @@ pub(super) fn op_outcome(op: OpKind, result: Result<(), RemoteError>) -> OpOutco
     }
 }
 
-/// 대화의 결론을 상태에 반영한다 (FR-39).
-///
-/// 확인이면 그 값을 내주고 대화를 닫는다. **취소도 똑같이 닫는다** — 이 한 줄이 빠져서
-/// 취소 단추가 아무 일도 하지 않았다(spec 리뷰 M1). 아직 고르지 않았으면 그대로 둔다
-pub(super) fn settle_dialog<T>(
-    outcome: DialogOutcome<T>,
-    dialog: &mut Option<RemoteDialog>,
-) -> Option<T> {
-    match outcome {
-        DialogOutcome::Pending => None,
-        DialogOutcome::Confirmed(value) => {
-            *dialog = None;
-            Some(value)
-        }
-        DialogOutcome::Cancelled => {
-            *dialog = None;
-            None
-        }
-    }
-}
-
 /// 확인을 마친 삭제가 보낼 명령 (FR-39).
 ///
 /// **이 함수를 부르는 곳은 확인 대화가 `Some`을 돌려준 자리 하나뿐이다** — 메뉴에서 곧바로
@@ -1968,30 +1964,5 @@ mod tests {
             op_outcome(OpKind::Remove, Err(refused)),
             OpOutcome::Notice(_)
         ));
-    }
-
-    #[test]
-    fn 취소한_대화는_그_자리에서_닫힌다() {
-        // spec 리뷰 M1의 회귀 방지선 — 취소를 "아직 안 골랐다"와 같이 다루면 다음 프레임에
-        // 같은 대화가 다시 떠 빠져나올 수 없다
-        let mut dialog = Some(RemoteDialog::Rename);
-        assert_eq!(
-            settle_dialog(DialogOutcome::<String>::Pending, &mut dialog),
-            None
-        );
-        assert_eq!(dialog, Some(RemoteDialog::Rename), "고르기 전에 닫혔다");
-
-        assert_eq!(
-            settle_dialog(DialogOutcome::<String>::Cancelled, &mut dialog),
-            None
-        );
-        assert_eq!(dialog, None, "취소했는데 대화가 남았다");
-
-        let mut dialog = Some(RemoteDialog::Chmod);
-        assert_eq!(
-            settle_dialog(DialogOutcome::Confirmed(0o755), &mut dialog),
-            Some(0o755)
-        );
-        assert_eq!(dialog, None, "확인 뒤에도 대화가 남았다");
     }
 }

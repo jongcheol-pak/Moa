@@ -7,7 +7,8 @@
 param(
     [Parameter(Mandatory)][string]$RepoRoot,
     [switch]$Release,
-    [string]$RunId = (Get-Date -Format 'yyyyMMdd-HHmmss')
+    [string]$RunId = (Get-Date -Format 'yyyyMMdd-HHmmss'),
+    [string[]]$AppArgs = @()
 )
 . (Join-Path $PSScriptRoot 'common.ps1')
 
@@ -51,9 +52,13 @@ $exe = Join-Path $appDir 'moa.exe'
 Copy-Item $builtExe $exe
 
 Assert-NoOtherMoa
-$proc = Start-Process -FilePath $exe -WorkingDirectory $appDir -PassThru
+if ($AppArgs.Count -gt 0) {
+    $proc = Start-Process -FilePath $exe -WorkingDirectory $appDir -ArgumentList $AppArgs -PassThru
+} else {
+    $proc = Start-Process -FilePath $exe -WorkingDirectory $appDir -PassThru
+}
 $run = [ordered]@{
-    runId = $RunId; runDir = $runDir; repoRoot = $RepoRoot; profile = $profileName
+    runId = $RunId; runDir = $runDir; repoRoot = $RepoRoot; profile = $profileName; appArgs = $AppArgs
     builtExe = $builtExe; exe = $exe; pid = $proc.Id; windowId = $null
     exeSha256 = (Get-FileHash $exe -Algorithm SHA256).Hash
     workDir = $workDir; evidenceDir = $evidenceDir; startedAt = (Get-Date).ToString('o')

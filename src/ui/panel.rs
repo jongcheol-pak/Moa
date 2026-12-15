@@ -149,15 +149,6 @@ impl ListBlock {
 /// 원격 목록 메뉴에서 고른 것과 그때의 대상들 (FR-39)
 pub type RemoteMenuPick = (RemoteMenuAction, Vec<RemoteTarget>);
 
-/// `show_content`가 한 프레임에서 거둔 것들 — 목록 조작·단계 화면의 조치·놓기·원격 메뉴
-#[allow(dead_code)]
-type ContentOutcome = (
-    FileListAction,
-    Option<RemoteAction>,
-    Option<DropOutcome>,
-    Option<RemoteMenuPick>,
-);
-
 /// 목록에서 확정된 이름 바꾸기 한 건 (FR-64).
 ///
 /// 경로와 새 이름만 담는다 — 어느 행이었는지는 여기서 쓸모가 없다(거는 쪽은 경로만 안다)
@@ -244,7 +235,6 @@ pub struct AddressView {
 }
 
 /// 패널 하나의 탐색 상태
-#[allow(dead_code)]
 pub struct PanelState {
     /// 탭 목록 — 탭마다 커밋된 경로와 독립 히스토리를 갖는다 (FR-3)
     tabs: TabsModel,
@@ -343,8 +333,6 @@ pub struct PanelState {
     /// **패널마다 따로 센다** — 전역 유일하지 않으므로 어느 패널의 답인지는 이 번호가
     /// 아니라 `ListSource::Panel`의 워크스페이스·패널 식별자가 가린다
     remote_seq: u64,
-    /// 끄는 동안 커서를 따라오는 그림의 대상 — 이 패널에서 시작한 끌기의 **첫 항목** (FR-38).
-    drag_preview: Option<crate::ui::list_common::DragItem>,
     /// 하위 폴더 이름 검색 (FR-70) — 결과를 보이는 중인지는 목록(`is_searching`)이 든다
     search: TreeSearch,
     /// zip 안 목차 읽기 (FR-78) — 답이 와야 탭이 그 자리로 옮겨 간다
@@ -419,7 +407,6 @@ impl PanelState {
             revert_at: None,
             remote_dirty: false,
             remote_seq: 0,
-            drag_preview: None,
             search: TreeSearch::new(),
             zip_load: ZipLoad::new(),
             zip_pending: None,
@@ -1851,6 +1838,10 @@ impl PanelState {
             self.tabs.active_mut().remote_history = revert.history;
         }
         true
+    }
+
+    pub fn take_remote_url(&mut self) -> Option<RemoteUrl> {
+        self.pending_remote_url.take()
     }
 
     /// 옮긴 뒤 아직 다시 읽지 않았는가 — 앱이 프레임마다 거둬 `request_remote_list`로 잇는다

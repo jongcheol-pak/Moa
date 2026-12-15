@@ -1706,6 +1706,8 @@ impl Render for MoaWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<MoaWindow>) -> impl IntoElement {
         let now = self.started.elapsed().as_secs_f64();
         self.app.logic(now, &self.repaint);
+        let area = self.area();
+        self.app.pump_panel_requests(area);
         if !cx.has_active_drag() {
             self.drop_hover = None;
             self.fav_insert = None;
