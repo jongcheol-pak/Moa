@@ -1616,7 +1616,7 @@ mod tests {
         ];
 
         /// **리터럴 단위 예외** — 화면 문구가 아닌 것들.
-        const EXEMPT_LITERALS: [&str; 24] = [
+        const EXEMPT_LITERALS: &[&str] = &[
             // 서버가 보낸 응답을 살피는 낱말 (`remote::ftp::mentions_permission`) —
             // 화면 언어를 따르면 안 되는 자리다. `mentions_missing`의 「없습니다」도 같다
             "권한",

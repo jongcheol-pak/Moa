@@ -3,9 +3,9 @@
 > Rust 프로젝트용 가이드.
 
 ## Stack
-- **언어**: Rust stable (1.80+)
+- **언어**: Rust stable (1.100+ — `gpui-pre` 0.3.16 의 매크로가 요구한다)
 - **에디션**: 2024
-- **주요 crates**: eframe/egui (UI — glow 백엔드), windows (windows-rs — Win32·COM·셸 API), serde + serde_json (설정 직렬화), image (정보 화면 아이콘 디코드·축소 — png feature만), suppaftp (FTP·FTPS), ssh2 (SFTP)
+- **주요 crates**: gpui(`gpui-pre` =0.3.16)·gpui-component 0.13 (UI — DirectWrite 글꼴·Direct3D 11 그리기, 아이콘은 `gpui-kit-assets` 의 Lucide), windows (windows-rs — Win32·COM·셸 API), serde + serde_json (설정 직렬화), image (정보 화면 아이콘 디코드·축소 — png feature만), suppaftp (FTP·FTPS), ssh2 (SFTP)
 - **빌드 도구**: Cargo
 - **대상 플랫폼**: Windows 11 이상, x64 전용 (GUI 앱, 콘솔 창 없음)
 
@@ -61,8 +61,8 @@
 │   ├── gen_app_icon.rs      # 아이콘 자산 생성기 (`docs/AppIcon.png` → 256px)
 │   └── gen_installer.rs     # 설치 파일 생성기 — makensis를 찾아 `installer/moa.nsi`를 넘긴다
 ├── src/
-│   ├── main.rs              # 진입점 — COM 초기화, 세션 로드, egui 창 실행
-│   ├── ui/                  # egui(eframe/glow) UI 계층 — 화면·입력 전부
+│   ├── main.rs              # 진입점 — COM 초기화, 세션 로드, GPUI 창 실행
+│   ├── ui/                  # GPUI(gpui-component) UI 계층 — 화면·입력 전부 (루트 뷰 `ui::window::MoaWindow`)
 │   ├── app/                 # 순수 로직 — 워크스페이스·분할 레이아웃·세션 스키마
 │   ├── panel/               # 순수 모델 — 탭·히스토리·정렬/표시 규칙
 │   ├── remote/              # 원격 연결 — FTP/FTPS/SFTP 세션, 연결 워커, 전송 큐, 사이트 저장소
@@ -84,9 +84,9 @@
 - **아키텍처**: 계층형(단일 crate) — 모듈로만 분리 (ui / app / panel / fs). 의존은 단방향이며 `ui`만 상위다: `app`·`panel`·`fs`는 `ui`를 모른다. GUI 도구로 도메인 규칙이 얇아 crate 분리는 하지 않는다.
 - **에러 처리**: `Result<T, E>`. Win32 호출 실패는 `windows::core::Result` 전파. `unwrap()`, `expect()` 금지 (테스트·main 진입부 제외).
 - **unsafe**: Win32 FFI 특성상 불가피 — 반드시 함수 단위로 격리하고 사유 주석 의무. 안전 래퍼를 만들어 상위 로직에서는 safe 코드만.
-- **UI 스레드 원칙**: UI 스레드에서 블로킹 I/O 금지. 디렉터리 열거·감시는 워커 스레드가 하고 **결과는 채널로 받아 프레임에서 반영**한다(`ctx.request_repaint()`로 다시 그리게 한다). 윈도우 메시지 통지(`PostMessageW`)는 Win32 판의 방식이며 egui 경로에서는 쓰지 않는다.
+- **UI 스레드 원칙**: UI 스레드에서 블로킹 I/O 금지. 디렉터리 열거·감시는 워커 스레드가 하고 **결과는 채널로 받아 프레임에서 반영**한다(워커는 `ui::repaint::Repaint`의 깨우기로 다시 그리기를 청하고, 창은 `ExplorerApp::logic`에서 결과를 거둔다). 윈도우 메시지 통지(`PostMessageW`)는 Win32 판의 방식이며 GPUI 경로에서는 쓰지 않는다.
 - **동시성**: tokio 등 async 런타임 사용 안 함 (GUI 메시지 루프 + std::thread + 채널로 충분).
-- **테스트**: 단위는 `#[cfg(test)] mod tests`, 통합은 `tests/`. UI(HWND 필요) 로직은 테스트 비대상 — 순수 로직(레이아웃 트리·정렬·히스토리·직렬화)을 UI에서 분리해 테스트.
+- **테스트**: 단위는 `#[cfg(test)] mod tests`, 통합은 `tests/`. 순수 로직(레이아웃 트리·정렬·히스토리·직렬화)은 UI에서 분리해 시험하고, 화면 동작은 `#[gpui::test]` 창 시험으로 잰다 — 창을 띄우는 시험은 `ui::window::tests::open`을 거쳐 요소에 단 `debug_selector`로 누르고 읽는다(깨우기 채널 분리 등 함정은 `docs/conventions.md`「시험 (GPUI)」). 셸 창 핸들(HWND)이 있어야 하는 조작(트레이 아이콘·OS 끌기·셸 메뉴 모달)만 시험 밖이다.
 - **Cargo.lock**: 커밋
 - **UI 규약**(아이콘·화면 문구·모달 대화·팝업 메뉴·팝업 메뉴 한 줄): `docs/conventions-ui.md` — 화면 코드를 쓸 때 읽는다. 어기면 소스 훑기 시험이 잡는다
 - **예제 타깃(`examples/`)**: 개발용 CLI라 **stdout/stderr 출력을 허용**하고 `fn main() -> Result<_, String>`으로 오류를 종료 코드에 싣는다 (아래 DO NOT의 `println!` 금지는 콘솔 창이 없는 **GUI 실행 파일**을 겨냥한 것이다 — 예제에는 오류를 알릴 다른 수단이 없다). `unwrap`·`expect` 금지는 예제에도 그대로 적용된다
@@ -96,9 +96,9 @@
 - `target/` 커밋 (gitignore 필수)
 - `unsafe` 무분별 사용 — 사유 주석 의무, 래퍼 밖 노출 금지
 - `println!` production 로깅 금지 (GUI 앱 — 필요 시 `OutputDebugStringW` 래퍼)
-- 아이콘 자리에 유니코드 기호 직접 사용 (phosphor 대신 `"✕"` 같은 문자열 — 두부가 된다)
+- 아이콘 자리에 유니코드 기호 직접 사용 (`ui::icon::Icon`의 Lucide 아이콘 대신 `"✕"` 같은 문자열 — 두부가 된다. 기본 101종에 없는 Lucide 아이콘은 `icon_assets!` 목록에 더해야 그려진다)
 - `panic!` 직접 호출 (예외: main에서 초기화 실패)
-- UI 스레드에서 파일시스템 블로킹 호출 — 겨냥하는 것은 **매 프레임 도는 렌더·탐색 경로**다(디렉터리 열거·감시). 사용자가 직접 누른 드문 조작의 작은 파일 I/O는 예외이며 지금 셋뿐이다(**세션 저장은 예외가 아니다** — 자동 저장·`persist_session`·종료 저장 모두 직렬화만 UI 스레드에서 하고 디스크 쓰기는 `app::session_saver` 워커가 한다. 종료 때만 그 워커를 기다린다): 사이트 목록 내보내기·가져오기(`ui::app::pump_site_file_dialog` — 키 파생 0.126초 실측을 포함해 UI 스레드에서 돈다), **앱→탐색기 드래그 내보내기**(`fs::drag_source::start_copy_drag`의 `SHParseDisplayName`**과 첫 항목의 미리보기 그림 조회**(`fs::drag_image` — `SIIGBF_INCACHEONLY` → `ICONONLY` 순으로 물어 **디스크에서 썸네일을 새로 만들지 않는다**) — 끄는 항목 수만큼 셸 네임스페이스를 조회한다. 여기서 워커로 못 미루는 이유는 `DoDragDrop` 자체가 **UI 스레드에서 마우스를 쥐어야** 하기 때문이다). **`기본 메뉴`(종전 Windows 표준 메뉴)**(`fs::shell_menu::show_context_menu` — 사용자가 고른 `TrackPopupMenuEx` 모달이라 닫힐 때까지 UI 스레드에서 돈다. **앱이 그리는 우클릭 메뉴의 셸 조회는 여기 들지 않는다** — 열기·하위 메뉴 채움·실행은 메시지를 펌프하는 전용 STA 워커(`fs::shell_menu_worker`)가 `IContextMenu`를 쥐고 하며, 화면은 뼈대를 먼저 띄우고 응답을 채널로 거둔다(2026-09-29 — 종전에는 UI 스레드에서 우클릭마다 0.27~1.8초 멈췄다)). **같은 회차의 OS 드롭 받기는 이 예외가 아니다** — 거기서는 폴더 여부 판정을 워커로 보냈다(`ui::app::spawn_os_drop_scan`). 파일 작업(복사·이동·삭제·이름 바꾸기)도 예외가 아니다 — `fs::file_op`이 전부 워커 + 채널로 돌린다
+- UI 스레드에서 파일시스템 블로킹 호출 — 겨냥하는 것은 **매 프레임 도는 렌더·탐색 경로**다(디렉터리 열거·감시). 사용자가 직접 누른 드문 조작의 작은 파일 I/O는 예외이며 지금 셋뿐이다(**세션 저장은 예외가 아니다** — 자동 저장·`persist_session`·종료 저장 모두 직렬화만 UI 스레드에서 하고 디스크 쓰기는 `app::session_saver` 워커가 한다. 종료 때만 그 워커를 기다린다): 사이트 목록 내보내기·가져오기(`ui::app::pump_site_file` — 파일 대화(`IFileDialog::Show`)가 메시지 루프를 돌리므로 그리기 도중이 아니라 렌더 안 모달 루프 `run_frame_modal`에서 열고, 키 파생 0.126초 실측을 포함해 UI 스레드에서 돈다), **앱→탐색기 드래그 내보내기**(`fs::drag_source::start_copy_drag` — 이것도 `run_frame_modal`이 부른다 — 의 `SHParseDisplayName`**과 첫 항목의 미리보기 그림 조회**(`fs::drag_image` — `SIIGBF_INCACHEONLY` → `ICONONLY` 순으로 물어 **디스크에서 썸네일을 새로 만들지 않는다**) — 끄는 항목 수만큼 셸 네임스페이스를 조회한다. 여기서 워커로 못 미루는 이유는 `DoDragDrop` 자체가 **UI 스레드에서 마우스를 쥐어야** 하기 때문이다). **`기본 메뉴`(종전 Windows 표준 메뉴)**(`fs::shell_menu::show_context_menu` — 사용자가 고른 `TrackPopupMenuEx` 모달이라 닫힐 때까지 UI 스레드에서 돈다. 그리기 도중 재진입을 피하려고 `run_frame_modal`에서 연다. **앱이 그리는 우클릭 메뉴의 셸 조회는 여기 들지 않는다** — 열기·하위 메뉴 채움·실행은 메시지를 펌프하는 전용 STA 워커(`fs::shell_menu_worker`)가 `IContextMenu`를 쥐고 하며, 화면은 뼈대를 먼저 띄우고 응답을 채널로 거둔다(2026-09-29 — 종전에는 UI 스레드에서 우클릭마다 0.27~1.8초 멈췄다)). **같은 회차의 OS 드롭 받기는 이 예외가 아니다** — 거기서는 폴더 여부 판정을 워커로 보냈다(`ui::app::spawn_os_drop_scan`). 파일 작업(복사·이동·삭제·이름 바꾸기)도 예외가 아니다 — `fs::file_op`이 전부 워커 + 채널로 돌린다
 - 코드·문서·notes·plan 등 어떤 파일에도 실제 IP·계정·비밀번호·토큰 기록
 
 ## Plan Location
