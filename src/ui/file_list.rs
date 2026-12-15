@@ -826,7 +826,11 @@ impl FileListView {
 
     pub(crate) fn display_columns(&self, viewport_width: f32) -> Vec<(ColumnKind, f32)> {
         let remote = matches!(self.model, ListModel::Remote(_));
-        let kinds = self.columns.visible(remote, self.column_flags);
+        let flags = ColumnFlags {
+            location: self.searching,
+            ..self.column_flags
+        };
+        let kinds = self.columns.visible(remote, flags);
         let widths = self.columns.effective(&kinds, viewport_width);
         kinds.into_iter().zip(widths).collect()
     }
@@ -2510,6 +2514,25 @@ mod tests {
         v.begin_search(PathBuf::from(r"C:\뿌리"));
         v.append_entries(hits, &mut icons);
         (v, icons)
+    }
+
+    #[test]
+    fn 검색_결과를_보이는_동안에는_경로_열이_선다() {
+        let (v, _icons) = searched(vec![hit("a.txt", Some("sub"), false, 1)]);
+        let kinds: Vec<ColumnKind> = v
+            .display_columns(1200.0)
+            .into_iter()
+            .map(|(kind, _)| kind)
+            .collect();
+        assert!(kinds.contains(&ColumnKind::Location), "{kinds:?}");
+        let plain = FileListView::new();
+        assert!(
+            !plain
+                .display_columns(1200.0)
+                .iter()
+                .any(|(kind, _)| *kind == ColumnKind::Location),
+            "폴더 목록에도 경로 열이 섰다"
+        );
     }
 
     #[test]
