@@ -84,7 +84,6 @@ impl QuickOpen {
         }
     }
 
-    /// 고른 줄을 한 칸 옮긴다 — 끝에서 더 가지 않는다
     pub fn move_cursor(&mut self, down: bool) {
         let Some(open) = self.open.as_mut() else {
             return;
@@ -98,7 +97,6 @@ impl QuickOpen {
         }
     }
 
-    /// 그 줄(없으면 고른 줄)의 대상을 돌려주고 닫는다 — 걸린 줄이 없으면 열어 둔다
     pub fn choose(&mut self, row: Option<usize>) -> Option<Target> {
         let open = self.open.as_mut()?;
         if let Some(row) = row {
@@ -119,7 +117,6 @@ pub enum PaletteEvent {
 
 pub type OnPalette = std::rc::Rc<dyn Fn(PaletteEvent, &mut gpui::Window, &mut gpui::App)>;
 
-/// 입력란과 후보 줄들 — 열려 있지 않으면 그리지 않는다
 pub fn view(
     palette: &QuickOpen,
     input: &gpui::Entity<gpui_component::input::InputState>,

@@ -74,7 +74,6 @@ impl PreviewPane {
         self.width = width.clamp(MIN_WIDTH, MAX_WIDTH);
     }
 
-    /// 켜고 끈다 — 끌 때 쥔 것을 모두 놓는다
     pub fn toggle(&mut self) {
         self.open = !self.open;
         if !self.open {
@@ -84,7 +83,6 @@ impl PreviewPane {
         }
     }
 
-    /// 대상을 받고 도착한 결과를 거둔다 — 아직 기다리는 중이면 참(다시 들여다봐야 한다)
     pub fn update(&mut self, target: PreviewTarget) -> bool {
         if !self.open {
             return false;
@@ -128,7 +126,6 @@ impl PreviewPane {
 
 pub type OnResize = std::rc::Rc<dyn Fn(f32, &mut gpui::Window, &mut gpui::App)>;
 
-/// 창 안을 그린다 — 왼쪽 가장자리를 눌러 끌면 폭을 바꾼다(누른 x 를 넘긴다)
 pub fn view(pane: &PreviewPane, on_resize: OnResize, cx: &gpui::App) -> Option<gpui::AnyElement> {
     use gpui::{
         InteractiveElement, IntoElement, ObjectFit, ParentElement, StatefulInteractiveElement,
