@@ -1739,9 +1739,17 @@ impl Render for MoaWindow {
                     .h_full()
                     .relative()
                     .child(
-                        canvas(move |bounds, _, _| store.set(bounds), |_, _, _, _| {})
-                            .absolute()
-                            .size_full(),
+                        canvas(
+                            move |bounds, window, _| {
+                                if store.get() != bounds {
+                                    store.set(bounds);
+                                    window.request_animation_frame();
+                                }
+                            },
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .size_full(),
                     )
                     .child(panes),
             )
@@ -4743,6 +4751,48 @@ mod tests {
             cx.debug_bounds("preview-pane").is_none(),
             "다시 Space 인데 닫히지 않았다"
         );
+    }
+
+    #[gpui::test]
+    fn delete_는_고른_파일을_지우라고_워커에_요청한다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("delete-request", &["a.txt", "b.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        view.update(cx, |this, _| this.app.delete_log = Some(Vec::new()));
+        let id = view.update(cx, |this, _| this.app.view_mut().active().0);
+        let row = row_in(&view, cx, id, "a.txt");
+        cx.simulate_click(row, Modifiers::none());
+        cx.simulate_keystrokes("delete");
+        cx.simulate_keystrokes("shift-delete");
+        cx.run_until_parked();
+        let log = view.read_with(cx, |this, _| this.app.delete_log.clone());
+        let a = tree.0.join("a.txt");
+        assert_eq!(
+            log,
+            Some(vec![(vec![a.clone()], false), (vec![a.clone()], true)]),
+            "Delete·Shift+Delete 가 그 파일을 휴지통·영구 삭제로 요청하지 않았다"
+        );
+        assert!(a.exists(), "시험이 실제로 지웠다");
+    }
+
+    #[gpui::test]
+    fn 미리보기를_닫으면_패널이_원래_폭으로_돌아온다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("preview-relayout", &["a.txt"]);
+        let (_view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let redraw = |cx: &mut VisualTestContext| {
+            cx.update(|window, cx| window.simulate_next_frame(cx));
+            cx.run_until_parked();
+        };
+        let before = cx.debug_bounds("pane-0").expect("패널").size.width;
+        cx.simulate_keystrokes("space");
+        cx.run_until_parked();
+        redraw(cx);
+        let open = cx.debug_bounds("pane-0").expect("패널").size.width;
+        assert!(open < before, "미리보기를 열었는데 패널이 줄지 않았다");
+        cx.simulate_keystrokes("space");
+        cx.run_until_parked();
+        redraw(cx);
+        let after = cx.debug_bounds("pane-0").expect("패널").size.width;
+        assert_eq!(after, before, "닫은 뒤 패널이 원래 폭으로 돌아오지 않았다");
     }
 
     #[gpui::test]

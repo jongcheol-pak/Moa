@@ -688,6 +688,8 @@ pub struct ExplorerApp {
     export_log: Vec<Vec<PathBuf>>,
     #[cfg(test)]
     pub(crate) palette_log: Vec<crate::app::palette::Target>,
+    #[cfg(test)]
+    pub(crate) delete_log: Option<Vec<(Vec<PathBuf>, bool)>>,
     preview: crate::ui::preview::PreviewPane,
     /// 이름 바꾸기·삭제의 결과를 받는 자리 (FR-64) — 복사와 같은 방식이다
     file_op_tx: std::sync::mpsc::Sender<crate::fs::file_op::FileOpOutcome>,
@@ -842,6 +844,8 @@ impl ExplorerApp {
             export_log: Vec::new(),
             #[cfg(test)]
             palette_log: Vec::new(),
+            #[cfg(test)]
+            delete_log: None,
             preview: crate::ui::preview::PreviewPane::new(),
             file_op_tx,
             file_op_rx,
@@ -2070,6 +2074,11 @@ impl ExplorerApp {
             .into_iter()
             .map(|(path, _)| path)
             .collect();
+        #[cfg(test)]
+        if let Some(log) = self.delete_log.as_mut() {
+            log.push((paths, permanent));
+            return;
+        }
         crate::fs::file_op::delete_items(
             paths,
             permanent,
