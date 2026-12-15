@@ -251,7 +251,7 @@ pub struct PanelState {
     /// 그 실패를 화면 알림 없이 넘기는 데 쓴다(서버 로그에는 그대로 남는다 — D9)
     quiet_request: Option<u64>,
     /// 이 패널에서 마지막으로 조작이 있었던 시각 — 창을 연 뒤 경과 초다
-    /// (`InputState::time`. `Instant`를 쓰지 않는 것은 `ui::toast`가 정한 관례다).
+    /// (`ExplorerApp::logic` 이 받는 `now`. `Instant`를 쓰지 않는 것은 `ui::toast`가 정한 관례다).
     ///
     /// 자동 재조회가 **사용자 조작 직후를 건너뛰는** 데 쓴다 (FR-67 · D10)
     last_input_at: f64,
