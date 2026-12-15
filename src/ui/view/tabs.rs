@@ -1,13 +1,98 @@
+use crate::ui::menu::{Command, PanelMenuState, SplitTo};
 use crate::ui::tabs::TabAction;
+use crate::ui::view::popup::menu_item;
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
 };
 use gpui_component::button::{Button, ButtonVariants};
+use gpui_component::menu::{DropdownMenu, PopupMenu};
 use gpui_component::{ActiveTheme, IconName, Sizable};
 use std::rc::Rc;
 
 pub type OnTab = Rc<dyn Fn(TabAction, &mut Window, &mut App)>;
+pub type OnCommand = Rc<dyn Fn(Command, &mut Window, &mut App)>;
+
+fn panel_menu(mut menu: PopupMenu, state: &PanelMenuState, on: &OnCommand) -> PopupMenu {
+    let item = |menu: PopupMenu,
+                key: &str,
+                label: &'static str,
+                shortcut: &'static str,
+                enabled: bool,
+                command: Command| {
+        let on = on.clone();
+        menu.item(menu_item(
+            format!("panel-menu-item-{key}"),
+            label,
+            shortcut,
+            enabled,
+            move |_, window, cx| on(command, window, cx),
+        ))
+    };
+    for (key, label, shortcut, to) in [
+        (
+            "split-right",
+            crate::i18n::menu_split_right(),
+            "Ctrl+Alt+→",
+            SplitTo::Right,
+        ),
+        (
+            "split-left",
+            crate::i18n::menu_split_left(),
+            "Ctrl+Alt+←",
+            SplitTo::Left,
+        ),
+        (
+            "split-up",
+            crate::i18n::menu_split_up(),
+            "Ctrl+Alt+↑",
+            SplitTo::Up,
+        ),
+        (
+            "split-down",
+            crate::i18n::menu_split_down(),
+            "Ctrl+Alt+↓",
+            SplitTo::Down,
+        ),
+    ] {
+        menu = item(menu, key, label, shortcut, true, Command::Split(to));
+    }
+    menu = menu.separator();
+    menu = item(
+        menu,
+        "refresh",
+        crate::i18n::menu_refresh(),
+        "F5",
+        true,
+        Command::Refresh,
+    );
+    menu = menu.separator();
+    menu = item(
+        menu,
+        "new-file",
+        crate::i18n::menu_new_file(),
+        "",
+        state.can_write,
+        Command::NewFile,
+    );
+    menu = item(
+        menu,
+        "new-folder",
+        crate::i18n::menu_new_folder(),
+        "Ctrl+Shift+N",
+        state.can_write,
+        Command::NewFolder,
+    );
+    menu = menu.separator();
+    item(
+        menu,
+        "close",
+        crate::i18n::close(),
+        "Ctrl+Shift+W",
+        state.can_close_panel,
+        Command::ClosePanel,
+    )
+}
 
 pub const STRIP_HEIGHT: f32 = 32.0;
 const TAB_MAX_WIDTH: f32 = 200.0;
@@ -30,7 +115,9 @@ pub fn tab_strip(
     panel: u32,
     tabs: Vec<TabRow>,
     active: usize,
+    menu_state: PanelMenuState,
     on_tab: OnTab,
+    on_command: OnCommand,
     cx: &App,
 ) -> AnyElement {
     let theme = cx.theme();
@@ -96,17 +183,15 @@ pub fn tab_strip(
             )
     });
     let new = on_tab.clone();
-    div()
+    let strip = div()
         .id(ElementId::Name(format!("tab-strip-{panel}").into()))
         .debug_selector(|| "tab-strip".into())
-        .h(px(STRIP_HEIGHT))
-        .w_full()
+        .flex_1()
+        .min_w_0()
+        .h_full()
         .overflow_x_scroll()
         .flex()
         .items_center()
-        .bg(theme.tab_bar)
-        .border_b_1()
-        .border_color(theme.border)
         .children(items)
         .child(
             div()
@@ -120,6 +205,31 @@ pub fn tab_strip(
                         .icon(IconName::Plus)
                         .tooltip(crate::i18n::tabs_new())
                         .on_click(move |_, window, cx| new(TabAction::New, window, cx)),
+                ),
+        );
+    div()
+        .h(px(STRIP_HEIGHT))
+        .w_full()
+        .flex()
+        .items_center()
+        .bg(theme.tab_bar)
+        .border_b_1()
+        .border_color(theme.border)
+        .child(strip)
+        .child(
+            div()
+                .debug_selector(move || format!("panel-menu-{panel}"))
+                .flex_none()
+                .px_1()
+                .child(
+                    Button::new(ElementId::Name(format!("panel-menu-{panel}").into()))
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::Ellipsis)
+                        .tooltip(crate::i18n::tabs_menu())
+                        .dropdown_menu(move |menu, _, _| {
+                            panel_menu(menu, &menu_state, &on_command)
+                        }),
                 ),
         )
         .into_any_element()

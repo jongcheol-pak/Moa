@@ -230,6 +230,19 @@ impl MoaWindow {
         cx.notify();
     }
 
+    fn on_panel_command(
+        &mut self,
+        panel: PanelId,
+        command: crate::ui::menu::Command,
+        cx: &mut Context<Self>,
+    ) {
+        self.app.view_mut().set_active(panel);
+        let area = self.area();
+        self.app
+            .apply_command(command, Some(panel), area, &self.repaint);
+        cx.notify();
+    }
+
     fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.rename.is_some() || !self.focus.is_focused(window) {
             return;
@@ -1047,7 +1060,20 @@ impl MoaWindow {
             } else {
                 self.pane_body(id, rect, window, cx)
             };
-            let strip = crate::ui::view::tabs::tab_strip(id.0, tabs, active_tab, on_tab, cx);
+            let on_command = {
+                let entity = entity.clone();
+                Rc::new(
+                    move |command: crate::ui::menu::Command, _: &mut Window, cx: &mut gpui::App| {
+                        let _ =
+                            entity.update(cx, |this, cx| this.on_panel_command(id, command, cx));
+                    },
+                )
+            };
+            let menu_state =
+                crate::ui::menu::PanelMenuState::for_tab(rects.len(), sources.get(active_tab));
+            let strip = crate::ui::view::tabs::tab_strip(
+                id.0, tabs, active_tab, menu_state, on_tab, on_command, cx,
+            );
             let background = cx.theme().background;
             let pane = div()
                 .debug_selector(move || format!("pane-{}", id.0))
@@ -1581,6 +1607,93 @@ mod tests {
             "Ctrl+V 가 붙여넣지 않았다"
         );
         assert!(tree.0.join("a.txt").exists(), "복사인데 원본이 사라졌다");
+    }
+
+    const PANEL_MENU: [&str; 8] = [
+        "split-right",
+        "split-left",
+        "split-up",
+        "split-down",
+        "refresh",
+        "new-file",
+        "new-folder",
+        "close",
+    ];
+
+    #[gpui::test]
+    fn 패널_메뉴는_요청한_순서와_문구를_그린다(cx: &mut TestAppContext) {
+        let (_, cx) = open(cx);
+        click(cx, "panel-menu-0");
+        let tops: Vec<Pixels> = PANEL_MENU
+            .iter()
+            .map(|key| {
+                cx.debug_bounds(leak(format!("panel-menu-item-{key}")))
+                    .unwrap_or_else(|| panic!("패널 메뉴에 {key} 줄이 없다"))
+                    .top()
+            })
+            .collect();
+        assert!(
+            tops.windows(2).all(|pair| pair[0] < pair[1]),
+            "패널 메뉴 줄 차례가 다르다: {tops:?}"
+        );
+        assert!(
+            cx.debug_bounds("panel-menu-item-close-disabled").is_some(),
+            "패널이 하나인데 닫기가 흐리지 않다"
+        );
+    }
+
+    #[gpui::test]
+    fn 보기_팝업은_여덟_모드를_순서대로_그린다(cx: &mut TestAppContext) {
+        let (_, cx) = open(cx);
+        click(cx, "view-mode-0");
+        let tops: Vec<Pixels> = ViewMode::ALL
+            .iter()
+            .map(|mode| {
+                cx.debug_bounds(leak(format!("view-mode-item-{}", mode.as_key())))
+                    .unwrap_or_else(|| panic!("보기 팝업에 {} 줄이 없다", mode.as_key()))
+                    .top()
+            })
+            .collect();
+        assert_eq!(tops.len(), 8);
+        assert!(
+            tops.windows(2).all(|pair| pair[0] < pair[1]),
+            "보기 팝업 줄 차례가 다르다: {tops:?}"
+        );
+    }
+
+    #[gpui::test]
+    fn 패널_메뉴에는_보기가_없다(cx: &mut TestAppContext) {
+        let (_, cx) = open(cx);
+        click(cx, "panel-menu-0");
+        assert!(cx.debug_bounds("panel-menu-item-refresh").is_some());
+        for mode in ViewMode::ALL {
+            assert!(
+                cx.debug_bounds(leak(format!("view-mode-item-{}", mode.as_key())))
+                    .is_none(),
+                "패널 메뉴에 보기 줄이 섰다"
+            );
+        }
+    }
+
+    #[gpui::test]
+    fn 패널_메뉴의_새_폴더가_폴더를_만든다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("panel-menu-folder", &["a.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        click(cx, "panel-menu-0");
+        click(cx, "panel-menu-item-new-folder");
+        let made = tree.0.join(crate::i18n::create_folder_base());
+        assert!(
+            settle_until(&view, cx, || made.is_dir()),
+            "패널 메뉴의 새 폴더가 폴더를 만들지 않았다"
+        );
+    }
+
+    #[gpui::test]
+    fn 패널_메뉴의_분할이_패널을_나눈다(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        click(cx, "panel-menu-0");
+        click(cx, "panel-menu-item-split-right");
+        assert_eq!(panel_count(&view, cx), 2);
     }
 
     #[gpui::test]

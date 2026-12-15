@@ -177,6 +177,16 @@ impl PanelMenuState {
             compare: CompareMenu::Unavailable,
         }
     }
+
+    pub fn for_tab(
+        pane_count: usize,
+        source: Option<&crate::panel::tabs::TabSource>,
+    ) -> PanelMenuState {
+        PanelMenuState {
+            can_write: source.is_some_and(|source| source.local_path().is_some()),
+            ..PanelMenuState::for_panes(pane_count)
+        }
+    }
 }
 
 /// 무수식 키(`F2`·`Delete`)를 받는 영역 (FR-12).
@@ -876,6 +886,20 @@ mod tests {
         assert!(PanelMenuState::for_panes(4).can_close_panel);
         // 패널이 0개인 상태는 정상 흐름에 없지만, 그때도 닫기를 열어주면 안 된다
         assert!(!PanelMenuState::for_panes(0).can_close_panel);
+    }
+
+    #[test]
+    fn zip_탭이면_새_파일_새_폴더가_흐리다() {
+        use crate::panel::tabs::TabSource;
+        let local = TabSource::Local(std::path::PathBuf::from(r"C:\작업"));
+        let zip = TabSource::Zip {
+            archive: std::path::PathBuf::from(r"C:\작업\자료.zip"),
+            inner: String::new(),
+        };
+        assert!(PanelMenuState::for_tab(1, Some(&local)).can_write);
+        assert!(!PanelMenuState::for_tab(1, Some(&zip)).can_write);
+        assert!(!PanelMenuState::for_tab(1, None).can_write);
+        assert!(PanelMenuState::for_tab(2, Some(&zip)).can_close_panel);
     }
 
     #[test]
