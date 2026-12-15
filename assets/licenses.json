@@ -10,8 +10,8 @@
         "The AccessKit contributors"
       ],
       "text_indices": [
-        26,
-        18
+        25,
+        20
       ],
       "standard_text": true,
       "bundled": false
@@ -24,8 +24,8 @@
         "The AccessKit contributors"
       ],
       "text_indices": [
-        26,
-        18
+        25,
+        20
       ],
       "standard_text": true,
       "bundled": false
@@ -38,8 +38,8 @@
         "The AccessKit contributors"
       ],
       "text_indices": [
-        26,
-        18
+        25,
+        20
       ],
       "standard_text": true,
       "bundled": false
@@ -68,8 +68,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        21,
-        22
+        18,
+        19
       ],
       "standard_text": false,
       "bundled": false
@@ -80,8 +80,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        62,
-        61
+        61,
+        60
       ],
       "standard_text": false,
       "bundled": false
@@ -93,7 +93,7 @@
       "authors": [],
       "text_indices": [
         8,
-        61
+        60
       ],
       "standard_text": false,
       "bundled": false
@@ -106,7 +106,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -147,7 +147,7 @@
         "David Roundy"
       ],
       "text_indices": [
-        121
+        120
       ],
       "standard_text": false,
       "bundled": false
@@ -161,7 +161,7 @@
       ],
       "text_indices": [
         0,
-        109
+        108
       ],
       "standard_text": false,
       "bundled": false
@@ -290,7 +290,7 @@
       "text_indices": [
         0,
         1,
-        151
+        150
       ],
       "standard_text": false,
       "bundled": false
@@ -332,7 +332,7 @@
       ],
       "text_indices": [
         0,
-        124
+        123
       ],
       "standard_text": false,
       "bundled": false
@@ -346,7 +346,7 @@
       ],
       "text_indices": [
         8,
-        89
+        88
       ],
       "standard_text": false,
       "bundled": false
@@ -360,7 +360,7 @@
       ],
       "text_indices": [
         0,
-        33
+        32
       ],
       "standard_text": false,
       "bundled": false
@@ -374,7 +374,7 @@
       ],
       "text_indices": [
         0,
-        33
+        32
       ],
       "standard_text": false,
       "bundled": false
@@ -427,9 +427,9 @@
         "Lokathor"
       ],
       "text_indices": [
+        83,
         84,
-        85,
-        86
+        85
       ],
       "standard_text": false,
       "bundled": false
@@ -442,9 +442,9 @@
         "Lokathor"
       ],
       "text_indices": [
+        83,
         84,
-        85,
-        86
+        85
       ],
       "standard_text": false,
       "bundled": false
@@ -457,8 +457,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        21,
-        22
+        18,
+        19
       ],
       "standard_text": false,
       "bundled": false
@@ -469,8 +469,8 @@
       "spdx": "Unlicense OR MIT",
       "authors": [],
       "text_indices": [
-        21,
-        22
+        18,
+        19
       ],
       "standard_text": false,
       "bundled": false
@@ -484,7 +484,7 @@
         "Sean McArthur"
       ],
       "text_indices": [
-        41
+        40
       ],
       "standard_text": false,
       "bundled": false
@@ -522,7 +522,7 @@
         "nwin"
       ],
       "text_indices": [
-        87
+        86
       ],
       "standard_text": false,
       "bundled": false
@@ -565,7 +565,7 @@
         "rutrum"
       ],
       "text_indices": [
-        35
+        34
       ],
       "standard_text": false,
       "bundled": false
@@ -672,7 +672,7 @@
       ],
       "text_indices": [
         0,
-        23
+        21
       ],
       "standard_text": false,
       "bundled": false
@@ -685,7 +685,7 @@
         "Jelte Fennema"
       ],
       "text_indices": [
-        34
+        33
       ],
       "standard_text": false,
       "bundled": false
@@ -698,7 +698,7 @@
         "Jelte Fennema"
       ],
       "text_indices": [
-        34
+        33
       ],
       "standard_text": false,
       "bundled": false
@@ -780,7 +780,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -793,7 +793,7 @@
       "authors": [],
       "text_indices": [
         0,
-        81
+        80
       ],
       "standard_text": false,
       "bundled": false
@@ -806,8 +806,8 @@
         "Henri Sivonen"
       ],
       "text_indices": [
+        58,
         59,
-        60,
         186
       ],
       "standard_text": false,
@@ -822,7 +822,7 @@
       ],
       "text_indices": [
         0,
-        21
+        18
       ],
       "standard_text": false,
       "bundled": false
@@ -835,7 +835,7 @@
         "Stephane Raux"
       ],
       "text_indices": [
-        19
+        155
       ],
       "standard_text": false,
       "bundled": false
@@ -848,7 +848,7 @@
         "Stephane Raux"
       ],
       "text_indices": [
-        19
+        155
       ],
       "standard_text": false,
       "bundled": false
@@ -861,7 +861,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -874,7 +874,7 @@
       "authors": [],
       "text_indices": [
         0,
-        49
+        48
       ],
       "standard_text": false,
       "bundled": false
@@ -889,7 +889,7 @@
       ],
       "text_indices": [
         0,
-        153
+        152
       ],
       "standard_text": false,
       "bundled": false
@@ -902,8 +902,8 @@
         "Nicolas Silva"
       ],
       "text_indices": [
-        37,
-        38
+        36,
+        37
       ],
       "standard_text": false,
       "bundled": false
@@ -917,7 +917,7 @@
       ],
       "text_indices": [
         0,
-        39
+        38
       ],
       "standard_text": false,
       "bundled": false
@@ -959,7 +959,7 @@
         "johannesvollmer"
       ],
       "text_indices": [
-        88
+        87
       ],
       "standard_text": false,
       "bundled": false
@@ -986,7 +986,7 @@
         "Sebastian K"
       ],
       "text_indices": [
-        105
+        104
       ],
       "standard_text": false,
       "bundled": false
@@ -1000,7 +1000,7 @@
       ],
       "text_indices": [
         4,
-        83
+        82
       ],
       "standard_text": false,
       "bundled": false
@@ -1028,7 +1028,7 @@
         "Mike Dilger"
       ],
       "text_indices": [
-        123
+        122
       ],
       "standard_text": false,
       "bundled": false
@@ -1041,7 +1041,7 @@
         "Scallop Ye"
       ],
       "text_indices": [
-        147
+        146
       ],
       "standard_text": false,
       "bundled": false
@@ -1054,7 +1054,7 @@
         "Joshua Barretto"
       ],
       "text_indices": [
-        64,
+        63,
         1
       ],
       "standard_text": false,
@@ -1068,7 +1068,7 @@
         "Orson Peters"
       ],
       "text_indices": [
-        51
+        50
       ],
       "standard_text": false,
       "bundled": false
@@ -1079,8 +1079,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        131,
-        132
+        130,
+        131
       ],
       "standard_text": false,
       "bundled": false
@@ -1093,7 +1093,7 @@
         "Yevhenii Reizner"
       ],
       "text_indices": [
-        125
+        124
       ],
       "standard_text": false,
       "bundled": false
@@ -1107,7 +1107,7 @@
       ],
       "text_indices": [
         0,
-        53
+        52
       ],
       "standard_text": false,
       "bundled": false
@@ -1121,7 +1121,7 @@
       ],
       "text_indices": [
         0,
-        144
+        143
       ],
       "standard_text": false,
       "bundled": false
@@ -1197,7 +1197,7 @@
       "text_indices": [
         0,
         1,
-        151
+        150
       ],
       "standard_text": false,
       "bundled": false
@@ -1258,8 +1258,8 @@
         "The Rand Project Developers"
       ],
       "text_indices": [
-        28,
-        29
+        27,
+        28
       ],
       "standard_text": false,
       "bundled": false
@@ -1272,8 +1272,8 @@
         "The Rand Project Developers"
       ],
       "text_indices": [
-        28,
-        74
+        27,
+        73
       ],
       "standard_text": false,
       "bundled": false
@@ -1287,7 +1287,7 @@
       ],
       "text_indices": [
         0,
-        96
+        95
       ],
       "standard_text": false,
       "bundled": false
@@ -1301,7 +1301,7 @@
       ],
       "text_indices": [
         0,
-        33
+        32
       ],
       "standard_text": false,
       "bundled": false
@@ -1314,8 +1314,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        21,
-        22
+        18,
+        19
       ],
       "standard_text": false,
       "bundled": false
@@ -1383,7 +1383,7 @@
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        25
+        24
       ],
       "standard_text": false,
       "bundled": false
@@ -1394,7 +1394,7 @@
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        25
+        24
       ],
       "standard_text": false,
       "bundled": false
@@ -1405,7 +1405,7 @@
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        25
+        24
       ],
       "standard_text": false,
       "bundled": false
@@ -1416,7 +1416,7 @@
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        25
+        24
       ],
       "standard_text": false,
       "bundled": false
@@ -1427,7 +1427,7 @@
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        25
+        24
       ],
       "standard_text": false,
       "bundled": false
@@ -1438,7 +1438,7 @@
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        25
+        24
       ],
       "standard_text": false,
       "bundled": false
@@ -1449,7 +1449,7 @@
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        25
+        24
       ],
       "standard_text": false,
       "bundled": false
@@ -1460,7 +1460,7 @@
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        25
+        24
       ],
       "standard_text": false,
       "bundled": false
@@ -1471,7 +1471,7 @@
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        25
+        24
       ],
       "standard_text": false,
       "bundled": false
@@ -1482,7 +1482,7 @@
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        25
+        24
       ],
       "standard_text": false,
       "bundled": false
@@ -1493,7 +1493,7 @@
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        25
+        24
       ],
       "standard_text": false,
       "bundled": false
@@ -1504,7 +1504,7 @@
       "spdx": "Apache-2.0",
       "authors": [],
       "text_indices": [
-        25
+        24
       ],
       "standard_text": false,
       "bundled": false
@@ -1533,8 +1533,8 @@
         "Kathryn Long"
       ],
       "text_indices": [
-        90,
-        91
+        89,
+        90
       ],
       "standard_text": false,
       "bundled": false
@@ -1545,7 +1545,7 @@
       "spdx": "MIT",
       "authors": [],
       "text_indices": [
-        130
+        129
       ],
       "standard_text": false,
       "bundled": false
@@ -1559,7 +1559,7 @@
       ],
       "text_indices": [
         0,
-        79
+        78
       ],
       "standard_text": false,
       "bundled": false
@@ -1571,7 +1571,7 @@
       "authors": [],
       "text_indices": [
         0,
-        50
+        49
       ],
       "standard_text": false,
       "bundled": false
@@ -1587,7 +1587,7 @@
       ],
       "text_indices": [
         0,
-        78
+        77
       ],
       "standard_text": false,
       "bundled": false
@@ -1599,7 +1599,7 @@
       "authors": [],
       "text_indices": [
         0,
-        36
+        35
       ],
       "standard_text": false,
       "bundled": false
@@ -1613,7 +1613,7 @@
       ],
       "text_indices": [
         0,
-        140
+        139
       ],
       "standard_text": false,
       "bundled": false
@@ -1628,8 +1628,8 @@
         "Sean McArthur"
       ],
       "text_indices": [
-        42,
-        43
+        41,
+        42
       ],
       "standard_text": false,
       "bundled": false
@@ -1644,7 +1644,7 @@
         "Sean McArthur"
       ],
       "text_indices": [
-        44
+        43
       ],
       "standard_text": false,
       "bundled": false
@@ -1671,7 +1671,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        56
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -1684,7 +1684,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        56
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -1697,7 +1697,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        56
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -1710,7 +1710,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        56
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -1723,7 +1723,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        56
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -1736,7 +1736,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        56
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -1749,7 +1749,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        56
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -1762,7 +1762,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        56
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -1775,7 +1775,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        56
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -1788,7 +1788,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        56
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -1801,7 +1801,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        56
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -1815,7 +1815,7 @@
       ],
       "text_indices": [
         0,
-        23
+        21
       ],
       "standard_text": false,
       "bundled": false
@@ -1829,7 +1829,7 @@
       ],
       "text_indices": [
         0,
-        55
+        54
       ],
       "standard_text": false,
       "bundled": false
@@ -1842,8 +1842,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        21,
-        22
+        18,
+        19
       ],
       "standard_text": false,
       "bundled": false
@@ -1857,7 +1857,7 @@
       ],
       "text_indices": [
         4,
-        83
+        82
       ],
       "standard_text": false,
       "bundled": false
@@ -1869,7 +1869,7 @@
       "authors": [],
       "text_indices": [
         4,
-        83
+        82
       ],
       "standard_text": false,
       "bundled": false
@@ -1882,7 +1882,7 @@
         "Maid Dog"
       ],
       "text_indices": [
-        133
+        132
       ],
       "standard_text": false,
       "bundled": false
@@ -1894,7 +1894,7 @@
       "authors": [],
       "text_indices": [
         0,
-        48
+        47
       ],
       "standard_text": false,
       "bundled": false
@@ -1907,7 +1907,7 @@
         "sebcrozet"
       ],
       "text_indices": [
-        145
+        144
       ],
       "standard_text": false,
       "bundled": false
@@ -1920,7 +1920,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -1935,7 +1935,7 @@
       ],
       "text_indices": [
         0,
-        81
+        80
       ],
       "standard_text": false,
       "bundled": false
@@ -1949,7 +1949,7 @@
       ],
       "text_indices": [
         0,
-        81
+        80
       ],
       "standard_text": false,
       "bundled": false
@@ -1962,7 +1962,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -1976,8 +1976,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        21,
-        22
+        18,
+        19
       ],
       "standard_text": false,
       "bundled": false
@@ -1990,8 +1990,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        21,
-        22
+        18,
+        19
       ],
       "standard_text": false,
       "bundled": false
@@ -2004,8 +2004,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        21,
-        22
+        18,
+        19
       ],
       "standard_text": false,
       "bundled": false
@@ -2018,8 +2018,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        21,
-        22
+        18,
+        19
       ],
       "standard_text": false,
       "bundled": false
@@ -2032,8 +2032,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        21,
-        22
+        18,
+        19
       ],
       "standard_text": false,
       "bundled": false
@@ -2046,8 +2046,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        21,
-        22
+        18,
+        19
       ],
       "standard_text": false,
       "bundled": false
@@ -2060,8 +2060,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        21,
-        22
+        18,
+        19
       ],
       "standard_text": false,
       "bundled": false
@@ -2074,8 +2074,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        21,
-        22
+        18,
+        19
       ],
       "standard_text": false,
       "bundled": false
@@ -2086,8 +2086,8 @@
       "spdx": "Apache-2.0 OR MIT",
       "authors": [],
       "text_indices": [
-        59,
-        118
+        58,
+        117
       ],
       "standard_text": false,
       "bundled": false
@@ -2113,7 +2113,7 @@
         "Canop"
       ],
       "text_indices": [
-        26
+        25
       ],
       "standard_text": true,
       "bundled": false
@@ -2126,7 +2126,7 @@
         "johannesvollmer"
       ],
       "text_indices": [
-        92
+        91
       ],
       "standard_text": false,
       "bundled": false
@@ -2137,7 +2137,7 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        18,
+        20,
         177
       ],
       "standard_text": false,
@@ -2154,7 +2154,7 @@
         "Trevor Gross"
       ],
       "text_indices": [
-        40
+        39
       ],
       "standard_text": false,
       "bundled": false
@@ -2210,7 +2210,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        56
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -2224,7 +2224,7 @@
       ],
       "text_indices": [
         0,
-        45
+        44
       ],
       "standard_text": false,
       "bundled": false
@@ -2238,7 +2238,7 @@
       ],
       "text_indices": [
         0,
-        33
+        32
       ],
       "standard_text": false,
       "bundled": false
@@ -2252,7 +2252,7 @@
         "Bruno Medeiros"
       ],
       "text_indices": [
-        146
+        145
       ],
       "standard_text": false,
       "bundled": false
@@ -2276,8 +2276,8 @@
         "Nicolas Silva"
       ],
       "text_indices": [
-        26,
-        18
+        25,
+        20
       ],
       "standard_text": true,
       "bundled": false
@@ -2290,8 +2290,8 @@
         "Nicolas Silva"
       ],
       "text_indices": [
-        26,
-        18
+        25,
+        20
       ],
       "standard_text": true,
       "bundled": false
@@ -2304,8 +2304,8 @@
         "Jonathan Reem"
       ],
       "text_indices": [
-        26,
-        18
+        25,
+        20
       ],
       "standard_text": true,
       "bundled": false
@@ -2318,7 +2318,7 @@
         "Titus Wormer"
       ],
       "text_indices": [
-        148
+        147
       ],
       "standard_text": false,
       "bundled": false
@@ -2332,7 +2332,7 @@
       ],
       "text_indices": [
         0,
-        140
+        139
       ],
       "standard_text": false,
       "bundled": false
@@ -2346,7 +2346,7 @@
       ],
       "text_indices": [
         0,
-        140
+        139
       ],
       "standard_text": false,
       "bundled": false
@@ -2360,8 +2360,8 @@
         "bluss"
       ],
       "text_indices": [
-        21,
-        22
+        18,
+        19
       ],
       "standard_text": false,
       "bundled": false
@@ -2376,8 +2376,8 @@
         "The Contributors"
       ],
       "text_indices": [
-        126,
-        127
+        125,
+        126
       ],
       "standard_text": false,
       "bundled": false
@@ -2435,8 +2435,8 @@
         "Radzivon Bartoshyk"
       ],
       "text_indices": [
-        99,
-        100
+        98,
+        99
       ],
       "standard_text": false,
       "bundled": false
@@ -2449,8 +2449,8 @@
         "Caleb Zulawski"
       ],
       "text_indices": [
-        59,
-        93
+        58,
+        92
       ],
       "standard_text": false,
       "bundled": false
@@ -2463,8 +2463,8 @@
         "Caleb Zulawski"
       ],
       "text_indices": [
-        59,
-        93
+        58,
+        92
       ],
       "standard_text": false,
       "bundled": false
@@ -2477,8 +2477,8 @@
         "Henri Sivonen"
       ],
       "text_indices": [
-        59,
-        60
+        58,
+        59
       ],
       "standard_text": false,
       "bundled": false
@@ -2506,7 +2506,7 @@
         "Jonathan Reem"
       ],
       "text_indices": [
-        142
+        141
       ],
       "standard_text": false,
       "bundled": false
@@ -2519,7 +2519,7 @@
         "Parity Technologies"
       ],
       "text_indices": [
-        59,
+        58,
         190
       ],
       "standard_text": false,
@@ -2533,7 +2533,7 @@
         "dylni"
       ],
       "text_indices": [
-        90,
+        89,
         184,
         185
       ],
@@ -2578,7 +2578,7 @@
       ],
       "text_indices": [
         0,
-        33
+        32
       ],
       "standard_text": false,
       "bundled": false
@@ -2592,7 +2592,7 @@
       ],
       "text_indices": [
         0,
-        110
+        109
       ],
       "standard_text": false,
       "bundled": false
@@ -2649,7 +2649,7 @@
       ],
       "text_indices": [
         0,
-        45
+        44
       ],
       "standard_text": false,
       "bundled": false
@@ -2663,7 +2663,7 @@
       ],
       "text_indices": [
         0,
-        45
+        44
       ],
       "standard_text": false,
       "bundled": false
@@ -2676,7 +2676,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -2691,7 +2691,7 @@
       ],
       "text_indices": [
         0,
-        23
+        21
       ],
       "standard_text": false,
       "bundled": false
@@ -2704,7 +2704,7 @@
         "Steven Fackler"
       ],
       "text_indices": [
-        141
+        140
       ],
       "standard_text": false,
       "bundled": false
@@ -2717,7 +2717,7 @@
         "Steven Fackler"
       ],
       "text_indices": [
-        141
+        140
       ],
       "standard_text": false,
       "bundled": false
@@ -2730,7 +2730,7 @@
         "Yevhenii Reizner"
       ],
       "text_indices": [
-        115
+        114
       ],
       "standard_text": false,
       "bundled": false
@@ -2795,7 +2795,7 @@
       ],
       "text_indices": [
         0,
-        101
+        100
       ],
       "standard_text": false,
       "bundled": false
@@ -2824,7 +2824,7 @@
       ],
       "text_indices": [
         0,
-        111
+        110
       ],
       "standard_text": false,
       "bundled": false
@@ -2835,8 +2835,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        59,
-        118
+        58,
+        117
       ],
       "standard_text": false,
       "bundled": false
@@ -2849,7 +2849,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        56
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -2862,8 +2862,8 @@
         "The CryptoCorrosion Contributors"
       ],
       "text_indices": [
-        68,
-        69
+        67,
+        68
       ],
       "standard_text": false,
       "bundled": false
@@ -2876,7 +2876,7 @@
         "Emilio Cobos Álvarez"
       ],
       "text_indices": [
-        143
+        142
       ],
       "standard_text": false,
       "bundled": false
@@ -2904,7 +2904,7 @@
         "Alex Crichton"
       ],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -2918,8 +2918,8 @@
         "Philip Degarmo"
       ],
       "text_indices": [
-        26,
-        18
+        25,
+        20
       ],
       "standard_text": true,
       "bundled": false
@@ -2932,8 +2932,8 @@
         "Philip Degarmo"
       ],
       "text_indices": [
-        26,
-        18
+        25,
+        20
       ],
       "standard_text": true,
       "bundled": false
@@ -2946,8 +2946,8 @@
         "Radzivon Bartoshyk"
       ],
       "text_indices": [
-        99,
-        100
+        98,
+        99
       ],
       "standard_text": false,
       "bundled": false
@@ -2960,8 +2960,8 @@
         "Ivan Smirnov"
       ],
       "text_indices": [
-        102,
-        103
+        101,
+        102
       ],
       "standard_text": false,
       "bundled": false
@@ -2976,7 +2976,7 @@
       ],
       "text_indices": [
         8,
-        98
+        97
       ],
       "standard_text": false,
       "bundled": false
@@ -2989,7 +2989,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -3004,8 +3004,8 @@
         "The Rust Project Developers"
       ],
       "text_indices": [
-        66,
-        67
+        65,
+        66
       ],
       "standard_text": false,
       "bundled": false
@@ -3020,8 +3020,8 @@
         "The CryptoCorrosion Contributors"
       ],
       "text_indices": [
-        66,
-        67
+        65,
+        66
       ],
       "standard_text": false,
       "bundled": false
@@ -3035,8 +3035,8 @@
         "The Rust Project Developers"
       ],
       "text_indices": [
-        73,
-        67
+        72,
+        66
       ],
       "standard_text": false,
       "bundled": false
@@ -3050,8 +3050,8 @@
       ],
       "text_indices": [
         4,
-        112,
-        113
+        111,
+        112
       ],
       "standard_text": false,
       "bundled": false
@@ -3063,7 +3063,7 @@
       "authors": [],
       "text_indices": [
         0,
-        80
+        79
       ],
       "standard_text": false,
       "bundled": false
@@ -3075,7 +3075,7 @@
       "authors": [],
       "text_indices": [
         0,
-        80
+        79
       ],
       "standard_text": false,
       "bundled": false
@@ -3086,8 +3086,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        131,
-        132
+        130,
+        131
       ],
       "standard_text": false,
       "bundled": false
@@ -3100,7 +3100,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -3114,7 +3114,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -3130,7 +3130,7 @@
       ],
       "text_indices": [
         0,
-        33
+        32
       ],
       "standard_text": false,
       "bundled": false
@@ -3145,7 +3145,7 @@
       ],
       "text_indices": [
         0,
-        33
+        32
       ],
       "standard_text": false,
       "bundled": false
@@ -3160,7 +3160,7 @@
       ],
       "text_indices": [
         0,
-        33
+        32
       ],
       "standard_text": false,
       "bundled": false
@@ -3171,8 +3171,8 @@
       "spdx": "Apache-2.0 OR MIT",
       "authors": [],
       "text_indices": [
-        90,
-        114
+        89,
+        113
       ],
       "standard_text": false,
       "bundled": false
@@ -3186,7 +3186,7 @@
         "James Forster"
       ],
       "text_indices": [
-        116
+        115
       ],
       "standard_text": false,
       "bundled": false
@@ -3199,8 +3199,8 @@
         "Nathan Vegdahl"
       ],
       "text_indices": [
-        149,
-        150
+        148,
+        149
       ],
       "standard_text": false,
       "bundled": false
@@ -3214,7 +3214,7 @@
       ],
       "text_indices": [
         0,
-        134
+        133
       ],
       "standard_text": false,
       "bundled": false
@@ -3277,7 +3277,7 @@
       "spdx": "MIT",
       "authors": [],
       "text_indices": [
-        26
+        25
       ],
       "standard_text": true,
       "bundled": false
@@ -3288,7 +3288,7 @@
       "spdx": "MIT",
       "authors": [],
       "text_indices": [
-        26
+        25
       ],
       "standard_text": true,
       "bundled": false
@@ -3315,7 +3315,7 @@
         "The Rust Project Developers"
       ],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -3331,7 +3331,7 @@
       ],
       "text_indices": [
         0,
-        152,
+        151,
         1
       ],
       "standard_text": false,
@@ -3345,7 +3345,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -3359,8 +3359,8 @@
         "David Tolnay"
       ],
       "text_indices": [
-        18,
-        54
+        20,
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -3374,7 +3374,7 @@
       ],
       "text_indices": [
         171,
-        22
+        19
       ],
       "standard_text": false,
       "bundled": false
@@ -3401,7 +3401,7 @@
         "Graham Esau"
       ],
       "text_indices": [
-        77
+        76
       ],
       "standard_text": false,
       "bundled": false
@@ -3414,7 +3414,7 @@
         "Graham Esau"
       ],
       "text_indices": [
-        77
+        76
       ],
       "standard_text": false,
       "bundled": false
@@ -3428,7 +3428,7 @@
       ],
       "text_indices": [
         0,
-        46
+        45
       ],
       "standard_text": false,
       "bundled": false
@@ -3442,7 +3442,7 @@
         "Tom Almeida"
       ],
       "text_indices": [
-        26
+        25
       ],
       "standard_text": true,
       "bundled": false
@@ -3456,7 +3456,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -3468,7 +3468,7 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -3483,7 +3483,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -3498,7 +3498,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -3513,7 +3513,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -3528,7 +3528,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -3542,7 +3542,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -3555,7 +3555,7 @@
       "authors": [],
       "text_indices": [
         8,
-        61
+        60
       ],
       "standard_text": false,
       "bundled": false
@@ -3568,8 +3568,8 @@
         "Anthony Ramine"
       ],
       "text_indices": [
-        18,
-        52
+        20,
+        51
       ],
       "standard_text": false,
       "bundled": false
@@ -3582,7 +3582,7 @@
         "Armin Ronacher"
       ],
       "text_indices": [
-        30
+        29
       ],
       "standard_text": false,
       "bundled": false
@@ -3638,7 +3638,7 @@
       ],
       "text_indices": [
         4,
-        91
+        90
       ],
       "standard_text": false,
       "bundled": false
@@ -3665,7 +3665,7 @@
       "authors": [],
       "text_indices": [
         0,
-        135
+        134
       ],
       "standard_text": false,
       "bundled": false
@@ -3678,8 +3678,8 @@
         "Frank Denis"
       ],
       "text_indices": [
-        59,
-        119
+        58,
+        118
       ],
       "standard_text": false,
       "bundled": false
@@ -3690,8 +3690,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        131,
-        132
+        130,
+        131
       ],
       "standard_text": false,
       "bundled": false
@@ -3704,7 +3704,7 @@
         "Carl Lerche"
       ],
       "text_indices": [
-        24
+        23
       ],
       "standard_text": false,
       "bundled": false
@@ -3717,7 +3717,7 @@
         "Orson Peters"
       ],
       "text_indices": [
-        128
+        127
       ],
       "standard_text": false,
       "bundled": false
@@ -3731,7 +3731,7 @@
       ],
       "text_indices": [
         0,
-        47
+        46
       ],
       "standard_text": false,
       "bundled": false
@@ -3775,7 +3775,7 @@
         "Joshua Barretto"
       ],
       "text_indices": [
-        65
+        64
       ],
       "standard_text": false,
       "bundled": false
@@ -3790,7 +3790,7 @@
         "Joshua Barretto"
       ],
       "text_indices": [
-        65
+        64
       ],
       "standard_text": false,
       "bundled": false
@@ -3820,7 +3820,7 @@
       ],
       "text_indices": [
         0,
-        57
+        56
       ],
       "standard_text": false,
       "bundled": false
@@ -3833,7 +3833,7 @@
         "Nikolai Vazquez"
       ],
       "text_indices": [
-        59,
+        58,
         192
       ],
       "standard_text": false,
@@ -3847,8 +3847,8 @@
         "Nathan Vegdahl"
       ],
       "text_indices": [
-        149,
-        91
+        148,
+        90
       ],
       "standard_text": false,
       "bundled": false
@@ -3861,7 +3861,7 @@
         "Yevhenii Reizner"
       ],
       "text_indices": [
-        122
+        121
       ],
       "standard_text": false,
       "bundled": false
@@ -3875,7 +3875,7 @@
       ],
       "text_indices": [
         0,
-        39
+        38
       ],
       "standard_text": false,
       "bundled": false
@@ -3888,7 +3888,7 @@
         "Peter Glotfelty"
       ],
       "text_indices": [
-        139
+        138
       ],
       "standard_text": false,
       "bundled": false
@@ -3901,7 +3901,7 @@
         "Peter Glotfelty"
       ],
       "text_indices": [
-        139
+        138
       ],
       "standard_text": false,
       "bundled": false
@@ -3914,8 +3914,8 @@
         "Christian Visintin"
       ],
       "text_indices": [
-        26,
-        18
+        25,
+        20
       ],
       "standard_text": true,
       "bundled": false
@@ -3928,8 +3928,8 @@
         "Nicolas Silva"
       ],
       "text_indices": [
-        26,
-        18
+        25,
+        20
       ],
       "standard_text": true,
       "bundled": false
@@ -3941,21 +3941,7 @@
       "authors": [],
       "text_indices": [
         0,
-        117
-      ],
-      "standard_text": false,
-      "bundled": false
-    },
-    {
-      "name": "syn",
-      "version": "2.0.119",
-      "spdx": "MIT OR Apache-2.0",
-      "authors": [
-        "David Tolnay"
-      ],
-      "text_indices": [
-        18,
-        1
+        116
       ],
       "standard_text": false,
       "bundled": false
@@ -3968,7 +3954,21 @@
         "David Tolnay"
       ],
       "text_indices": [
-        18,
+        20,
+        1
+      ],
+      "standard_text": false,
+      "bundled": false
+    },
+    {
+      "name": "syn",
+      "version": "2.0.119",
+      "spdx": "MIT OR Apache-2.0",
+      "authors": [
+        "David Tolnay"
+      ],
+      "text_indices": [
+        20,
         1
       ],
       "standard_text": false,
@@ -3982,7 +3982,7 @@
         "Nika Layzell"
       ],
       "text_indices": [
-        58
+        57
       ],
       "standard_text": false,
       "bundled": false
@@ -3995,7 +3995,7 @@
         "Nika Layzell"
       ],
       "text_indices": [
-        58
+        57
       ],
       "standard_text": false,
       "bundled": false
@@ -4008,8 +4008,8 @@
         "1Password"
       ],
       "text_indices": [
-        106,
-        154
+        105,
+        153
       ],
       "standard_text": false,
       "bundled": false
@@ -4024,7 +4024,7 @@
         "Nico Burns"
       ],
       "text_indices": [
-        26
+        25
       ],
       "standard_text": true,
       "bundled": false
@@ -4037,8 +4037,8 @@
         "Caleb Zulawski"
       ],
       "text_indices": [
-        59,
-        94
+        58,
+        93
       ],
       "standard_text": false,
       "bundled": false
@@ -4054,7 +4054,7 @@
       ],
       "text_indices": [
         0,
-        144
+        143
       ],
       "standard_text": false,
       "bundled": false
@@ -4067,7 +4067,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -4081,7 +4081,7 @@
         "David Tolnay"
       ],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -4095,7 +4095,7 @@
         "The image-rs Developers"
       ],
       "text_indices": [
-        104
+        103
       ],
       "standard_text": false,
       "bundled": false
@@ -4108,7 +4108,7 @@
         "Yevhenii Reizner"
       ],
       "text_indices": [
-        120
+        119
       ],
       "standard_text": false,
       "bundled": false
@@ -4121,7 +4121,7 @@
         "Yevhenii Reizner"
       ],
       "text_indices": [
-        120
+        119
       ],
       "standard_text": false,
       "bundled": false
@@ -4134,7 +4134,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        56
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -4147,9 +4147,9 @@
         "Lokathor"
       ],
       "text_indices": [
-        59,
-        129,
-        86
+        58,
+        128,
+        85
       ],
       "standard_text": false,
       "bundled": false
@@ -4161,7 +4161,7 @@
       "authors": [],
       "text_indices": [
         8,
-        61
+        60
       ],
       "standard_text": false,
       "bundled": false
@@ -4172,8 +4172,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        62,
-        61
+        61,
+        60
       ],
       "standard_text": false,
       "bundled": false
@@ -4185,7 +4185,7 @@
       "authors": [],
       "text_indices": [
         8,
-        61
+        60
       ],
       "standard_text": false,
       "bundled": false
@@ -4197,7 +4197,7 @@
       "authors": [],
       "text_indices": [
         8,
-        61
+        60
       ],
       "standard_text": false,
       "bundled": false
@@ -4209,7 +4209,7 @@
       "authors": [],
       "text_indices": [
         8,
-        61
+        60
       ],
       "standard_text": false,
       "bundled": false
@@ -4220,8 +4220,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        62,
-        61
+        61,
+        60
       ],
       "standard_text": false,
       "bundled": false
@@ -4233,7 +4233,7 @@
       "authors": [],
       "text_indices": [
         8,
-        61
+        60
       ],
       "standard_text": false,
       "bundled": false
@@ -4247,7 +4247,7 @@
         "Tokio Contributors"
       ],
       "text_indices": [
-        155
+        154
       ],
       "standard_text": false,
       "bundled": false
@@ -4262,7 +4262,7 @@
         "David Barsky"
       ],
       "text_indices": [
-        155
+        154
       ],
       "standard_text": false,
       "bundled": false
@@ -4275,7 +4275,7 @@
         "Tokio Contributors"
       ],
       "text_indices": [
-        155
+        154
       ],
       "standard_text": false,
       "bundled": false
@@ -4290,7 +4290,7 @@
       ],
       "text_indices": [
         191,
-        137
+        136
       ],
       "standard_text": false,
       "bundled": false
@@ -4307,7 +4307,7 @@
       ],
       "text_indices": [
         0,
-        117
+        116
       ],
       "standard_text": false,
       "bundled": false
@@ -4320,7 +4320,7 @@
         "Chip Senkbeil"
       ],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -4361,7 +4361,7 @@
       ],
       "text_indices": [
         0,
-        36
+        35
       ],
       "standard_text": false,
       "bundled": false
@@ -4378,7 +4378,7 @@
       ],
       "text_indices": [
         0,
-        36
+        35
       ],
       "standard_text": false,
       "bundled": false
@@ -4391,9 +4391,9 @@
         "David Tolnay"
       ],
       "text_indices": [
-        18,
+        20,
         1,
-        20
+        22
       ],
       "standard_text": false,
       "bundled": false
@@ -4406,7 +4406,7 @@
         "Axel Forsman"
       ],
       "text_indices": [
-        106
+        105
       ],
       "standard_text": false,
       "bundled": false
@@ -4419,8 +4419,8 @@
         "Manish Goregaokar"
       ],
       "text_indices": [
-        136,
-        137
+        135,
+        136
       ],
       "standard_text": false,
       "bundled": false
@@ -4435,7 +4435,7 @@
       ],
       "text_indices": [
         0,
-        36
+        35
       ],
       "standard_text": false,
       "bundled": false
@@ -4449,7 +4449,7 @@
       ],
       "text_indices": [
         0,
-        135
+        134
       ],
       "standard_text": false,
       "bundled": false
@@ -4464,7 +4464,7 @@
       ],
       "text_indices": [
         0,
-        36
+        35
       ],
       "standard_text": false,
       "bundled": false
@@ -4478,7 +4478,7 @@
       ],
       "text_indices": [
         0,
-        23
+        21
       ],
       "standard_text": false,
       "bundled": false
@@ -4489,8 +4489,8 @@
       "spdx": "Apache-2.0 OR MIT",
       "authors": [],
       "text_indices": [
-        90,
-        114
+        89,
+        113
       ],
       "standard_text": false,
       "bundled": false
@@ -4503,7 +4503,7 @@
         "Simon Sapin"
       ],
       "text_indices": [
-        18,
+        20,
         1
       ],
       "standard_text": false,
@@ -4517,8 +4517,8 @@
         "Henri Sivonen"
       ],
       "text_indices": [
-        59,
-        60
+        58,
+        59
       ],
       "standard_text": false,
       "bundled": false
@@ -4534,7 +4534,7 @@
       ],
       "text_indices": [
         0,
-        27
+        26
       ],
       "standard_text": false,
       "bundled": false
@@ -4561,8 +4561,8 @@
         "Andrew Gallant"
       ],
       "text_indices": [
-        21,
-        22
+        18,
+        19
       ],
       "standard_text": false,
       "bundled": false
@@ -4573,8 +4573,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        75,
-        76
+        74,
+        75
       ],
       "standard_text": false,
       "bundled": false
@@ -4588,7 +4588,7 @@
       ],
       "text_indices": [
         0,
-        97
+        96
       ],
       "standard_text": false,
       "bundled": false
@@ -4601,7 +4601,7 @@
         "Harry Fei"
       ],
       "text_indices": [
-        82
+        81
       ],
       "standard_text": false,
       "bundled": false
@@ -4615,7 +4615,7 @@
       ],
       "text_indices": [
         171,
-        22
+        19
       ],
       "standard_text": false,
       "bundled": false
@@ -4626,8 +4626,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        31,
-        32
+        30,
+        31
       ],
       "standard_text": false,
       "bundled": false
@@ -4638,8 +4638,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        31,
-        32
+        30,
+        31
       ],
       "standard_text": false,
       "bundled": false
@@ -4650,8 +4650,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        31,
-        32
+        30,
+        31
       ],
       "standard_text": false,
       "bundled": false
@@ -4662,8 +4662,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        31,
-        32
+        30,
+        31
       ],
       "standard_text": false,
       "bundled": false
@@ -4674,8 +4674,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        31,
-        32
+        30,
+        31
       ],
       "standard_text": false,
       "bundled": false
@@ -4686,8 +4686,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        31,
-        32
+        30,
+        31
       ],
       "standard_text": false,
       "bundled": false
@@ -4698,8 +4698,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        31,
-        32
+        30,
+        31
       ],
       "standard_text": false,
       "bundled": false
@@ -4710,8 +4710,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        31,
-        32
+        30,
+        31
       ],
       "standard_text": false,
       "bundled": false
@@ -4722,8 +4722,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        31,
-        32
+        30,
+        31
       ],
       "standard_text": false,
       "bundled": false
@@ -4734,8 +4734,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        31,
-        32
+        30,
+        31
       ],
       "standard_text": false,
       "bundled": false
@@ -4746,8 +4746,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        31,
-        32
+        30,
+        31
       ],
       "standard_text": false,
       "bundled": false
@@ -4758,8 +4758,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        31,
-        32
+        30,
+        31
       ],
       "standard_text": false,
       "bundled": false
@@ -4770,8 +4770,8 @@
       "spdx": "MIT OR Apache-2.0",
       "authors": [],
       "text_indices": [
-        31,
-        32
+        30,
+        31
       ],
       "standard_text": false,
       "bundled": false
@@ -4782,7 +4782,7 @@
       "spdx": "MIT",
       "authors": [],
       "text_indices": [
-        63
+        62
       ],
       "standard_text": false,
       "bundled": false
@@ -4793,7 +4793,7 @@
       "spdx": "MIT",
       "authors": [],
       "text_indices": [
-        63
+        62
       ],
       "standard_text": false,
       "bundled": false
@@ -4806,7 +4806,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        56
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -4820,7 +4820,7 @@
       ],
       "text_indices": [
         0,
-        140
+        139
       ],
       "standard_text": false,
       "bundled": false
@@ -4833,7 +4833,7 @@
         "Evgeniy Reizner"
       ],
       "text_indices": [
-        138
+        137
       ],
       "standard_text": false,
       "bundled": false
@@ -4846,7 +4846,7 @@
         "Douman"
       ],
       "text_indices": [
-        54
+        53
       ],
       "standard_text": false,
       "bundled": false
@@ -4859,7 +4859,7 @@
         "Manish Goregaokar"
       ],
       "text_indices": [
-        56
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -4872,7 +4872,7 @@
         "Manish Goregaokar"
       ],
       "text_indices": [
-        56
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -4883,9 +4883,9 @@
       "spdx": "BSD-2-Clause OR Apache-2.0 OR MIT",
       "authors": [],
       "text_indices": [
+        69,
         70,
-        71,
-        72
+        71
       ],
       "standard_text": false,
       "bundled": false
@@ -4896,9 +4896,9 @@
       "spdx": "BSD-2-Clause OR Apache-2.0 OR MIT",
       "authors": [],
       "text_indices": [
+        69,
         70,
-        71,
-        72
+        71
       ],
       "standard_text": false,
       "bundled": false
@@ -4911,7 +4911,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        56
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -4924,7 +4924,7 @@
         "Manish Goregaokar"
       ],
       "text_indices": [
-        56
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -4937,7 +4937,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        56
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -4950,7 +4950,7 @@
         "The ICU4X Project Developers"
       ],
       "text_indices": [
-        56
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -4963,7 +4963,7 @@
         "Manish Goregaokar"
       ],
       "text_indices": [
-        56
+        55
       ],
       "standard_text": false,
       "bundled": false
@@ -4979,7 +4979,7 @@
         "Chris Hennick"
       ],
       "text_indices": [
-        65
+        64
       ],
       "standard_text": false,
       "bundled": false
@@ -5014,9 +5014,9 @@
       "spdx": "MIT OR Apache-2.0 OR Zlib",
       "authors": [],
       "text_indices": [
+        105,
         106,
-        107,
-        108
+        107
       ],
       "standard_text": false,
       "bundled": false
@@ -5027,9 +5027,9 @@
       "spdx": "MIT OR Apache-2.0 OR Zlib",
       "authors": [],
       "text_indices": [
-        26,
-        18,
-        95
+        25,
+        20,
+        94
       ],
       "standard_text": true,
       "bundled": false
@@ -5042,9 +5042,9 @@
         "caleb"
       ],
       "text_indices": [
+        105,
         106,
-        107,
-        108
+        107
       ],
       "standard_text": false,
       "bundled": false
@@ -5124,18 +5124,6 @@
       "body": "Copyright 2024 - 2026 Longbridge <https://longbridge.com>\n\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\n\n\thttp://www.apache.org/licenses/LICENSE-2.0\n\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.\n\n\n                              Apache License\n                        Version 2.0, January 2004\n                     http://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n   \"License\" shall mean the terms and conditions for use, reproduction,\n   and distribution as defined by Sections 1 through 9 of this document.\n\n   \"Licensor\" shall mean the copyright owner or entity authorized by\n   the copyright owner that is granting the License.\n\n   \"Legal Entity\" shall mean the union of the acting entity and all\n   other entities that control, are controlled by, or are under common\n   control with that entity. For the purposes of this definition,\n   \"control\" means (i) the power, direct or indirect, to cause the\n   direction or management of such entity, whether by contract or\n   otherwise, or (ii) ownership of fifty percent (50%) or more of the\n   outstanding shares, or (iii) beneficial ownership of such entity.\n\n   \"You\" (or \"Your\") shall mean an individual or Legal Entity\n   exercising permissions granted by this License.\n\n   \"Source\" form shall mean the preferred form for making modifications,\n   including but not limited to software source code, documentation\n   source, and configuration files.\n\n   \"Object\" form shall mean any form resulting from mechanical\n   transformation or translation of a Source form, including but\n   not limited to compiled object code, generated documentation,\n   and conversions to other media types.\n\n   \"Work\" shall mean the work of authorship, whether in Source or\n   Object form, made available under the License, as indicated by a\n   copyright notice that is included in or attached to the work\n   (an example is provided in the Appendix below).\n\n   \"Derivative Works\" shall mean any work, whether in Source or Object\n   form, that is based on (or derived from) the Work and for which the\n   editorial revisions, annotations, elaborations, or other modifications\n   represent, as a whole, an original work of authorship. For the purposes\n   of this License, Derivative Works shall not include works that remain\n   separable from, or merely link (or bind by name) to the interfaces of,\n   the Work and Derivative Works thereof.\n\n   \"Contribution\" shall mean any work of authorship, including\n   the original version of the Work and any modifications or additions\n   to that Work or Derivative Works thereof, that is intentionally\n   submitted to Licensor for inclusion in the Work by the copyright owner\n   or by an individual or Legal Entity authorized to submit on behalf of\n   the copyright owner. For the purposes of this definition, \"submitted\"\n   means any form of electronic, verbal, or written communication sent\n   to the Licensor or its representatives, including but not limited to\n   communication on electronic mailing lists, source code control systems,\n   and issue tracking systems that are managed by, or on behalf of, the\n   Licensor for the purpose of discussing and improving the Work, but\n   excluding communication that is conspicuously marked or otherwise\n   designated in writing by the copyright owner as \"Not a Contribution.\"\n\n   \"Contributor\" shall mean Licensor and any individual or Legal Entity\n   on behalf of whom a Contribution has been received by Licensor and\n   subsequently incorporated within the Work.\n\n2. Grant of Copyright License. Subject to the terms and conditions of\n   this License, each Contributor hereby grants to You a perpetual,\n   worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n   copyright license to reproduce, prepare Derivative Works of,\n   publicly display, publicly perform, sublicense, and distribute the\n   Work and such Derivative Works in Source or Object form.\n\n3. Grant of Patent License. Subject to the terms and conditions of\n   this License, each Contributor hereby grants to You a perpetual,\n   worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n   (except as stated in this section) patent license to make, have made,\n   use, offer to sell, sell, import, and otherwise transfer the Work,\n   where such license applies only to those patent claims licensable\n   by such Contributor that are necessarily infringed by their\n   Contribution(s) alone or by combination of their Contribution(s)\n   with the Work to which such Contribution(s) was submitted. If You\n   institute patent litigation against any entity (including a\n   cross-claim or counterclaim in a lawsuit) alleging that the Work\n   or a Contribution incorporated within the Work constitutes direct\n   or contributory patent infringement, then any patent licenses\n   granted to You under this License for that Work shall terminate\n   as of the date such litigation is filed.\n\n4. Redistribution. You may reproduce and distribute copies of the\n   Work or Derivative Works thereof in any medium, with or without\n   modifications, and in Source or Object form, provided that You\n   meet the following conditions:\n\n   (a) You must give any other recipients of the Work or\n       Derivative Works a copy of this License; and\n\n   (b) You must cause any modified files to carry prominent notices\n       stating that You changed the files; and\n\n   (c) You must retain, in the Source form of any Derivative Works\n       that You distribute, all copyright, patent, trademark, and\n       attribution notices from the Source form of the Work,\n       excluding those notices that do not pertain to any part of\n       the Derivative Works; and\n\n   (d) If the Work includes a \"NOTICE\" text file as part of its\n       distribution, then any Derivative Works that You distribute must\n       include a readable copy of the attribution notices contained\n       within such NOTICE file, excluding those notices that do not\n       pertain to any part of the Derivative Works, in at least one\n       of the following places: within a NOTICE text file distributed\n       as part of the Derivative Works; within the Source form or\n       documentation, if provided along with the Derivative Works; or,\n       within a display generated by the Derivative Works, if and\n       wherever such third-party notices normally appear. The contents\n       of the NOTICE file are for informational purposes only and\n       do not modify the License. You may add Your own attribution\n       notices within Derivative Works that You distribute, alongside\n       or as an addendum to the NOTICE text from the Work, provided\n       that such additional attribution notices cannot be construed\n       as modifying the License.\n\n   You may add Your own copyright statement to Your modifications and\n   may provide additional or different license terms and conditions\n   for use, reproduction, or distribution of Your modifications, or\n   for any such Derivative Works as a whole, provided Your use,\n   reproduction, and distribution of the Work otherwise complies with\n   the conditions stated in this License.\n\n5. Submission of Contributions. Unless You explicitly state otherwise,\n   any Contribution intentionally submitted for inclusion in the Work\n   by You to the Licensor shall be under the terms and conditions of\n   this License, without any additional terms or conditions.\n   Notwithstanding the above, nothing herein shall supersede or modify\n   the terms of any separate license agreement you may have executed\n   with Licensor regarding such Contributions.\n\n6. Trademarks. This License does not grant permission to use the trade\n   names, trademarks, service marks, or product names of the Licensor,\n   except as required for reasonable and customary use in describing the\n   origin of the Work and reproducing the content of the NOTICE file.\n\n7. Disclaimer of Warranty. Unless required by applicable law or\n   agreed to in writing, Licensor provides the Work (and each\n   Contributor provides its Contributions) on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n   implied, including, without limitation, any warranties or conditions\n   of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n   PARTICULAR PURPOSE. You are solely responsible for determining the\n   appropriateness of using or redistributing the Work and assume any\n   risks associated with Your exercise of permissions under this License.\n\n8. Limitation of Liability. In no event and under no legal theory,\n   whether in tort (including negligence), contract, or otherwise,\n   unless required by applicable law (such as deliberate and grossly\n   negligent acts) or agreed to in writing, shall any Contributor be\n   liable to You for damages, including any direct, indirect, special,\n   incidental, or consequential damages of any character arising as a\n   result of this License or out of the use or inability to use the\n   Work (including but not limited to damages for loss of goodwill,\n   work stoppage, computer failure or malfunction, or any and all\n   other commercial damages or losses), even if such Contributor\n   has been advised of the possibility of such damages.\n\n9. Accepting Warranty or Additional Liability. While redistributing\n   the Work or Derivative Works thereof, You may choose to offer,\n   and charge a fee for, acceptance of support, warranty, indemnity,\n   or other liability obligations and/or rights consistent with this\n   License. However, in accepting such obligations, You may act only\n   on Your own behalf and on Your sole responsibility, not on behalf\n   of any other Contributor, and only if You agree to indemnify,\n   defend, and hold each Contributor harmless for any liability\n   incurred by, or claims asserted against, such Contributor by reason\n   of your accepting any such warranty or additional liability.\n\nEND OF TERMS AND CONDITIONS"
     },
     {
-      "spdx": "Apache-2.0",
-      "body": "                              Apache License\n                        Version 2.0, January 2004\n                     http://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n   \"License\" shall mean the terms and conditions for use, reproduction,\n   and distribution as defined by Sections 1 through 9 of this document.\n\n   \"Licensor\" shall mean the copyright owner or entity authorized by\n   the copyright owner that is granting the License.\n\n   \"Legal Entity\" shall mean the union of the acting entity and all\n   other entities that control, are controlled by, or are under common\n   control with that entity. For the purposes of this definition,\n   \"control\" means (i) the power, direct or indirect, to cause the\n   direction or management of such entity, whether by contract or\n   otherwise, or (ii) ownership of fifty percent (50%) or more of the\n   outstanding shares, or (iii) beneficial ownership of such entity.\n\n   \"You\" (or \"Your\") shall mean an individual or Legal Entity\n   exercising permissions granted by this License.\n\n   \"Source\" form shall mean the preferred form for making modifications,\n   including but not limited to software source code, documentation\n   source, and configuration files.\n\n   \"Object\" form shall mean any form resulting from mechanical\n   transformation or translation of a Source form, including but\n   not limited to compiled object code, generated documentation,\n   and conversions to other media types.\n\n   \"Work\" shall mean the work of authorship, whether in Source or\n   Object form, made available under the License, as indicated by a\n   copyright notice that is included in or attached to the work\n   (an example is provided in the Appendix below).\n\n   \"Derivative Works\" shall mean any work, whether in Source or Object\n   form, that is based on (or derived from) the Work and for which the\n   editorial revisions, annotations, elaborations, or other modifications\n   represent, as a whole, an original work of authorship. For the purposes\n   of this License, Derivative Works shall not include works that remain\n   separable from, or merely link (or bind by name) to the interfaces of,\n   the Work and Derivative Works thereof.\n\n   \"Contribution\" shall mean any work of authorship, including\n   the original version of the Work and any modifications or additions\n   to that Work or Derivative Works thereof, that is intentionally\n   submitted to Licensor for inclusion in the Work by the copyright owner\n   or by an individual or Legal Entity authorized to submit on behalf of\n   the copyright owner. For the purposes of this definition, \"submitted\"\n   means any form of electronic, verbal, or written communication sent\n   to the Licensor or its representatives, including but not limited to\n   communication on electronic mailing lists, source code control systems,\n   and issue tracking systems that are managed by, or on behalf of, the\n   Licensor for the purpose of discussing and improving the Work, but\n   excluding communication that is conspicuously marked or otherwise\n   designated in writing by the copyright owner as \"Not a Contribution.\"\n\n   \"Contributor\" shall mean Licensor and any individual or Legal Entity\n   on behalf of whom a Contribution has been received by Licensor and\n   subsequently incorporated within the Work.\n\n2. Grant of Copyright License. Subject to the terms and conditions of\n   this License, each Contributor hereby grants to You a perpetual,\n   worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n   copyright license to reproduce, prepare Derivative Works of,\n   publicly display, publicly perform, sublicense, and distribute the\n   Work and such Derivative Works in Source or Object form.\n\n3. Grant of Patent License. Subject to the terms and conditions of\n   this License, each Contributor hereby grants to You a perpetual,\n   worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n   (except as stated in this section) patent license to make, have made,\n   use, offer to sell, sell, import, and otherwise transfer the Work,\n   where such license applies only to those patent claims licensable\n   by such Contributor that are necessarily infringed by their\n   Contribution(s) alone or by combination of their Contribution(s)\n   with the Work to which such Contribution(s) was submitted. If You\n   institute patent litigation against any entity (including a\n   cross-claim or counterclaim in a lawsuit) alleging that the Work\n   or a Contribution incorporated within the Work constitutes direct\n   or contributory patent infringement, then any patent licenses\n   granted to You under this License for that Work shall terminate\n   as of the date such litigation is filed.\n\n4. Redistribution. You may reproduce and distribute copies of the\n   Work or Derivative Works thereof in any medium, with or without\n   modifications, and in Source or Object form, provided that You\n   meet the following conditions:\n\n   (a) You must give any other recipients of the Work or\n       Derivative Works a copy of this License; and\n\n   (b) You must cause any modified files to carry prominent notices\n       stating that You changed the files; and\n\n   (c) You must retain, in the Source form of any Derivative Works\n       that You distribute, all copyright, patent, trademark, and\n       attribution notices from the Source form of the Work,\n       excluding those notices that do not pertain to any part of\n       the Derivative Works; and\n\n   (d) If the Work includes a \"NOTICE\" text file as part of its\n       distribution, then any Derivative Works that You distribute must\n       include a readable copy of the attribution notices contained\n       within such NOTICE file, excluding those notices that do not\n       pertain to any part of the Derivative Works, in at least one\n       of the following places: within a NOTICE text file distributed\n       as part of the Derivative Works; within the Source form or\n       documentation, if provided along with the Derivative Works; or,\n       within a display generated by the Derivative Works, if and\n       wherever such third-party notices normally appear. The contents\n       of the NOTICE file are for informational purposes only and\n       do not modify the License. You may add Your own attribution\n       notices within Derivative Works that You distribute, alongside\n       or as an addendum to the NOTICE text from the Work, provided\n       that such additional attribution notices cannot be construed\n       as modifying the License.\n\n   You may add Your own copyright statement to Your modifications and\n   may provide additional or different license terms and conditions\n   for use, reproduction, or distribution of Your modifications, or\n   for any such Derivative Works as a whole, provided Your use,\n   reproduction, and distribution of the Work otherwise complies with\n   the conditions stated in this License.\n\n5. Submission of Contributions. Unless You explicitly state otherwise,\n   any Contribution intentionally submitted for inclusion in the Work\n   by You to the Licensor shall be under the terms and conditions of\n   this License, without any additional terms or conditions.\n   Notwithstanding the above, nothing herein shall supersede or modify\n   the terms of any separate license agreement you may have executed\n   with Licensor regarding such Contributions.\n\n6. Trademarks. This License does not grant permission to use the trade\n   names, trademarks, service marks, or product names of the Licensor,\n   except as required for reasonable and customary use in describing the\n   origin of the Work and reproducing the content of the NOTICE file.\n\n7. Disclaimer of Warranty. Unless required by applicable law or\n   agreed to in writing, Licensor provides the Work (and each\n   Contributor provides its Contributions) on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n   implied, including, without limitation, any warranties or conditions\n   of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n   PARTICULAR PURPOSE. You are solely responsible for determining the\n   appropriateness of using or redistributing the Work and assume any\n   risks associated with Your exercise of permissions under this License.\n\n8. Limitation of Liability. In no event and under no legal theory,\n   whether in tort (including negligence), contract, or otherwise,\n   unless required by applicable law (such as deliberate and grossly\n   negligent acts) or agreed to in writing, shall any Contributor be\n   liable to You for damages, including any direct, indirect, special,\n   incidental, or consequential damages of any character arising as a\n   result of this License or out of the use or inability to use the\n   Work (including but not limited to damages for loss of goodwill,\n   work stoppage, computer failure or malfunction, or any and all\n   other commercial damages or losses), even if such Contributor\n   has been advised of the possibility of such damages.\n\n9. Accepting Warranty or Additional Liability. While redistributing\n   the Work or Derivative Works thereof, You may choose to offer,\n   and charge a fee for, acceptance of support, warranty, indemnity,\n   or other liability obligations and/or rights consistent with this\n   License. However, in accepting such obligations, You may act only\n   on Your own behalf and on Your sole responsibility, not on behalf\n   of any other Contributor, and only if You agree to indemnify,\n   defend, and hold each Contributor harmless for any liability\n   incurred by, or claims asserted against, such Contributor by reason\n   of your accepting any such warranty or additional liability.\n\nEND OF TERMS AND CONDITIONS"
-    },
-    {
-      "spdx": "0BSD",
-      "body": "BSD Zero Clause License\n\nCopyright (c) 2018 Stephane Raux\n\nPermission to use, copy, modify, and/or distribute this software for any\npurpose with or without fee is hereby granted.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH\nREGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY\nAND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,\nINDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM\nLOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR\nOTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR\nPERFORMANCE OF THIS SOFTWARE."
-    },
-    {
-      "spdx": "UNICODE",
-      "body": "UNICODE LICENSE V3\n\nCOPYRIGHT AND PERMISSION NOTICE\n\nCopyright © 1991-2023 Unicode, Inc.\n\nNOTICE TO USER: Carefully read the following legal agreement. BY\nDOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR\nSOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE\nTERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT\nDOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.\n\nPermission is hereby granted, free of charge, to any person obtaining a\ncopy of data files and any associated documentation (the \"Data Files\") or\nsoftware and any associated documentation (the \"Software\") to deal in the\nData Files or Software without restriction, including without limitation\nthe rights to use, copy, modify, merge, publish, distribute, and/or sell\ncopies of the Data Files or Software, and to permit persons to whom the\nData Files or Software are furnished to do so, provided that either (a)\nthis copyright and permission notice appear with all copies of the Data\nFiles or Software, or (b) this copyright and permission notice appear in\nassociated Documentation.\n\nTHE DATA FILES AND SOFTWARE ARE PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY\nKIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF\nTHIRD PARTY RIGHTS.\n\nIN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE\nBE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,\nOR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,\nWHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,\nARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA\nFILES OR SOFTWARE.\n\nExcept as contained in this notice, the name of a copyright holder shall\nnot be used in advertising or otherwise to promote the sale, use or other\ndealings in these Data Files or Software without prior written\nauthorization of the copyright holder."
-    },
-    {
       "spdx": "MIT",
       "body": "The MIT License (MIT)\n\nCopyright (c) 2015 Andrew Gallant\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in\nall copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\nTHE SOFTWARE."
     },
@@ -5144,8 +5132,16 @@
       "body": "This is free and unencumbered software released into the public domain.\n\nAnyone is free to copy, modify, publish, use, compile, sell, or\ndistribute this software, either in source code form or as a compiled\nbinary, for any purpose, commercial or non-commercial, and by any\nmeans.\n\nIn jurisdictions that recognize copyright laws, the author or authors\nof this software dedicate any and all copyright interest in the\nsoftware to the public domain. We make this dedication for the benefit\nof the public at large and to the detriment of our heirs and\nsuccessors. We intend this dedication to be an overt act of\nrelinquishment in perpetuity of all present and future rights to this\nsoftware under copyright law.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\nIN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR\nOTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,\nARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR\nOTHER DEALINGS IN THE SOFTWARE.\n\nFor more information, please refer to <http://unlicense.org/>"
     },
     {
+      "spdx": "Apache-2.0",
+      "body": "                              Apache License\n                        Version 2.0, January 2004\n                     http://www.apache.org/licenses/\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n1. Definitions.\n\n   \"License\" shall mean the terms and conditions for use, reproduction,\n   and distribution as defined by Sections 1 through 9 of this document.\n\n   \"Licensor\" shall mean the copyright owner or entity authorized by\n   the copyright owner that is granting the License.\n\n   \"Legal Entity\" shall mean the union of the acting entity and all\n   other entities that control, are controlled by, or are under common\n   control with that entity. For the purposes of this definition,\n   \"control\" means (i) the power, direct or indirect, to cause the\n   direction or management of such entity, whether by contract or\n   otherwise, or (ii) ownership of fifty percent (50%) or more of the\n   outstanding shares, or (iii) beneficial ownership of such entity.\n\n   \"You\" (or \"Your\") shall mean an individual or Legal Entity\n   exercising permissions granted by this License.\n\n   \"Source\" form shall mean the preferred form for making modifications,\n   including but not limited to software source code, documentation\n   source, and configuration files.\n\n   \"Object\" form shall mean any form resulting from mechanical\n   transformation or translation of a Source form, including but\n   not limited to compiled object code, generated documentation,\n   and conversions to other media types.\n\n   \"Work\" shall mean the work of authorship, whether in Source or\n   Object form, made available under the License, as indicated by a\n   copyright notice that is included in or attached to the work\n   (an example is provided in the Appendix below).\n\n   \"Derivative Works\" shall mean any work, whether in Source or Object\n   form, that is based on (or derived from) the Work and for which the\n   editorial revisions, annotations, elaborations, or other modifications\n   represent, as a whole, an original work of authorship. For the purposes\n   of this License, Derivative Works shall not include works that remain\n   separable from, or merely link (or bind by name) to the interfaces of,\n   the Work and Derivative Works thereof.\n\n   \"Contribution\" shall mean any work of authorship, including\n   the original version of the Work and any modifications or additions\n   to that Work or Derivative Works thereof, that is intentionally\n   submitted to Licensor for inclusion in the Work by the copyright owner\n   or by an individual or Legal Entity authorized to submit on behalf of\n   the copyright owner. For the purposes of this definition, \"submitted\"\n   means any form of electronic, verbal, or written communication sent\n   to the Licensor or its representatives, including but not limited to\n   communication on electronic mailing lists, source code control systems,\n   and issue tracking systems that are managed by, or on behalf of, the\n   Licensor for the purpose of discussing and improving the Work, but\n   excluding communication that is conspicuously marked or otherwise\n   designated in writing by the copyright owner as \"Not a Contribution.\"\n\n   \"Contributor\" shall mean Licensor and any individual or Legal Entity\n   on behalf of whom a Contribution has been received by Licensor and\n   subsequently incorporated within the Work.\n\n2. Grant of Copyright License. Subject to the terms and conditions of\n   this License, each Contributor hereby grants to You a perpetual,\n   worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n   copyright license to reproduce, prepare Derivative Works of,\n   publicly display, publicly perform, sublicense, and distribute the\n   Work and such Derivative Works in Source or Object form.\n\n3. Grant of Patent License. Subject to the terms and conditions of\n   this License, each Contributor hereby grants to You a perpetual,\n   worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n   (except as stated in this section) patent license to make, have made,\n   use, offer to sell, sell, import, and otherwise transfer the Work,\n   where such license applies only to those patent claims licensable\n   by such Contributor that are necessarily infringed by their\n   Contribution(s) alone or by combination of their Contribution(s)\n   with the Work to which such Contribution(s) was submitted. If You\n   institute patent litigation against any entity (including a\n   cross-claim or counterclaim in a lawsuit) alleging that the Work\n   or a Contribution incorporated within the Work constitutes direct\n   or contributory patent infringement, then any patent licenses\n   granted to You under this License for that Work shall terminate\n   as of the date such litigation is filed.\n\n4. Redistribution. You may reproduce and distribute copies of the\n   Work or Derivative Works thereof in any medium, with or without\n   modifications, and in Source or Object form, provided that You\n   meet the following conditions:\n\n   (a) You must give any other recipients of the Work or\n       Derivative Works a copy of this License; and\n\n   (b) You must cause any modified files to carry prominent notices\n       stating that You changed the files; and\n\n   (c) You must retain, in the Source form of any Derivative Works\n       that You distribute, all copyright, patent, trademark, and\n       attribution notices from the Source form of the Work,\n       excluding those notices that do not pertain to any part of\n       the Derivative Works; and\n\n   (d) If the Work includes a \"NOTICE\" text file as part of its\n       distribution, then any Derivative Works that You distribute must\n       include a readable copy of the attribution notices contained\n       within such NOTICE file, excluding those notices that do not\n       pertain to any part of the Derivative Works, in at least one\n       of the following places: within a NOTICE text file distributed\n       as part of the Derivative Works; within the Source form or\n       documentation, if provided along with the Derivative Works; or,\n       within a display generated by the Derivative Works, if and\n       wherever such third-party notices normally appear. The contents\n       of the NOTICE file are for informational purposes only and\n       do not modify the License. You may add Your own attribution\n       notices within Derivative Works that You distribute, alongside\n       or as an addendum to the NOTICE text from the Work, provided\n       that such additional attribution notices cannot be construed\n       as modifying the License.\n\n   You may add Your own copyright statement to Your modifications and\n   may provide additional or different license terms and conditions\n   for use, reproduction, or distribution of Your modifications, or\n   for any such Derivative Works as a whole, provided Your use,\n   reproduction, and distribution of the Work otherwise complies with\n   the conditions stated in this License.\n\n5. Submission of Contributions. Unless You explicitly state otherwise,\n   any Contribution intentionally submitted for inclusion in the Work\n   by You to the Licensor shall be under the terms and conditions of\n   this License, without any additional terms or conditions.\n   Notwithstanding the above, nothing herein shall supersede or modify\n   the terms of any separate license agreement you may have executed\n   with Licensor regarding such Contributions.\n\n6. Trademarks. This License does not grant permission to use the trade\n   names, trademarks, service marks, or product names of the Licensor,\n   except as required for reasonable and customary use in describing the\n   origin of the Work and reproducing the content of the NOTICE file.\n\n7. Disclaimer of Warranty. Unless required by applicable law or\n   agreed to in writing, Licensor provides the Work (and each\n   Contributor provides its Contributions) on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n   implied, including, without limitation, any warranties or conditions\n   of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n   PARTICULAR PURPOSE. You are solely responsible for determining the\n   appropriateness of using or redistributing the Work and assume any\n   risks associated with Your exercise of permissions under this License.\n\n8. Limitation of Liability. In no event and under no legal theory,\n   whether in tort (including negligence), contract, or otherwise,\n   unless required by applicable law (such as deliberate and grossly\n   negligent acts) or agreed to in writing, shall any Contributor be\n   liable to You for damages, including any direct, indirect, special,\n   incidental, or consequential damages of any character arising as a\n   result of this License or out of the use or inability to use the\n   Work (including but not limited to damages for loss of goodwill,\n   work stoppage, computer failure or malfunction, or any and all\n   other commercial damages or losses), even if such Contributor\n   has been advised of the possibility of such damages.\n\n9. Accepting Warranty or Additional Liability. While redistributing\n   the Work or Derivative Works thereof, You may choose to offer,\n   and charge a fee for, acceptance of support, warranty, indemnity,\n   or other liability obligations and/or rights consistent with this\n   License. However, in accepting such obligations, You may act only\n   on Your own behalf and on Your sole responsibility, not on behalf\n   of any other Contributor, and only if You agree to indemnify,\n   defend, and hold each Contributor harmless for any liability\n   incurred by, or claims asserted against, such Contributor by reason\n   of your accepting any such warranty or additional liability.\n\nEND OF TERMS AND CONDITIONS"
+    },
+    {
       "spdx": "MIT",
       "body": "Copyright (c) 2013-2025 The rust-url developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE."
+    },
+    {
+      "spdx": "UNICODE",
+      "body": "UNICODE LICENSE V3\n\nCOPYRIGHT AND PERMISSION NOTICE\n\nCopyright © 1991-2023 Unicode, Inc.\n\nNOTICE TO USER: Carefully read the following legal agreement. BY\nDOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR\nSOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE\nTERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT\nDOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.\n\nPermission is hereby granted, free of charge, to any person obtaining a\ncopy of data files and any associated documentation (the \"Data Files\") or\nsoftware and any associated documentation (the \"Software\") to deal in the\nData Files or Software without restriction, including without limitation\nthe rights to use, copy, modify, merge, publish, distribute, and/or sell\ncopies of the Data Files or Software, and to permit persons to whom the\nData Files or Software are furnished to do so, provided that either (a)\nthis copyright and permission notice appear with all copies of the Data\nFiles or Software, or (b) this copyright and permission notice appear in\nassociated Documentation.\n\nTHE DATA FILES AND SOFTWARE ARE PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY\nKIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF\nTHIRD PARTY RIGHTS.\n\nIN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE\nBE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,\nOR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,\nWHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,\nARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA\nFILES OR SOFTWARE.\n\nExcept as contained in this notice, the name of a copyright holder shall\nnot be used in advertising or otherwise to promote the sale, use or other\ndealings in these Data Files or Software without prior written\nauthorization of the copyright holder."
     },
     {
       "spdx": "MIT",
@@ -5674,6 +5670,10 @@
     {
       "spdx": "MIT",
       "body": "Copyright (c) 2019 Tokio Contributors\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE."
+    },
+    {
+      "spdx": "0BSD",
+      "body": "BSD Zero Clause License\n\nCopyright (c) 2018 Stephane Raux\n\nPermission to use, copy, modify, and/or distribute this software for any\npurpose with or without fee is hereby granted.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH\nREGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY\nAND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,\nINDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM\nLOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR\nOTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR\nPERFORMANCE OF THIS SOFTWARE."
     },
     {
       "spdx": "LUCIDE",

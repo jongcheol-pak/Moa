@@ -301,8 +301,8 @@ MOA가 쓰는 오픈소스 구성 요소와 그 라이선스 전문이다. `carg
 | suppaftp | 10.0.2 | MIT OR Apache-2.0 | Christian Visintin |
 | svg_fmt | 0.4.5 | MIT/Apache-2.0 | Nicolas Silva |
 | svgtypes | 0.16.2 | Apache-2.0 OR MIT |  |
-| syn | 2.0.119 | MIT OR Apache-2.0 | David Tolnay |
 | syn | 3.0.10 | MIT OR Apache-2.0 | David Tolnay |
+| syn | 2.0.119 | MIT OR Apache-2.0 | David Tolnay |
 | synstructure | 0.14.0 | MIT | Nika Layzell |
 | synstructure | 0.13.2 | MIT | Nika Layzell |
 | sys-locale | 0.3.2 | MIT OR Apache-2.0 | 1Password |
@@ -1938,7 +1938,66 @@ TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
 END OF TERMS AND CONDITIONS
 ```
 
-### 19. Apache-2.0
+### 19. MIT
+
+적용: aho-corasick · byteorder · byteorder-lite · encoding_rs_io · globset · ignore · jiff · jiff · jiff-core · jiff-core · jiff-tzdb · jiff-tzdb · jiff-tzdb-platform · jiff-tzdb-platform · memchr · walkdir
+
+```text
+The MIT License (MIT)
+
+Copyright (c) 2015 Andrew Gallant
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
+### 20. Unlicense
+
+적용: aho-corasick · byteorder · byteorder-lite · globset · ignore · jiff · jiff · jiff-core · jiff-core · jiff-tzdb · jiff-tzdb · jiff-tzdb-platform · jiff-tzdb-platform · memchr · same-file · walkdir · winapi-util
+
+```text
+This is free and unencumbered software released into the public domain.
+
+Anyone is free to copy, modify, publish, use, compile, sell, or
+distribute this software, either in source code form or as a compiled
+binary, for any purpose, commercial or non-commercial, and by any
+means.
+
+In jurisdictions that recognize copyright laws, the author or authors
+of this software dedicate any and all copyright interest in the
+software to the public domain. We make this dedication for the benefit
+of the public at large and to the detriment of our heirs and
+successors. We intend this dedication to be an overt act of
+relinquishment in perpetuity of all present and future rights to this
+software under copyright law.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+
+For more information, please refer to <http://unlicense.org/>
+```
+
+### 21. Apache-2.0
 
 적용: accesskit · accesskit_consumer · accesskit_windows · anyhow · dyn-clone · enumn · inventory · itoa · libc · lyon_geom · lyon_path · mac · paste · proc-macro2 · profiling · profiling-procmacros · quote · ref-cast · ref-cast-impl · rustc-hash · rustversion · ryu · serde · serde-saphyr · serde_core · serde_derive · serde_derive_internals · serde_json · serde_repr · serde_urlencoded · suppaftp · svg_fmt · syn · syn · thiserror · thiserror-impl · typed-path · unicode-ident · utf-8 · zune-inflate
 
@@ -2121,28 +2180,39 @@ TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
 END OF TERMS AND CONDITIONS
 ```
 
-### 20. 0BSD
+### 22. MIT
 
-적용: enum-iterator · enum-iterator-derive
+적용: data-url · idna · percent-encoding · url
 
 ```text
-BSD Zero Clause License
+Copyright (c) 2013-2025 The rust-url developers
 
-Copyright (c) 2018 Stephane Raux
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
 
-Permission to use, copy, modify, and/or distribute this software for any
-purpose with or without fee is hereby granted.
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
 
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
-REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
-AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
-INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
-LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
-OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
-PERFORMANCE OF THIS SOFTWARE.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
 ```
 
-### 21. UNICODE
+### 23. UNICODE
 
 적용: unicode-ident
 
@@ -2188,98 +2258,7 @@ dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 ```
 
-### 22. MIT
-
-적용: aho-corasick · byteorder · byteorder-lite · encoding_rs_io · globset · ignore · jiff · jiff · jiff-core · jiff-core · jiff-tzdb · jiff-tzdb · jiff-tzdb-platform · jiff-tzdb-platform · memchr · walkdir
-
-```text
-The MIT License (MIT)
-
-Copyright (c) 2015 Andrew Gallant
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-```
-
-### 23. Unlicense
-
-적용: aho-corasick · byteorder · byteorder-lite · globset · ignore · jiff · jiff · jiff-core · jiff-core · jiff-tzdb · jiff-tzdb · jiff-tzdb-platform · jiff-tzdb-platform · memchr · same-file · walkdir · winapi-util
-
-```text
-This is free and unencumbered software released into the public domain.
-
-Anyone is free to copy, modify, publish, use, compile, sell, or
-distribute this software, either in source code form or as a compiled
-binary, for any purpose, commercial or non-commercial, and by any
-means.
-
-In jurisdictions that recognize copyright laws, the author or authors
-of this software dedicate any and all copyright interest in the
-software to the public domain. We make this dedication for the benefit
-of the public at large and to the detriment of our heirs and
-successors. We intend this dedication to be an overt act of
-relinquishment in perpetuity of all present and future rights to this
-software under copyright law.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
-IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR
-OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
-ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
-OTHER DEALINGS IN THE SOFTWARE.
-
-For more information, please refer to <http://unlicense.org/>
-```
-
 ### 24. MIT
-
-적용: data-url · idna · percent-encoding · url
-
-```text
-Copyright (c) 2013-2025 The rust-url developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-```
-
-### 25. MIT
 
 적용: slab
 
@@ -2311,7 +2290,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 26. Apache-2.0
+### 25. Apache-2.0
 
 적용: gpui-pre · gpui-pre-d3d11 · gpui-pre-derive-refineable · gpui-pre-http-client · gpui-pre-macros · gpui-pre-platform · gpui-pre-refineable · gpui-pre-scheduler · gpui-pre-shared-string · gpui-pre-sum-tree · gpui-pre-util · gpui-pre-windows
 
@@ -2540,7 +2519,7 @@ Apache License
    END OF TERMS AND CONDITIONS
 ```
 
-### 27. MIT
+### 26. MIT
 
 적용: accesskit · accesskit_consumer · accesskit_windows · lazy-regex-proc_macros · lyon_geom · lyon_path · mac · profiling · profiling-procmacros · rust-i18n-macro · rust-i18n-support · seahash · suppaftp · svg_fmt · taffy · zune-inflate
 
@@ -2572,7 +2551,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 28. MIT
+### 27. MIT
 
 적용: uuid
 
@@ -2605,7 +2584,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 29. Apache-2.0
+### 28. Apache-2.0
 
 적용: getrandom · getrandom
 
@@ -2813,7 +2792,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-### 30. MIT
+### 29. MIT
 
 적용: getrandom
 
@@ -2846,7 +2825,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 31. BSD-3-Clause
+### 30. BSD-3-Clause
 
 적용: sha1_smol
 
@@ -2913,7 +2892,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 32. Apache-2.0
+### 31. Apache-2.0
 
 적용: windows · windows-collections · windows-core · windows-future · windows-implement · windows-interface · windows-link · windows-numerics · windows-registry · windows-result · windows-strings · windows-sys · windows-threading
 
@@ -3121,7 +3100,7 @@ DEALINGS IN THE SOFTWARE.
    limitations under the License.
 ```
 
-### 33. MIT
+### 32. MIT
 
 적용: windows · windows-collections · windows-core · windows-future · windows-implement · windows-interface · windows-link · windows-numerics · windows-registry · windows-result · windows-strings · windows-sys · windows-threading
 
@@ -3149,7 +3128,7 @@ DEALINGS IN THE SOFTWARE.
     SOFTWARE
 ```
 
-### 34. MIT
+### 33. MIT
 
 적용: bitflags · bitflags · glob · log · num-traits · regex · regex-automata · regex-syntax
 
@@ -3181,7 +3160,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 35. MIT
+### 34. MIT
 
 적용: derive_more · derive_more-impl
 
@@ -3209,7 +3188,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 36. MIT
+### 35. MIT
 
 적용: convert_case
 
@@ -3237,7 +3216,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 37. MIT
+### 36. MIT
 
 적용: heck · unicode-bidi · unicode-id · unicode-segmentation · unicode-width
 
@@ -3269,7 +3248,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 38. Apache-2.0
+### 37. Apache-2.0
 
 적용: etagere
 
@@ -3289,7 +3268,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-### 39. MIT
+### 38. MIT
 
 적용: etagere
 
@@ -3316,7 +3295,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### 40. MIT
+### 39. MIT
 
 적용: euclid · string_cache
 
@@ -3348,7 +3327,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 41. MIT
+### 40. MIT
 
 적용: libm
 
@@ -3613,7 +3592,7 @@ have been licensed under extremely permissive terms.
 Copyright notices are retained in src/* files where relevant.
 ```
 
-### 42. MIT
+### 41. MIT
 
 적용: bytes
 
@@ -3645,7 +3624,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 43. Apache-2.0
+### 42. Apache-2.0
 
 적용: http
 
@@ -3853,7 +3832,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-### 44. MIT
+### 43. MIT
 
 적용: http
 
@@ -3885,7 +3864,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 45. MIT
+### 44. MIT
 
 적용: http-body
 
@@ -3917,7 +3896,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 46. MIT
+### 45. MIT
 
 적용: lock_api · parking_lot · parking_lot_core
 
@@ -3949,7 +3928,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 47. MIT
+### 46. MIT
 
 적용: scopeguard
 
@@ -3981,7 +3960,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 48. MIT
+### 47. MIT
 
 적용: smallvec
 
@@ -4013,7 +3992,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 49. MIT
+### 48. MIT
 
 적용: indexmap
 
@@ -4045,7 +4024,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 50. MIT
+### 49. MIT
 
 적용: equivalent
 
@@ -4077,7 +4056,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 51. MIT
+### 50. MIT
 
 적용: hashbrown
 
@@ -4109,7 +4088,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 52. Zlib
+### 51. Zlib
 
 적용: foldhash
 
@@ -4135,7 +4114,7 @@ the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 ```
 
-### 53. MIT
+### 52. MIT
 
 적용: serde_urlencoded
 
@@ -4167,7 +4146,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 54. MIT
+### 53. MIT
 
 적용: form_urlencoded
 
@@ -4199,7 +4178,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 55. BSL-1.0
+### 54. BSL-1.0
 
 적용: ryu · xxhash-rust
 
@@ -4229,7 +4208,7 @@ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 56. MIT
+### 55. MIT
 
 적용: idna_adapter
 
@@ -4261,7 +4240,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 57. Unicode-3.0
+### 56. Unicode-3.0
 
 적용: icu_collections · icu_locale_core · icu_locale_fallback · icu_locale_fallback_data · icu_normalizer · icu_normalizer_data · icu_properties · icu_properties_data · icu_provider · icu_segmenter · icu_segmenter_data · litemap · potential_utf · tinystr · writeable · yoke · yoke-derive · zerofrom · zerofrom-derive · zerotrie · zerovec · zerovec-derive
 
@@ -4314,7 +4293,7 @@ Portions of ICU4X may have been adapted from ICU4C and/or ICU4J.
 ICU 1.8.1 to ICU 57.1 © 1995-2016 International Business Machines Corporation and others.
 ```
 
-### 58. MIT
+### 57. MIT
 
 적용: stable_deref_trait
 
@@ -4346,7 +4325,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 59. MIT
+### 58. MIT
 
 적용: synstructure · synstructure
 
@@ -4360,7 +4339,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### 60. Apache-2.0
+### 59. Apache-2.0
 
 적용: encoding_rs · kurbo · multiversion · multiversion-macros · multiversion_no_op · nohash-hasher · polycool · siphasher · static_assertions · target-features · tinyvec · utf8_iter
 
@@ -4569,7 +4548,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    limitations under the License.
 ```
 
-### 61. MIT
+### 60. MIT
 
 적용: encoding_rs · multiversion_no_op · utf8_iter
 
@@ -4601,7 +4580,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 62. MIT
+### 61. MIT
 
 적용: annotate-snippets · anstyle · serde_spanned · toml · toml_datetime · toml_datetime · toml_edit · toml_edit · toml_parser · toml_write
 
@@ -4627,7 +4606,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 63. Apache-2.0
+### 62. Apache-2.0
 
 적용: annotate-snippets · toml_datetime · toml_parser
 
@@ -4835,7 +4814,7 @@ SOFTWARE.
    limitations under the License.
 ```
 
-### 64. MIT
+### 63. MIT
 
 적용: winnow · winnow
 
@@ -4860,7 +4839,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### 65. Apache-2.0
+### 64. Apache-2.0
 
 적용: flume
 
@@ -5068,7 +5047,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    limitations under the License.
 ```
 
-### 66. MIT
+### 65. MIT
 
 적용: spin · spin · zip
 
@@ -5096,7 +5075,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 67. Apache-2.0
+### 66. Apache-2.0
 
 적용: rand · rand_chacha
 
@@ -5279,7 +5258,7 @@ TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
 END OF TERMS AND CONDITIONS
 ```
 
-### 68. MIT
+### 67. MIT
 
 적용: rand · rand_chacha · rand_core
 
@@ -5312,7 +5291,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 69. Apache-2.0
+### 68. Apache-2.0
 
 적용: ppv-lite86
 
@@ -5520,7 +5499,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-### 70. MIT
+### 69. MIT
 
 적용: ppv-lite86
 
@@ -5552,7 +5531,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 71. Apache-2.0
+### 70. Apache-2.0
 
 적용: zerocopy · zerocopy-derive
 
@@ -5760,7 +5739,7 @@ DEALINGS IN THE SOFTWARE.
    limitations under the License.
 ```
 
-### 72. BSD
+### 71. BSD
 
 적용: zerocopy · zerocopy-derive
 
@@ -5791,7 +5770,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### 73. MIT
+### 72. MIT
 
 적용: zerocopy · zerocopy-derive
 
@@ -5823,7 +5802,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 74. Apache-2.0
+### 73. Apache-2.0
 
 적용: rand_core
 
@@ -6017,7 +5996,7 @@ APPENDIX: How to apply the Apache License to your work.
    identification within third-party archives.
 ```
 
-### 75. MIT
+### 74. MIT
 
 적용: getrandom
 
@@ -6050,7 +6029,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 76. Apache-2.0
+### 75. Apache-2.0
 
 적용: web-time
 
@@ -6258,7 +6237,7 @@ DEALINGS IN THE SOFTWARE.
    limitations under the License.
 ```
 
-### 77. MIT
+### 76. MIT
 
 적용: web-time
 
@@ -6286,7 +6265,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 78. MIT
+### 77. MIT
 
 적용: schemars · schemars_derive
 
@@ -6314,7 +6293,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 79. MIT
+### 78. MIT
 
 적용: heapless
 
@@ -6346,7 +6325,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 80. MIT
+### 79. MIT
 
 적용: hash32
 
@@ -6378,7 +6357,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 81. MIT
+### 80. MIT
 
 적용: rayon · rayon-core
 
@@ -6410,7 +6389,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 82. MIT
+### 81. MIT
 
 적용: either · itertools · itertools
 
@@ -6442,7 +6421,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 83. MIT
+### 82. MIT
 
 적용: which
 
@@ -6468,7 +6447,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### 84. MIT
+### 83. MIT
 
 적용: fdeflate · image · image-webp
 
@@ -6500,7 +6479,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 85. Apache-2.0
+### 84. Apache-2.0
 
 적용: bytemuck · bytemuck_derive
 
@@ -6568,7 +6547,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-### 86. MIT
+### 85. MIT
 
 적용: bytemuck · bytemuck_derive
 
@@ -6584,7 +6563,7 @@ The above copyright notice and this permission notice (including the next paragr
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### 87. Zlib
+### 86. Zlib
 
 적용: bytemuck · bytemuck_derive · tinyvec
 
@@ -6602,7 +6581,7 @@ Permission is granted to anyone to use this software for any purpose, including 
 3. This notice may not be removed or altered from any source distribution.
 ```
 
-### 88. MIT
+### 87. MIT
 
 적용: color_quant
 
@@ -6630,7 +6609,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 89. BSD-3-Clause
+### 88. BSD-3-Clause
 
 적용: exr
 
@@ -6670,7 +6649,7 @@ Redistribution and use in source and binary forms, with or without modification,
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### 90. MIT
+### 89. MIT
 
 적용: bit_field
 
@@ -6698,7 +6677,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 91. Apache-2.0
+### 90. Apache-2.0
 
 적용: half · normpath · resvg · usvg
 
@@ -6881,7 +6860,7 @@ SOFTWARE.
    END OF TERMS AND CONDITIONS
 ```
 
-### 92. MIT
+### 91. MIT
 
 적용: half · simdutf8 · str_indices
 
@@ -6907,7 +6886,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 93. BSD-3-Clause
+### 92. BSD-3-Clause
 
 적용: lebe
 
@@ -6940,7 +6919,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
 USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### 94. MIT
+### 93. MIT
 
 적용: multiversion · multiversion-macros
 
@@ -6954,7 +6933,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### 95. MIT
+### 94. MIT
 
 적용: target-features
 
@@ -6968,7 +6947,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### 96. Zlib
+### 95. Zlib
 
 적용: zune-inflate
 
@@ -6986,7 +6965,7 @@ Permission is granted to anyone to use this software for any purpose, including 
 3. This notice may not be removed or altered from any source distribution.
 ```
 
-### 97. MIT
+### 96. MIT
 
 적용: gif
 
@@ -7014,7 +6993,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 98. MIT
+### 97. MIT
 
 적용: weezl
 
@@ -7042,7 +7021,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 99. MIT
+### 98. MIT
 
 적용: quick-error
 
@@ -7068,7 +7047,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 100. Apache-2.0
+### 99. Apache-2.0
 
 적용: moxcms · pxfm
 
@@ -7276,7 +7255,7 @@ SOFTWARE.
    limitations under the License.
 ```
 
-### 101. BSD-3-Clause OR Apache-2.0
+### 100. BSD-3-Clause OR Apache-2.0
 
 적용: moxcms · pxfm
 
@@ -7309,7 +7288,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### 102. MIT
+### 101. MIT
 
 적용: png
 
@@ -7341,7 +7320,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 103. Apache-2.0
+### 102. Apache-2.0
 
 적용: qoi
 
@@ -7549,7 +7528,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-### 104. MIT
+### 103. MIT
 
 적용: qoi
 
@@ -7581,7 +7560,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 105. MIT
+### 104. MIT
 
 적용: tiff
 
@@ -7609,7 +7588,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 106. MIT
+### 105. MIT
 
 적용: fax
 
@@ -7623,7 +7602,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### 107. Apache-2.0
+### 106. Apache-2.0
 
 적용: sys-locale · unicode-linebreak · zune-core · zune-jpeg
 
@@ -7831,7 +7810,7 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
    limitations under the License.
 ```
 
-### 108. MIT
+### 107. MIT
 
 적용: zune-core · zune-jpeg
 
@@ -7859,7 +7838,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 109. Zlib
+### 108. Zlib
 
 적용: zune-core · zune-jpeg
 
@@ -7885,7 +7864,7 @@ freely, subject to the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 ```
 
-### 110. MIT
+### 109. MIT
 
 적용: arrayvec
 
@@ -7917,7 +7896,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 111. MIT
+### 110. MIT
 
 적용: num_cpus
 
@@ -7943,7 +7922,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### 112. MIT
+### 111. MIT
 
 적용: pollster
 
@@ -7975,7 +7954,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 113. MIT
+### 112. MIT
 
 적용: raw-window-handle
 
@@ -8003,7 +7982,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 114. Zlib
+### 113. Zlib
 
 적용: raw-window-handle
 
@@ -8021,7 +8000,7 @@ Permission is granted to anyone to use this software for any purpose, including 
 3. This notice may not be removed or altered from any source distribution.
 ```
 
-### 115. MIT
+### 114. MIT
 
 적용: resvg · usvg
 
@@ -8053,7 +8032,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 116. MIT
+### 115. MIT
 
 적용: pico-args
 
@@ -8079,7 +8058,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### 117. MIT
+### 116. MIT
 
 적용: rgb
 
@@ -8107,7 +8086,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 118. MIT
+### 117. MIT
 
 적용: svgtypes · ttf-parser
 
@@ -8133,7 +8112,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### 119. MIT
+### 118. MIT
 
 적용: kurbo · polycool
 
@@ -8165,7 +8144,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 120. MIT
+### 119. MIT
 
 적용: siphasher
 
@@ -8189,7 +8168,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 121. BSD-3-Clause
+### 120. BSD-3-Clause
 
 적용: tiny-skia · tiny-skia-path
 
@@ -8226,7 +8205,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### 122. BSD-2-Clause
+### 121. BSD-2-Clause
 
 적용: arrayref
 
@@ -8259,7 +8238,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### 123. MIT
+### 122. MIT
 
 적용: strict-num
 
@@ -8285,7 +8264,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### 124. MIT
+### 123. MIT
 
 적용: float-cmp
 
@@ -8311,7 +8290,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
 IN THE SOFTWARE.
 ```
 
-### 125. MIT
+### 124. MIT
 
 적용: base64
 
@@ -8339,7 +8318,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### 126. MIT
+### 125. MIT
 
 적용: fontdb
 
@@ -8367,7 +8346,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 127. Apache-2.0
+### 126. Apache-2.0
 
 적용: memmap2
 
@@ -8575,7 +8554,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-### 128. MIT
+### 127. MIT
 
 적용: memmap2
 
@@ -8608,7 +8587,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 129. Zlib
+### 128. Zlib
 
 적용: slotmap
 
@@ -8634,7 +8613,7 @@ the following restrictions:
  3. This notice may not be removed or altered from any source distribution.
 ```
 
-### 130. MIT
+### 129. MIT
 
 적용: tinyvec
 
@@ -8646,7 +8625,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### 131. MIT
+### 130. MIT
 
 적용: harfrust
 
@@ -8675,7 +8654,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 132. Apache-2.0
+### 131. Apache-2.0
 
 적용: font-types · read-fonts · skrifa
 
@@ -8749,7 +8728,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-### 133. MIT
+### 132. MIT
 
 적용: font-types · read-fonts · skrifa
 
@@ -8781,7 +8760,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 134. MIT
+### 133. MIT
 
 적용: imagesize
 
@@ -8809,7 +8788,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 135. MIT
+### 134. MIT
 
 적용: roxmltree
 
@@ -8837,7 +8816,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 136. MIT
+### 135. MIT
 
 적용: simplecss · unicode-vo
 
@@ -8865,7 +8844,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 137. Apache-2.0
+### 136. Apache-2.0
 
 적용: unicode-script
 
@@ -9073,7 +9052,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-### 138. MIT
+### 137. MIT
 
 적용: triomphe · unicode-script
 
@@ -9107,7 +9086,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 139. MIT
+### 138. MIT
 
 적용: xmlwriter
 
@@ -9135,7 +9114,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 140. MIT
+### 139. MIT
 
 적용: strum · strum_macros
 
@@ -9163,7 +9142,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 141. MIT
+### 140. MIT
 
 적용: html5ever · markup5ever · markup5ever_rcdom · xml5ever
 
@@ -9195,7 +9174,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 142. MIT
+### 141. MIT
 
 적용: phf · phf_shared
 
@@ -9222,7 +9201,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### 143. MIT
+### 142. MIT
 
 적용: new_debug_unreachable
 
@@ -9254,7 +9233,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 144. MIT
+### 143. MIT
 
 적용: precomputed-hash
 
@@ -9282,7 +9261,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 145. MIT
+### 144. MIT
 
 적용: futf · tendril
 
@@ -9314,7 +9293,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 146. BSD-3-Clause
+### 145. BSD-3-Clause
 
 적용: instant
 
@@ -9348,7 +9327,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### 147. MIT
+### 146. MIT
 
 적용: lsp-types
 
@@ -9376,7 +9355,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### 148. MIT
+### 147. MIT
 
 적용: fluent-uri
 
@@ -9404,7 +9383,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 149. MIT
+### 148. MIT
 
 적용: markdown
 
@@ -9433,7 +9412,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### 150. Apache-2.0
+### 149. Apache-2.0
 
 적용: ropey · str_indices
 
@@ -9641,7 +9620,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-### 151. MIT
+### 150. MIT
 
 적용: ropey
 
@@ -9669,7 +9648,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 152. THIRD-PARTY
+### 151. THIRD-PARTY
 
 적용: atomic-waker · futures-lite
 
@@ -9721,7 +9700,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 153. Apache-2.0
+### 152. Apache-2.0
 
 적용: rustix
 
@@ -9947,7 +9926,7 @@ the License, but only in their entirety and only with respect to the Combined
 Software.
 ```
 
-### 154. MIT
+### 153. MIT
 
 적용: errno
 
@@ -9979,7 +9958,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 155. MIT
+### 154. MIT
 
 적용: sys-locale
 
@@ -10007,7 +9986,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 156. MIT
+### 155. MIT
 
 적용: tracing · tracing-attributes · tracing-core
 
@@ -10037,6 +10016,27 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+```
+
+### 156. 0BSD
+
+적용: enum-iterator · enum-iterator-derive
+
+```text
+BSD Zero Clause License
+
+Copyright (c) 2018 Stephane Raux
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
 ```
 
 ### 157. LUCIDE
