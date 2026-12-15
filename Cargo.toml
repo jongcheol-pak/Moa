@@ -73,6 +73,7 @@ windows = { version = "0.62.2", features = [
 windows-core = "0.62.2"
 
 gpui-component = "0.13.0"
+gpui-base = "0.13.0"
 gpui = { package = "gpui-pre", version = "=0.3.16" }
 gpui_platform = { package = "gpui-pre-platform", version = "=0.3.16" }
 gpui-kit-assets = "0.13.0"

@@ -22,7 +22,6 @@ pub mod license_dialog;
 pub mod list_common;
 pub mod list_details;
 pub mod list_grid;
-#[allow(dead_code)]
 pub mod log_panel;
 pub mod menu;
 pub mod palette;

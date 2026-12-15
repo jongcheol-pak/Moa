@@ -26,7 +26,6 @@ use crate::ui::dock::{DockAction, DockState};
 use crate::ui::font_scan::FontScan;
 use crate::ui::license_dialog::LicenseDialog;
 use crate::ui::list_common;
-use crate::ui::log_panel;
 use crate::ui::menu::{self, Command};
 use crate::ui::panel::PanelState;
 use crate::ui::queue_panel::{self, QueueAction};
@@ -651,7 +650,6 @@ pub struct ExplorerApp {
     /// 클립보드로 내보낼 것 — 그리기 도중에는 `ctx`를 빌릴 수 없어 프레임 끝에 보낸다
     pending_clipboard: Option<String>,
     /// 서버 로그의 우클릭 메뉴 상태 (FR-40) — 메뉴가 떠 있는 동안 고른 글자를 지킨다
-    log_menu: log_panel::MenuState,
     /// 훑어 달라고 청한 원격 폴더들 — 답이 오면 그 아래 파일을 큐에 넣는다 (FR-38)
     pending_trees: HashMap<u64, (SiteId, RemotePath, PathBuf)>,
     /// 훑기 요청 번호 — 목록 조회의 세대 번호와 섞이지 않게 따로 센다
@@ -831,7 +829,6 @@ impl ExplorerApp {
             quitting: false,
             hide_on_start: start_hidden,
             pending_clipboard: None,
-            log_menu: log_panel::MenuState::default(),
             pending_trees: HashMap::new(),
             next_tree: 0,
             remote_ops: RemoteOps::default(),

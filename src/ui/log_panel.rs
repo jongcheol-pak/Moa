@@ -6,65 +6,113 @@
 //!
 //! **버퍼를 고치지 않는다** — 읽어서 그리고, `⧉`(복사)는 값으로 돌려준다.
 //! 비밀번호 가리기는 이미 버퍼에 들어가기 전에 끝나 있다(D14·T5) — 여기서 다시 하지 않는다.
-//!
-//! **선택은 egui의 라벨 선택을 그대로 쓴다** — 우리 선택 모델을 따로 만들지 않는다.
-//! 다만 egui는 오른쪽 버튼 누름에도 선택 범위를 접어 버려(`text_cursor_state`의
-//! `pointer_interaction`이 버튼을 가리지 않는다), 우클릭 메뉴를 띄우면 그 순간 고른 글자가
-//! 사라진다. 그래서 그 프레임에만 **라벨이 포인터를 못 보게 가린다**(`suppress_pointer`·
-//! `doctor`). 복사도 우리가 문자열을 만들지 않고 egui에게 시킨다(`Event::Copy`) —
-//! 선택 범위가 그쪽 안에만 있어 밖에서 읽을 길이 없다.
+
+use crate::remote::log::LogKind;
 
 // ── 시각 토큰 (원본 `:308-313`) ──
 /// 본문 안쪽 여백
-const PAD_X: f32 = 10.0;
-const PAD_Y: f32 = 6.0;
+pub(crate) const PAD_X: f32 = 10.0;
+pub(crate) const PAD_Y: f32 = 6.0;
 /// 줄 사이 간격
-const LINE_GAP: f32 = 2.0;
+pub(crate) const LINE_GAP: f32 = 2.0;
 /// 글꼴 — 고정폭 12px, 줄 높이 17px
-const FONT_PX: f32 = 12.0;
-const LINE_HEIGHT: f32 = 17.0;
+pub(crate) const FONT_PX: f32 = 12.0;
+pub(crate) const LINE_HEIGHT: f32 = 17.0;
 /// 시각 열·종류 열 폭
-const TIME_WIDTH: f32 = 62.0;
-const KIND_WIDTH: f32 = 44.0;
+pub(crate) const TIME_WIDTH: f32 = 62.0;
+pub(crate) const KIND_WIDTH: f32 = 44.0;
 /// 열 사이 간격 (`:310` `gap:10px`)
-const COLUMN_GAP: f32 = 10.0;
+pub(crate) const COLUMN_GAP: f32 = 10.0;
 
-/// 고정폭 글꼴 이름 — 없는 시스템에서는 egui 기본 글꼴로 떨어진다 (plan Edge Case).
-///
-/// egui는 이름으로 글꼴을 고르지 않고 **미리 등록된 가족**(`FontFamily::Monospace`)에서
-/// 고르므로, 원본이 적은 `Consolas`·`D2Coding`은 그 가족에 무엇이 실려 있든 같은 자리를
-/// 가리킨다. 이름을 상수로 남겨 두는 것은 디자인 근거를 잃지 않기 위함이다
 #[cfg(test)]
 const FONT_STACK: [&str; 2] = ["Consolas", "D2Coding"];
-
-/// 프레임 사이에 이어져야 하는 두 가지 — 앱이 들고 프레임마다 넘긴다.
-///
-/// 화면에 담지 않는 이유: 둘 다 **한두 프레임짜리 임시값**이라 세션에 담을 것이 없고,
-/// 도크 상태(`DockState`)에 섞으면 저장 형식과 무관한 값이 그 구조에 들어온다
-#[derive(Debug, Default, Clone, PartialEq)]
-pub struct MenuState {
-    /// 직전 프레임에 메뉴가 떠 있었는가 — 억제를 그동안 유지하는 데 쓴다
-    menu_open: bool,
-    /// 다음 프레임에 복사를 시켜야 하는가 — `복사`를 누른 프레임에는 아직 시키지 못한다
-    pending_copy: bool,
-}
-
-/// 한 줄이 이번 프레임에 관측한 것
-#[derive(Default)]
-struct LineOutcome {
-    /// 이 줄의 메뉴가 떠 있는가
-    menu_open: bool,
-    /// 그 메뉴에서 `복사`를 눌렀는가
-    copy_picked: bool,
-}
 
 /// 본문 위쪽 여백 — 호출부가 자리를 잡을 때 쓴다 (`:308` `padding:6px 10px`)
 pub const BODY_PAD_Y: f32 = PAD_Y;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LogTone {
+    Plain,
+    Command,
+    Muted,
+    Error,
+    Body,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LineTones {
+    pub time: LogTone,
+    pub kind: LogTone,
+    pub body: LogTone,
+    pub error_fill: bool,
+}
+
+pub fn line_tones(kind: LogKind) -> LineTones {
+    LineTones {
+        time: LogTone::Muted,
+        kind: match kind {
+            LogKind::Status => LogTone::Plain,
+            LogKind::Command => LogTone::Command,
+            LogKind::Response => LogTone::Muted,
+            LogKind::Error => LogTone::Error,
+        },
+        body: LogTone::Body,
+        error_fill: kind == LogKind::Error,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::remote::log::{LogBuffer, LogKind};
+    use crate::remote::log::LogBuffer;
+
+    #[test]
+    fn 종류별_색이_인벤토리와_같다() {
+        assert_eq!(line_tones(LogKind::Status).kind, LogTone::Plain);
+        assert_eq!(line_tones(LogKind::Command).kind, LogTone::Command);
+        assert_eq!(line_tones(LogKind::Response).kind, LogTone::Muted);
+        assert_eq!(line_tones(LogKind::Error).kind, LogTone::Error);
+        for kind in [LogKind::Status, LogKind::Command, LogKind::Response] {
+            assert!(!line_tones(kind).error_fill, "{kind:?} 줄에 배경이 깔렸다");
+        }
+        assert!(
+            line_tones(LogKind::Error).error_fill,
+            "오류 줄만 배경이 깔린다"
+        );
+    }
+
+    #[test]
+    fn 종류_표기는_디자인_원문_그대로다() {
+        let _guard =
+            crate::i18n::LanguageGuard::lock(crate::app::settings::LanguageSetting::Korean);
+        assert_eq!(LogKind::Status.label(), "상태:");
+        assert_eq!(LogKind::Command.label(), "명령:");
+        assert_eq!(LogKind::Response.label(), "응답:");
+        assert_eq!(LogKind::Error.label(), "오류:");
+    }
+
+    #[test]
+    fn 본문_색은_종류와_무관하게_하나다() {
+        let kinds = [
+            LogKind::Status,
+            LogKind::Command,
+            LogKind::Response,
+            LogKind::Error,
+        ];
+        for kind in kinds {
+            assert_eq!(
+                line_tones(kind).body,
+                LogTone::Body,
+                "{kind:?} 본문 색이 갈렸다"
+            );
+            assert_eq!(line_tones(kind).time, LogTone::Muted);
+        }
+        assert_ne!(
+            line_tones(LogKind::Error).kind,
+            line_tones(LogKind::Status).kind,
+            "종류 열은 종류별로 갈린다"
+        );
+    }
 
     #[test]
     fn 로그_치수는_원본과_같다() {
@@ -78,21 +126,6 @@ mod tests {
         assert_eq!(LINE_GAP, 2.0);
         // 원본이 적은 글꼴 이름 — 근거를 잃지 않게 남긴다
         assert_eq!(FONT_STACK, ["Consolas", "D2Coding"]);
-    }
-
-    /// 이 파일의 **생산 코드만** — 시험 모듈 아래는 시험이 쓴 문자열이라 함께 세면
-    /// 시험 자신이 적은 이름 때문에 건수가 부풀어 규약 검사가 뜻을 잃는다.
-    ///
-    /// 자르는 표식이 `#[cfg(test)]`가 아니라 `mod tests {` 인 이유가 둘이다: 파일 앞쪽에도
-    /// 시험 전용 상수(`FONT_STACK`)가 같은 특성으로 서 있어 첫 번째에서 자르면 생산 코드가
-    /// 통째로 빠지고, 특성과 `mod`를 개행으로 이어 찾으면 줄바꿈 방식에 따라 어긋난다
-    fn 생산_코드() -> String {
-        let source = include_str!("log_panel.rs");
-        let model = source
-            .split_once("mod tests {")
-            .map(|(앞, _)| 앞)
-            .unwrap_or(source);
-        model.to_owned()
     }
 
     #[test]

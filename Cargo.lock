@@ -3942,6 +3942,7 @@ version = "1.6.0"
 dependencies = [
  "async-channel",
  "flate2",
+ "gpui-base",
  "gpui-component",
  "gpui-kit-assets",
  "gpui-pre",

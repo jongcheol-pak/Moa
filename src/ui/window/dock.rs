@@ -4,8 +4,8 @@ use crate::ui::dock::DockPanel;
 use crate::ui::view::dock::OnDock;
 use crate::ui::view::queue::{OnQueueHeader, QueueHeader, QueueHeaderEvent, QueueMenuSource};
 use gpui::{
-    AnyElement, Context, ElementId, InteractiveElement, IntoElement, MouseButton, MouseMoveEvent,
-    ParentElement, Styled, Window, div,
+    AnyElement, Context, ElementId, IntoElement, MouseButton, MouseMoveEvent, ParentElement,
+    Styled, Window, div,
 };
 use std::rc::Rc;
 
@@ -23,6 +23,25 @@ struct QueueHeaderDrag {
 pub(super) struct DockUi {
     header: Option<QueueHeaderDrag>,
     widths: Vec<f32>,
+}
+
+fn mono_width(window: &Window, text: &str) -> f32 {
+    let style = window.text_style();
+    let run = gpui::TextRun {
+        len: text.len(),
+        font: gpui::font(crate::ui::view::log::MONO_FONT),
+        color: style.color,
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let line = window.text_system().shape_line(
+        gpui::SharedString::from(text.to_owned()),
+        gpui::px(crate::ui::log_panel::FONT_PX),
+        &[run],
+        None,
+    );
+    f32::from(line.width)
 }
 
 fn offsets(widths: &[f32]) -> Vec<f32> {
@@ -132,11 +151,37 @@ impl MoaWindow {
                     .child(crate::ui::view::queue::site_tab_row(
                         selected, tabs, &on, cx,
                     ))
-                    .child(div().debug_selector(|| "dock-log-body".into()).flex_1())
+                    .child(self.log_body(f32::from(viewport.width), cx))
                     .into_any_element()
             }
         };
         Some(crate::ui::view::dock::dock(height, strip_el, body, cx))
+    }
+
+    fn log_body(&mut self, total: f32, cx: &mut Context<Self>) -> AnyElement {
+        let count = self.app.log_len();
+        let width = crate::ui::view::log::body_width(total);
+        let list = gpui::uniform_list(
+            ElementId::Name("log-lines".into()),
+            count,
+            cx.processor(
+                move |this, range: std::ops::Range<usize>, window: &mut Window, cx| {
+                    let start = range.start;
+                    this.app
+                        .log_lines(range)
+                        .into_iter()
+                        .enumerate()
+                        .map(|(offset, line)| {
+                            let elided = mono_width(window, &line.text) > width;
+                            crate::ui::view::log::log_line(start + offset, line, elided, cx)
+                        })
+                        .collect::<Vec<_>>()
+                },
+            ),
+        )
+        .flex_1()
+        .into_any_element();
+        crate::ui::view::log::log_frame(list, cx)
     }
 
     fn queue_body(&mut self, total: f32, on: &OnDock, cx: &mut Context<Self>) -> AnyElement {
@@ -822,6 +867,148 @@ mod tests {
         assert!(
             selected(&view, cx).is_empty(),
             "연결별 탭을 바꿨는데 선택이 남았다"
+        );
+    }
+
+    fn open_log(cx: &mut TestAppContext) -> (Entity<MoaWindow>, &mut VisualTestContext) {
+        let (view, cx) = open(cx);
+        view.update(cx, |this, _| {
+            this.app.use_fake_remote();
+            let site = this.app.sites_mut().add("web");
+            if let Some(record) = this.app.sites_mut().get_mut(site) {
+                record.host = "fake.invalid".to_owned();
+            }
+            this.app.connect_site(site);
+        });
+        assert!(
+            super::super::tests::wait_until(&view, cx, |this| this.app.log_len() >= 2),
+            "연결 로그가 두 줄 이상 쌓이지 않았다"
+        );
+        open_dock(cx);
+        click(cx, "dock-tab-log");
+        assert!(
+            cx.debug_bounds("log-line-1").is_some(),
+            "로그 줄이 그려지지 않았다"
+        );
+        (view, cx)
+    }
+
+    fn select_two_lines(cx: &mut VisualTestContext) {
+        let from = cx.debug_bounds("log-time-0").expect("첫 줄 시각");
+        let to = cx.debug_bounds("log-kind-1").expect("둘째 줄 종류");
+        let start = gpui::point(from.left() + gpui::px(1.0), from.center().y);
+        drag_to(cx, start, to.center(), false, |_| {});
+    }
+
+    fn selected_text(cx: &mut VisualTestContext) -> String {
+        cx.update(gpui_base::TextSelection::selected_text)
+    }
+
+    #[gpui::test]
+    fn 본문이_한_프레임을_그린다(cx: &mut TestAppContext) {
+        let (view, cx) = open_log(cx);
+        let count = view.read_with(cx, |this, _| this.app.log_len());
+        assert!(cx.debug_bounds("log-body").is_some());
+        assert!(
+            cx.debug_bounds(leak(format!("log-line-{}", count - 1)))
+                .is_some()
+        );
+    }
+
+    #[gpui::test]
+    fn 로그_줄은_고를_수_있는_라벨이고_열_x가_원본과_같다(
+        cx: &mut TestAppContext,
+    ) {
+        use crate::ui::log_panel::{COLUMN_GAP, KIND_WIDTH, PAD_X, TIME_WIDTH};
+        let (_view, cx) = open_log(cx);
+        let line = cx.debug_bounds("log-line-0").expect("줄");
+        let time = cx.debug_bounds("log-time-0").expect("시각");
+        let kind = cx.debug_bounds("log-kind-0").expect("종류");
+        let body = cx.debug_bounds("log-body-0").expect("본문");
+        let left = |b: gpui::Bounds<gpui::Pixels>| f32::from(b.left());
+        assert!((left(time) - left(line) - PAD_X).abs() < 0.5);
+        assert!((left(kind) - left(time) - TIME_WIDTH - COLUMN_GAP).abs() < 0.5);
+        assert!((left(body) - left(kind) - KIND_WIDTH - COLUMN_GAP).abs() < 0.5);
+        select_two_lines(cx);
+        assert!(
+            !selected_text(cx).is_empty(),
+            "끌어도 글자가 골라지지 않았다"
+        );
+    }
+
+    #[gpui::test]
+    fn 로그를_끌어_고른_글자만_복사된다(cx: &mut TestAppContext) {
+        let (view, cx) = open_log(cx);
+        select_two_lines(cx);
+        let picked = selected_text(cx);
+        let lines = view.read_with(cx, |this, _| this.app.log_lines(0..2));
+        assert!(
+            picked.contains(&lines[0].text),
+            "첫 줄 본문이 빠졌다: {picked:?}"
+        );
+        assert!(
+            picked.contains(lines[1].kind.label()),
+            "둘째 줄 종류가 빠졌다: {picked:?}"
+        );
+        assert!(
+            !picked.contains(&lines[1].text),
+            "고르지 않은 둘째 줄 본문이 들었다: {picked:?}"
+        );
+    }
+
+    #[gpui::test]
+    fn 우클릭해도_고른_글자가_남는다(cx: &mut TestAppContext) {
+        let (_view, cx) = open_log(cx);
+        select_two_lines(cx);
+        let before = selected_text(cx);
+        right_click(cx, "log-body-0");
+        assert!(
+            cx.debug_bounds("log-menu-copy").is_some(),
+            "복사 메뉴가 뜨지 않았다"
+        );
+        assert_eq!(selected_text(cx), before, "우클릭이 고른 글자를 접었다");
+    }
+
+    #[gpui::test]
+    fn 메뉴의_복사가_고른_글자를_클립보드로_보낸다(cx: &mut TestAppContext) {
+        let (_view, cx) = open_log(cx);
+        select_two_lines(cx);
+        let picked = selected_text(cx);
+        right_click(cx, "log-body-0");
+        click(cx, "log-menu-copy");
+        let copied = cx.read_from_clipboard().and_then(|item| item.text());
+        assert_eq!(copied.as_deref(), Some(picked.as_str()));
+    }
+
+    #[gpui::test]
+    fn 고른_것이_없으면_복사가_흐리다(cx: &mut TestAppContext) {
+        let (_view, cx) = open_log(cx);
+        right_click(cx, "log-body-0");
+        assert!(
+            cx.debug_bounds("log-menu-copy-disabled").is_some(),
+            "고른 것 없이 복사가 켜졌다"
+        );
+    }
+
+    #[gpui::test]
+    fn 메뉴는_팝업_규약과_카탈로그를_거친다(cx: &mut TestAppContext) {
+        let _guard =
+            crate::i18n::LanguageGuard::lock(crate::app::settings::LanguageSetting::Korean);
+        let (_view, cx) = open_log(cx);
+        right_click(cx, "log-body-0");
+        assert!(cx.debug_bounds("log-menu-copy").is_some());
+        assert_eq!(crate::i18n::menu_copy(), "복사");
+    }
+
+    #[gpui::test]
+    fn 잘린_칸은_원문을_툴팁으로_보인다(cx: &mut TestAppContext) {
+        let (_view, cx) = open_log(cx);
+        assert!(cx.debug_bounds("log-tip-0").is_none(), "넓은 창에서 잘렸다");
+        cx.simulate_resize(gpui::size(gpui::px(260.0), gpui::px(700.0)));
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds("log-tip-0").is_some(),
+            "좁은 창에서 잘린 칸에 툴팁 자리가 없다"
         );
     }
 

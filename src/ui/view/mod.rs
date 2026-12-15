@@ -2,6 +2,7 @@ pub mod address_bar;
 pub mod connections;
 pub mod dock;
 pub mod file_list;
+pub mod log;
 pub mod popup;
 pub mod queue;
 pub mod remote;

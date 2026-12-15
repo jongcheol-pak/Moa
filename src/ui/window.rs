@@ -2019,9 +2019,17 @@ mod tests {
         let (repaint, _) = wake_channel();
         let (_, wake) = wake_channel();
         let app = ExplorerApp::new(ComStatus::Failed, None, false, &repaint);
-        let (view, cx) =
-            cx.add_window_view(|window, cx| MoaWindow::new(app, repaint, wake, window, cx));
+        let slot = std::rc::Rc::new(std::cell::RefCell::new(None));
+        let (_root, cx) = cx.add_window_view({
+            let slot = slot.clone();
+            move |window, cx| {
+                let view = cx.new(|cx| MoaWindow::new(app, repaint, wake, window, cx));
+                *slot.borrow_mut() = Some(view.clone());
+                gpui_component::Root::new(view, window, cx)
+            }
+        });
         cx.run_until_parked();
+        let view = slot.borrow_mut().take().expect("창 뷰");
         (view, cx)
     }
 

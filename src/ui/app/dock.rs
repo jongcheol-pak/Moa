@@ -279,6 +279,30 @@ impl ExplorerApp {
         &self.dock
     }
 
+    pub(crate) fn log_len(&self) -> usize {
+        self.log_connection()
+            .and_then(|conn| self.manager.get(conn))
+            .map_or(0, |connection| connection.log().len())
+    }
+
+    pub(crate) fn log_lines(
+        &self,
+        range: std::ops::Range<usize>,
+    ) -> Vec<crate::remote::log::LogLine> {
+        self.log_connection()
+            .and_then(|conn| self.manager.get(conn))
+            .map(|connection| {
+                connection
+                    .log()
+                    .iter()
+                    .skip(range.start)
+                    .take(range.len())
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     pub(crate) fn take_clipboard(&mut self) -> Option<String> {
         self.pending_clipboard.take()
     }
