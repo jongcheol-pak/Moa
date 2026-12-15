@@ -2814,6 +2814,121 @@ fn 열어_본_결과를_닿았는가로_갈라_올린다() {
     }
 }
 
+#[test]
+fn 썸네일을_올린_프레임은_곧바로_다시_그리라고_알린다() {
+    let dir = std::env::temp_dir().join(format!("moa-thumb-arrive-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("시험 폴더");
+    let photo = dir.join("그림.png");
+    image::RgbaImage::from_pixel(64, 64, image::Rgba([200, 30, 30, 255]))
+        .save(&photo)
+        .expect("시험 그림");
+    let mut panel = PanelState::new(dir.clone());
+    panel
+        .thumbs
+        .request(&photo, crate::fs::enumerate::FileStamp::default());
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let mut woke = None;
+    while std::time::Instant::now() < deadline {
+        woke = panel.poll_thumbnails();
+        if woke == Some(std::time::Duration::ZERO) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        woke,
+        Some(std::time::Duration::ZERO),
+        "썸네일이 도착한 프레임에 곧바로 다시 그리라고 알리지 않았다"
+    );
+    assert!(
+        panel.thumbs.has_image(&photo),
+        "도착한 썸네일이 캐시에 없다"
+    );
+}
+
+fn photo_panel(icons: &mut IconCache, mode: ViewMode) -> PanelState {
+    let mut panel = PanelState::new(std::path::PathBuf::from(r"C:\Users"));
+    panel.pending_dir = std::path::PathBuf::from(r"C:\Docs");
+    panel.pending_nav = PendingNav::None;
+    enumerated(
+        &mut panel,
+        EnumOutcome::Ok(vec![
+            local_entry("문서", true),
+            local_entry("사진1.jpg", false),
+            local_entry("사진2.jpg", false),
+        ]),
+        icons,
+    );
+    panel.set_view_mode(mode);
+    panel
+}
+
+fn thumb_requests(panel: &mut PanelState) -> Vec<std::path::PathBuf> {
+    let mut visible = Vec::new();
+    for index in 0..panel.list.len() {
+        panel.thumbnail(index, &mut visible);
+    }
+    visible.into_iter().map(|(path, _)| path).collect()
+}
+
+#[test]
+fn 자세히와_목록에서는_썸네일을_요청하지_않는다() {
+    let mut icons = IconCache::new();
+    for mode in [ViewMode::Details, ViewMode::List] {
+        let mut panel = photo_panel(&mut icons, mode);
+        assert!(
+            thumb_requests(&mut panel).is_empty(),
+            "{mode:?} 가 썸네일을 요청했다"
+        );
+    }
+    let mut panel = photo_panel(&mut icons, ViewMode::MediumIcons);
+    assert_eq!(
+        thumb_requests(&mut panel).len(),
+        2,
+        "중간 아이콘이 사진을 요청하지 않았다"
+    );
+}
+
+#[test]
+fn 폴더는_썸네일을_요청하지_않는다() {
+    let mut icons = IconCache::new();
+    let mut panel = photo_panel(&mut icons, ViewMode::LargeIcons);
+    let requested = thumb_requests(&mut panel);
+    assert!(
+        !requested.iter().any(|path| path.ends_with("문서")),
+        "폴더가 썸네일을 요청했다: {requested:?}"
+    );
+    assert!(requested.iter().any(|path| path.ends_with("사진1.jpg")));
+}
+
+#[test]
+fn 텍스처가_이미_있어도_보이는_것으로_보고한다() {
+    let mut icons = IconCache::new();
+    let mut panel = photo_panel(&mut icons, ViewMode::MediumIcons);
+    panel.thumbs.accept_for_test(
+        std::path::PathBuf::from(r"C:\Docs\사진1.jpg"),
+        Some(sample_thumb()),
+    );
+    let index = (0..panel.list.len())
+        .find(|&index| {
+            panel
+                .list
+                .row_view(index, &[crate::ui::list_details::ColumnKind::Name])
+                .is_some_and(|row| row.cells[0] == "사진1.jpg")
+        })
+        .expect("사진1 줄");
+    let mut visible = Vec::new();
+    assert!(
+        panel.thumbnail(index, &mut visible).is_some(),
+        "올린 썸네일이 없다"
+    );
+    assert!(
+        visible.iter().any(|(path, _)| path.ends_with("사진1.jpg")),
+        "그림이 있다는 이유로 보고에서 빠졌다: {visible:?}"
+    );
+}
+
 fn sized_rows(panel: &PanelState, wanted: &mut Vec<std::path::PathBuf>) -> Vec<(String, String)> {
     use crate::ui::list_details::ColumnKind;
     (0..panel.list.len())

@@ -87,9 +87,56 @@ pub(crate) fn is_single_row(mode: ViewMode) -> bool {
     matches!(mode, ViewMode::SmallIcons | ViewMode::List)
 }
 
+pub(crate) fn fit_art(slot: f32, size: (usize, usize), upscale: bool, scale: f32) -> (f32, f32) {
+    let (w, h) = (size.0 as f32, size.1 as f32);
+    if w <= 0.0 || h <= 0.0 || scale <= 0.0 {
+        return (slot, slot);
+    }
+    let mut ratio = (slot / w).min(slot / h);
+    if !upscale {
+        ratio = ratio.min(1.0 / scale);
+    }
+    (w * ratio, h * ratio)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn 가로가_긴_썸네일은_늘리지_않고_자리_안에_넣는다() {
+        assert_eq!(fit_art(96.0, (256, 144), false, 1.0), (96.0, 54.0));
+    }
+
+    #[test]
+    fn 세로가_긴_썸네일도_같은_규칙을_따른다() {
+        assert_eq!(fit_art(48.0, (60, 120), false, 1.0), (24.0, 48.0));
+    }
+
+    #[test]
+    fn 자리보다_작은_썸네일은_키우지_않는다() {
+        assert_eq!(fit_art(96.0, (32, 32), false, 1.0), (32.0, 32.0));
+    }
+
+    #[test]
+    fn 확대_금지는_화면_배율을_따른다() {
+        assert_eq!(fit_art(96.0, (96, 96), false, 1.25), (76.8, 76.8));
+    }
+
+    #[test]
+    fn 형식_아이콘은_작아도_자리를_채운다() {
+        assert_eq!(fit_art(96.0, (16, 16), true, 1.0), (96.0, 96.0));
+    }
+
+    #[test]
+    fn 정사각형_아이콘은_자리를_그대로_채운다() {
+        assert_eq!(fit_art(96.0, (256, 256), true, 1.0), (96.0, 96.0));
+    }
+
+    #[test]
+    fn 크기를_알_수_없으면_자리를_그대로_쓴다() {
+        assert_eq!(fit_art(32.0, (0, 0), false, 1.0), (32.0, 32.0));
+    }
     use crate::ui::view_mode::Flow;
     use crate::ui::view_mode::GRID_NAME_ROWS;
 

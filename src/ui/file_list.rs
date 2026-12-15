@@ -792,6 +792,20 @@ impl FileListView {
         self.columns.reorder(from, to);
     }
 
+    pub(crate) fn clear_selection(&mut self) {
+        self.selection.clear();
+        self.anchor = None;
+        self.cursor = None;
+    }
+
+    pub(crate) fn thumb_target(&self, index: usize) -> Option<(PathBuf, FileStamp)> {
+        let ListModel::Local(rows) = &self.model else {
+            return None;
+        };
+        let row = rows.get(index).filter(|row| !row.is_dir())?;
+        Some((row.path_in(&self.dir), crate::ui::list_grid::row_stamp(row)))
+    }
+
     pub(crate) fn folder_path(&self, index: usize) -> Option<PathBuf> {
         match &self.model {
             ListModel::Local(rows) => rows

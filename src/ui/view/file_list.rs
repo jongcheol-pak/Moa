@@ -23,6 +23,7 @@ const ICON_GAP: f32 = 6.0;
 pub struct ItemView {
     pub cells: Vec<SharedString>,
     pub icon: Option<Arc<RenderImage>>,
+    pub thumb: Option<(Arc<RenderImage>, (f32, f32))>,
     pub is_dir: bool,
     pub selected: bool,
     pub dimmed: bool,
@@ -33,6 +34,7 @@ pub enum ListEvent {
     Sort(ColumnKind),
     Click(usize, crate::ui::geom::Modifiers),
     Open(usize),
+    ClearSelection,
 }
 
 pub type OnList = Rc<dyn Fn(ListEvent, &mut Window, &mut App)>;
@@ -78,6 +80,7 @@ fn clickable(
     on: OnList,
 ) -> gpui::Stateful<gpui::Div> {
     element.on_click(move |event, window, cx| {
+        cx.stop_propagation();
         if event.click_count() >= 2 {
             on(ListEvent::Open(index), window, cx);
         } else {
@@ -183,6 +186,8 @@ pub fn details_header(
             .children(arrow)
     });
     div()
+        .id("details-header")
+        .on_click(|_, _, cx| cx.stop_propagation())
         .relative()
         .h(px(HEADER_HEIGHT))
         .flex()
@@ -311,7 +316,22 @@ pub struct GridShape {
     pub vertical: bool,
 }
 
-fn item_icon(item: &mut ItemView, icon_px: f32) -> AnyElement {
+fn item_icon(index: usize, item: &mut ItemView, icon_px: f32) -> AnyElement {
+    if let Some((image, (w, h))) = item.thumb.take() {
+        return div()
+            .flex_none()
+            .size(px(icon_px))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                img(image)
+                    .w(px(w))
+                    .h(px(h))
+                    .debug_selector(move || format!("thumb-{index}")),
+            )
+            .into_any_element();
+    }
     match item.icon.take() {
         Some(image) => img(image).size(px(icon_px)).flex_none().into_any_element(),
         None => fallback_icon(item.is_dir, icon_px),
@@ -329,7 +349,7 @@ pub fn grid_row(
 ) -> AnyElement {
     let theme = cx.theme();
     let cells = items.into_iter().map(|(index, mut item)| {
-        let icon = item_icon(&mut item, icon_px);
+        let icon = item_icon(index, &mut item, icon_px);
         let mut lines = item.cells.into_iter();
         let name = lines.next().unwrap_or_default();
         let cell_div = div()
@@ -416,7 +436,7 @@ pub fn content_row(
     cx: &App,
 ) -> AnyElement {
     let theme = cx.theme();
-    let icon = item_icon(&mut item, icon_px);
+    let icon = item_icon(index, &mut item, icon_px);
     let mut lines = item.cells.into_iter();
     let name = lines.next().unwrap_or_default();
     let kind = lines.next().unwrap_or_default();

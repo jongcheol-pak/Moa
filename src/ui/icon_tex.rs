@@ -1,7 +1,10 @@
 use crate::fs::bitmap::bgra_from_hbitmap;
+use crate::fs::enumerate::FileStamp;
 use crate::fs::file_op::Wake;
+use crate::fs::thumbnail::ThumbnailCache;
 use gpui::RenderImage;
 use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use windows::Win32::Graphics::Gdi::{DeleteObject, HBITMAP};
@@ -184,6 +187,45 @@ pub fn straight_bgra(mut pixels: Vec<u8>) -> Vec<u8> {
     pixels
 }
 
+#[derive(Default)]
+pub struct ThumbImages {
+    by_path: HashMap<PathBuf, (FileStamp, Arc<RenderImage>)>,
+}
+
+impl ThumbImages {
+    pub fn get(&mut self, path: &Path, cache: &ThumbnailCache) -> Option<Arc<RenderImage>> {
+        let (Some(stamp), Some(pixels)) = (cache.stamp_of(path), cache.peek(path)) else {
+            self.by_path.remove(path);
+            return None;
+        };
+        if let Some((held, image)) = self.by_path.get(path)
+            && *held == stamp
+        {
+            return Some(image.clone());
+        }
+        let bgra = pixels
+            .rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|[r, g, b, a]| [*b, *g, *r, *a])
+            .collect();
+        let image = render_image(pixels.width as u32, pixels.height as u32, bgra)?;
+        self.by_path
+            .insert(path.to_path_buf(), (stamp, image.clone()));
+        Some(image)
+    }
+
+    pub fn sync(&mut self, cache: &ThumbnailCache) {
+        self.by_path.retain(|path, _| cache.has_image(path));
+    }
+
+    #[cfg(test)]
+    fn len(&self) -> usize {
+        self.by_path.len()
+    }
+}
+
 fn render_image(width: u32, height: u32, bgra: Vec<u8>) -> Option<Arc<RenderImage>> {
     let buffer = image::RgbaImage::from_raw(width, height, bgra)?;
     Some(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
@@ -195,6 +237,64 @@ mod tests {
 
     fn images() -> IconImages {
         IconImages::new(Arc::new(|| {}))
+    }
+
+    fn cache_with(path: &Path, stamp: FileStamp) -> ThumbnailCache {
+        let mut cache = ThumbnailCache::new();
+        accept(&mut cache, path, stamp);
+        cache
+    }
+
+    fn accept(cache: &mut ThumbnailCache, path: &Path, stamp: FileStamp) {
+        cache.accept_for_test_stamped(
+            path.to_path_buf(),
+            stamp,
+            Some(crate::fs::thumbnail::ThumbnailImage {
+                width: 2,
+                height: 2,
+                rgba: vec![255; 16],
+            }),
+        );
+    }
+
+    #[test]
+    fn 같은_썸네일을_두_번_올리지_않는다() {
+        let path = Path::new(r"C:\사진.jpg");
+        let cache = cache_with(path, FileStamp::default());
+        let mut thumbs = ThumbImages::default();
+        let first = thumbs.get(path, &cache).expect("그림이 없다");
+        let second = thumbs.get(path, &cache).expect("그림이 없다");
+        assert!(Arc::ptr_eq(&first, &second), "같은 그림을 다시 만들었다");
+    }
+
+    #[test]
+    fn 같은_경로의_그림이_바뀌면_텍스처도_다시_올린다() {
+        let path = Path::new(r"C:\사진.jpg");
+        let mut cache = cache_with(path, FileStamp::default());
+        let mut thumbs = ThumbImages::default();
+        let old = thumbs.get(path, &cache).expect("그림이 없다");
+        accept(
+            &mut cache,
+            path,
+            FileStamp {
+                size: 9,
+                modified: 9,
+            },
+        );
+        let new = thumbs.get(path, &cache).expect("그림이 없다");
+        assert!(!Arc::ptr_eq(&old, &new), "내용이 바뀌었는데 옛 그림을 썼다");
+    }
+
+    #[test]
+    fn 픽셀이_축출되면_텍스처도_버린다() {
+        let path = Path::new(r"C:\사진.jpg");
+        let mut cache = cache_with(path, FileStamp::default());
+        let mut thumbs = ThumbImages::default();
+        assert!(thumbs.get(path, &cache).is_some());
+        cache.clear();
+        thumbs.sync(&cache);
+        assert_eq!(thumbs.len(), 0, "픽셀이 사라졌는데 그림이 남았다");
+        assert!(thumbs.get(path, &cache).is_none());
     }
 
     #[test]

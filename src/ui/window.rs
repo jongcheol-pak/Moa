@@ -420,6 +420,7 @@ impl MoaWindow {
                 ListEvent::Sort(kind) => panel.list_mut().sort_by_column(kind),
                 ListEvent::Click(index, modifiers) => panel.list_mut().click_row(index, modifiers),
                 ListEvent::Open(index) => panel.open_row(index, &repaint),
+                ListEvent::ClearSelection => panel.list_mut().clear_selection(),
             }
         }
         cx.notify();
@@ -523,6 +524,7 @@ impl MoaWindow {
         id: PanelId,
         range: std::ops::Range<usize>,
         per_row: usize,
+        scale: f32,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         let entity = cx.entity().downgrade();
@@ -556,15 +558,27 @@ impl MoaWindow {
             .himl_for(crate::fs::icons::IconSize::for_px(icon_px));
         let details = mode.is_details();
         let mut wanted = Vec::new();
+        let mut thumbs = Vec::new();
         let mut item = |this: &mut MoaWindow, index: usize| -> Option<ItemView> {
             let icon = this.app.resolve_row_icon(id, index);
-            let panel = this.app.view_mut().panel(id)?;
+            let panel = this.app.view_mut().panel_mut(id)?;
+            let thumb = panel.thumbnail(index, &mut thumbs).map(|image| {
+                let size = image.size(0);
+                let fit = crate::ui::list_grid::fit_art(
+                    icon_px,
+                    (size.width.0.max(0) as usize, size.height.0.max(0) as usize),
+                    false,
+                    scale,
+                );
+                (image, fit)
+            });
             let row = if details {
                 panel.details_row(index, &kinds, &mut wanted)
             } else {
                 panel.list().row_view(index, &kinds)
             }?;
             Some(ItemView {
+                thumb,
                 icon: icon.and_then(|icon| this.icon_images.get(himl, icon)),
                 cells: row.cells.into_iter().map(SharedString::from).collect(),
                 is_dir: row.is_dir,
@@ -591,12 +605,7 @@ impl MoaWindow {
                     )
                 });
             }
-            if !wanted.is_empty() {
-                let repaint = self.repaint.clone();
-                if let Some(panel) = self.app.view_mut().panel_mut(id) {
-                    panel.request_folder_sizes(wanted, &repaint);
-                }
-            }
+            self.send_requests(id, wanted, thumbs);
             return out;
         }
         let len = self
@@ -630,7 +639,26 @@ impl MoaWindow {
                 cx,
             ));
         }
+        self.send_requests(id, wanted, thumbs);
         out
+    }
+
+    fn send_requests(
+        &mut self,
+        id: PanelId,
+        sizes: Vec<PathBuf>,
+        thumbs: Vec<(PathBuf, crate::fs::enumerate::FileStamp)>,
+    ) {
+        let repaint = self.repaint.clone();
+        let Some(panel) = self.app.view_mut().panel_mut(id) else {
+            return;
+        };
+        if !sizes.is_empty() {
+            panel.request_folder_sizes(sizes, &repaint);
+        }
+        if !thumbs.is_empty() {
+            panel.request_thumbnails(thumbs, &repaint);
+        }
     }
 
     fn pane_body(
@@ -707,6 +735,7 @@ impl MoaWindow {
             scroll.seen = address.text.clone();
         }
         let (rows, columns_scroll) = (scroll.rows.clone(), scroll.columns.clone());
+        let scale = window.scale_factor();
         let list = if mode.flow() == Flow::Vertical {
             let list_h = rect.h as f32 - PANE_CHROME_HEIGHT;
             let per_column = fit_count(list_h, cell.y);
@@ -715,7 +744,7 @@ impl MoaWindow {
             let first = ((-f32::from(columns_scroll.offset().x)) / pitch).floor();
             let first = (first.max(0.0) as usize).min(count);
             let shown = ((list_width / pitch).ceil() as usize + 1).min(count - first);
-            let items = self.list_items(id, first..first + shown, per_column, cx);
+            let items = self.list_items(id, first..first + shown, per_column, scale, cx);
             let rest = count - first - shown;
             div()
                 .id(ElementId::Name(format!("list-{}", id.0).into()))
@@ -740,7 +769,9 @@ impl MoaWindow {
             gpui::uniform_list(
                 ElementId::Name(format!("list-{}", id.0).into()),
                 lines,
-                cx.processor(move |this, range, _, cx| this.list_items(id, range, per_row, cx)),
+                cx.processor(move |this, range, window: &mut Window, cx| {
+                    this.list_items(id, range, per_row, window.scale_factor(), cx)
+                }),
             )
             .track_scroll(&rows)
             .flex_1()
@@ -786,11 +817,15 @@ impl MoaWindow {
                     .children(tree)
                     .child(
                         div()
+                            .id(ElementId::Name(format!("list-area-{}", id.0).into()))
                             .flex_1()
                             .flex()
                             .flex_col()
                             .min_w_0()
                             .relative()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.on_list(id, ListEvent::ClearSelection, cx)
+                            }))
                             .children(header)
                             .child(list)
                             .children(hint),
@@ -1766,6 +1801,186 @@ mod tests {
                 == Some("2.00 KB")),
             "폴더 크기가 채워지지 않았다: {:?}",
             view.update(cx, |this, _| size_of_inner(this))
+        );
+    }
+
+    fn index_of(view: &Entity<MoaWindow>, cx: &mut VisualTestContext, name: &str) -> usize {
+        view.update(cx, |this, _| {
+            let view = this.app.view_mut();
+            let active = view.active();
+            let list = view.panel(active)?.list();
+            (0..list.len()).find(|&index| {
+                list.row_view(index, &[crate::ui::list_details::ColumnKind::Name])
+                    .is_some_and(|row| row.cells.first().is_some_and(|cell| cell == name))
+            })
+        })
+        .unwrap_or_else(|| panic!("{name} 줄이 목록에 없다"))
+    }
+
+    fn selected_names(view: &Entity<MoaWindow>, cx: &mut VisualTestContext) -> Vec<String> {
+        view.update(cx, |this, _| {
+            let view = this.app.view_mut();
+            let active = view.active();
+            view.panel(active)
+                .map(|panel| {
+                    panel
+                        .list()
+                        .selected_paths()
+                        .iter()
+                        .filter_map(|path| path.file_name())
+                        .map(|name| name.to_string_lossy().into_owned())
+                        .collect()
+                })
+                .unwrap_or_default()
+        })
+    }
+
+    fn press(cx: &mut VisualTestContext, at: gpui::Point<Pixels>, count: usize) {
+        cx.simulate_event(gpui::MouseDownEvent {
+            button: MouseButton::Left,
+            position: at,
+            modifiers: Modifiers::none(),
+            click_count: count,
+            first_mouse: false,
+        });
+        cx.simulate_event(gpui::MouseUpEvent {
+            button: MouseButton::Left,
+            position: at,
+            modifiers: Modifiers::none(),
+            click_count: count,
+        });
+        cx.run_until_parked();
+    }
+
+    fn grid_tree(tag: &str) -> TempTree {
+        let tree = TempTree::new(tag, &["a.txt", "b.txt"]);
+        std::fs::create_dir_all(tree.0.join("안쪽")).expect("시험 폴더");
+        tree
+    }
+
+    #[gpui::test]
+    fn 격자_보기에서_한_번_클릭이_항목을_고른다(cx: &mut TestAppContext) {
+        let tree = grid_tree("grid-click");
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::MediumIcons);
+        let a = index_of(&view, cx, "a.txt");
+        click(cx, leak(format!("cell-{a}")));
+        assert_eq!(selected_names(&view, cx), vec!["a.txt".to_owned()]);
+    }
+
+    #[gpui::test]
+    fn 격자_보기에서도_더블클릭이_폴더를_연다(cx: &mut TestAppContext) {
+        let tree = grid_tree("grid-open");
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::MediumIcons);
+        let inner = index_of(&view, cx, "안쪽");
+        let at = cx
+            .debug_bounds(leak(format!("cell-{inner}")))
+            .expect("폴더 칸")
+            .center();
+        press(cx, at, 2);
+        let inner_text = tree.0.join("안쪽").to_string_lossy().into_owned();
+        assert!(
+            wait_until(&view, cx, |this| active_list_dir(this) == inner_text),
+            "앞선 클릭 없이 두 번 누른 폴더로 들어가지 않았다"
+        );
+    }
+
+    #[gpui::test]
+    fn 다른_곳을_누른_직후에도_더블클릭이_폴더를_연다(cx: &mut TestAppContext) {
+        let tree = grid_tree("grid-open-after");
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::MediumIcons);
+        let a = index_of(&view, cx, "a.txt");
+        let inner = index_of(&view, cx, "안쪽");
+        let elsewhere = cx
+            .debug_bounds(leak(format!("cell-{a}")))
+            .expect("파일 칸")
+            .center();
+        press(cx, elsewhere, 1);
+        let at = cx
+            .debug_bounds(leak(format!("cell-{inner}")))
+            .expect("폴더 칸")
+            .center();
+        press(cx, at, 1);
+        press(cx, at, 2);
+        let inner_text = tree.0.join("안쪽").to_string_lossy().into_owned();
+        assert!(
+            wait_until(&view, cx, |this| active_list_dir(this) == inner_text),
+            "다른 칸을 누른 뒤 두 번 누른 폴더로 들어가지 않았다"
+        );
+    }
+
+    #[gpui::test]
+    fn 격자_보기의_빈_영역_클릭은_선택을_푼다(cx: &mut TestAppContext) {
+        let tree = grid_tree("grid-clear");
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::MediumIcons);
+        let a = index_of(&view, cx, "a.txt");
+        click(cx, leak(format!("cell-{a}")));
+        assert_eq!(selected_names(&view, cx), vec!["a.txt".to_owned()]);
+        let cell = cx.debug_bounds(leak(format!("cell-{a}"))).expect("파일 칸");
+        let empty = point(
+            cell.origin.x + gpui::px(20.0),
+            cell.origin.y + cell.size.height * 3.0,
+        );
+        press(cx, empty, 1);
+        assert!(
+            selected_names(&view, cx).is_empty(),
+            "빈 곳을 눌렀는데 선택이 남았다: {:?}",
+            selected_names(&view, cx)
+        );
+    }
+
+    #[gpui::test]
+    fn 머리글을_끌어_열을_옮겨도_선택이_풀리지_않는다(cx: &mut TestAppContext) {
+        let tree = grid_tree("header-keep");
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let a = index_of(&view, cx, "a.txt");
+        click(cx, leak(format!("row-{a}")));
+        let from = cx
+            .debug_bounds("column-modified")
+            .expect("수정일 머리글")
+            .center();
+        let to = cx
+            .debug_bounds("column-size")
+            .expect("크기 머리글")
+            .center();
+        drag_header(cx, from, to);
+        assert_eq!(
+            selected_names(&view, cx),
+            vec!["a.txt".to_owned()],
+            "머리글을 끌었는데 선택이 풀렸다"
+        );
+    }
+
+    #[gpui::test]
+    fn 격자_칸의_썸네일은_비율을_지켜_자리_안에_선다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("grid-thumb", &["사진.jpg"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::LargeIcons);
+        let photo = tree.0.join("사진.jpg");
+        view.update(cx, |this, cx| {
+            let view = this.app.view_mut();
+            let active = view.active();
+            if let Some(panel) = view.panel_mut(active) {
+                panel.thumbs_mut_for_test().accept_for_test(
+                    photo.clone(),
+                    Some(crate::fs::thumbnail::ThumbnailImage {
+                        width: 256,
+                        height: 144,
+                        rgba: vec![255; 256 * 144 * 4],
+                    }),
+                );
+            }
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let index = index_of(&view, cx, "사진.jpg");
+        let drawn = cx
+            .debug_bounds(leak(format!("thumb-{index}")))
+            .expect("썸네일이 그려지지 않았다");
+        let (w, h) = (f32::from(drawn.size.width), f32::from(drawn.size.height));
+        let slot = ViewMode::LargeIcons.icon_px();
+        assert!(w <= slot + 0.5 && h <= slot + 0.5, "자리를 넘었다: {w}×{h}");
+        assert!(
+            (w / h - 256.0 / 144.0).abs() < 0.05,
+            "비율이 깨졌다: {w}×{h}"
         );
     }
 

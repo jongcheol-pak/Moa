@@ -367,6 +367,7 @@ pub struct PanelState {
     created: Option<(PathBuf, Option<crate::fs::undo::Stamp>)>,
     /// 썸네일 픽셀 캐시 (FR-24) — 상한이 패널당이라 패널이 소유한다 (NFR-9)
     thumbs: ThumbnailCache,
+    thumb_images: crate::ui::icon_tex::ThumbImages,
 }
 
 /// 감시자와 그 통지 채널 — 둘의 수명이 같아야 해서 함께 둔다
@@ -432,6 +433,7 @@ impl PanelState {
             pending_select: None,
             created: None,
             thumbs: ThumbnailCache::new(),
+            thumb_images: Default::default(),
         }
     }
 
@@ -571,6 +573,7 @@ impl PanelState {
         if let Some(delay) = self.poll_thumbnails() {
             repaint.request_after(delay);
         }
+        self.thumb_images.sync(&self.thumbs);
         if self.load.is_loading() || self.search.is_running() || self.zip_load.is_loading() {
             repaint.request();
         }
@@ -1183,7 +1186,6 @@ impl PanelState {
     /// **같은 프레임의 `poll_thumbnails`는 `show_list`보다 먼저 돈다**(logic → ui) — 그 프레임에
     /// 나간 요청(안정 대기의 만기 재요청·처음 보는 경로)을 모르므로 여기서 따로 예약한다.
     /// repaint 신호가 아니라 값으로 돌려주는 이유는 `poll_thumbnails`와 같다(시험이 가를 수 있게)
-    #[allow(dead_code)]
     fn thumb_wakeup(&self) -> Option<Duration> {
         self.thumbs.is_pending().then_some(THUMB_POLL_INTERVAL)
     }
@@ -2484,8 +2486,40 @@ impl PanelState {
         Some(row)
     }
 
+    pub(crate) fn thumbnail(
+        &mut self,
+        index: usize,
+        visible: &mut Vec<(PathBuf, crate::fs::enumerate::FileStamp)>,
+    ) -> Option<std::sync::Arc<gpui::RenderImage>> {
+        if !self.view_mode().uses_thumbnails() {
+            return None;
+        }
+        let (path, stamp) = self.list.thumb_target(index)?;
+        let image = self.thumb_images.get(&path, &self.thumbs);
+        visible.push((path, stamp));
+        image
+    }
+
+    pub(crate) fn request_thumbnails(
+        &mut self,
+        visible: Vec<(PathBuf, crate::fs::enumerate::FileStamp)>,
+        repaint: &Repaint,
+    ) {
+        for (path, stamp) in visible {
+            self.thumbs.request(&path, stamp);
+        }
+        if let Some(delay) = self.thumb_wakeup() {
+            repaint.request_after(delay);
+        }
+    }
+
     pub(crate) fn request_folder_sizes(&mut self, wanted: Vec<PathBuf>, repaint: &Repaint) {
         self.sizes.request(wanted, repaint);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn thumbs_mut_for_test(&mut self) -> &mut ThumbnailCache {
+        &mut self.thumbs
     }
 
     #[cfg(test)]
