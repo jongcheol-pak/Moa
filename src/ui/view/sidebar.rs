@@ -124,7 +124,7 @@ pub fn sidebar(
                 }
                 let span = [(f32::from(bounds.top()), f32::from(bounds.bottom()))];
                 let y = f32::from(event.event.position.y);
-                let slot = index + crate::ui::tree::insert_index_at(y, &span);
+                let slot = index + crate::ui::widgets::insert_index_at(y, &span);
                 hover(ReorderEvent::Hover(slot), window, cx);
             })
             .on_drop(move |drag: &WsDrag, window, cx| {

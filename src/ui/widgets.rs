@@ -21,10 +21,6 @@ pub const INSERT_LINE_HEIGHT: f32 = 2.0;
 ///
 /// `reorder`는 항목을 **꺼낸 뒤** 넣으므로 자기보다 뒤에 놓을 때는 한 칸 당겨야 한다.
 /// 제자리로 놓는 경우(자기 앞·자기 뒤)는 바꿀 것이 없어 `None`이다.
-///
-/// **좌표를 다루지 않는 순수 인덱스 산술**이라 좌표계가 다른 화면들이 그대로 함께 쓴다.
-/// 자리를 세는 쪽(`insert_index_at`)은 화면마다 다르다 — 사이드바는 고정 피치로,
-/// 트리·사이트 목록은 실제 줄 사각형으로 재기 때문에 그쪽은 합치지 않았다
 pub fn reorder_target(from: usize, insert_at: usize) -> Option<usize> {
     if insert_at == from || insert_at == from + 1 {
         return None;
@@ -34,6 +30,13 @@ pub fn reorder_target(from: usize, insert_at: usize) -> Option<usize> {
     } else {
         insert_at
     })
+}
+
+pub fn insert_index_at(y: f32, spans: &[(f32, f32)]) -> usize {
+    spans
+        .iter()
+        .filter(|(top, bottom)| y > (top + bottom) / 2.0)
+        .count()
 }
 
 // ── 디자인 버튼 (원본 `FileExplorer-FTP.dc.html:249`·`:409`·`:496-498`) ──
@@ -135,6 +138,27 @@ fn display_text(value: &str, masked: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn 줄_가운데를_지나면_그_아래로_놓는다() {
+        let spans = [(0.0, 20.0), (20.0, 40.0), (40.0, 60.0)];
+        assert_eq!(insert_index_at(-5.0, &spans), 0, "맨 위보다 위");
+        assert_eq!(insert_index_at(5.0, &spans), 0, "첫 줄 위쪽 절반");
+        assert_eq!(insert_index_at(15.0, &spans), 1, "첫 줄 아래쪽 절반");
+        assert_eq!(insert_index_at(500.0, &spans), 3, "맨 아래보다 아래");
+    }
+
+    #[test]
+    fn 삽입_자리는_줄_가운데를_기준으로_갈린다() {
+        let spans = [(100.0, 136.0), (136.0, 172.0)];
+        assert_eq!(insert_index_at(117.0, &spans), 0);
+        assert_eq!(insert_index_at(119.0, &spans), 1);
+        assert_eq!(insert_index_at(153.0, &spans), 1);
+        assert_eq!(insert_index_at(155.0, &spans), 2);
+        assert_eq!(insert_index_at(10.0, &spans), 0);
+        assert_eq!(insert_index_at(900.0, &spans), 2);
+        assert_eq!(insert_index_at(50.0, &[]), 0);
+    }
 
     fn private_glyphs(source: &str) -> usize {
         source

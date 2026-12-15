@@ -12,14 +12,6 @@ use crate::app::workspace::WorkspaceList;
 use crate::remote::types::SiteId;
 
 // ── 시각 토큰 (plan `## 시각 요소 분해` 1:1, 96DPI 기준 고정 px) ──
-#[allow(dead_code)]
-const ITEM_HEIGHT: f32 = 60.0;
-#[allow(dead_code)]
-const ITEM_GAP: f32 = 4.0;
-/// 항목 하나가 차지하는 세로 간격(높이 + 아래 여백)
-#[allow(dead_code)]
-const ITEM_PITCH: f32 = ITEM_HEIGHT + ITEM_GAP;
-
 // ── 연결 섹션 시각 토큰 (원본 `FileExplorer-FTP.dc.html:57-69`) ──
 /// 연결 헤더가 워크스페이스 목록과 떨어지는 간격 (`margin-top:14px`)
 #[allow(dead_code)]
@@ -152,18 +144,6 @@ impl WorkspaceSidebar {
     }
 }
 
-/// 포인터 y가 가리키는 **삽입 위치**(0..=count) — 카드 중앙보다 아래면 그 뒤에 넣는다
-#[allow(dead_code)]
-fn insert_index_at(y: f32, first_top: f32, count: usize) -> usize {
-    if count == 0 {
-        return 0;
-    }
-    let raw = ((y - first_top) / ITEM_PITCH).floor();
-    let index = raw.clamp(0.0, count as f32 - 1.0) as usize;
-    let center = first_top + index as f32 * ITEM_PITCH + ITEM_HEIGHT / 2.0;
-    if y > center { index + 1 } else { index }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -203,28 +183,5 @@ mod tests {
     fn 사이드바_기본_폭은_260이다() {
         // Acceptance ⑤ · D24 — 저장된 폭이 있으면 그것이 이긴다(세션 복원이 덮어쓴다)
         assert_eq!(crate::app::settings::SIDEBAR_DEFAULT_WIDTH, 260);
-    }
-
-    #[test]
-    fn 삽입_위치는_카드_중앙을_기준으로_갈린다() {
-        let top = 100.0;
-        // 첫 카드 위쪽 절반 → 0번 앞
-        assert_eq!(insert_index_at(top + 5.0, top, 3), 0);
-        // 첫 카드 아래쪽 절반 → 0번 뒤
-        assert_eq!(insert_index_at(top + ITEM_HEIGHT - 5.0, top, 3), 1);
-        // 둘째 카드 아래쪽 절반 → 1번 뒤
-        assert_eq!(
-            insert_index_at(top + ITEM_PITCH + ITEM_HEIGHT - 5.0, top, 3),
-            2
-        );
-    }
-
-    #[test]
-    fn 목록_밖_좌표는_양_끝으로_클램프된다() {
-        let top = 100.0;
-        assert_eq!(insert_index_at(top - 500.0, top, 3), 0);
-        assert_eq!(insert_index_at(top + 5000.0, top, 3), 3);
-        // 빈 목록은 항상 0
-        assert_eq!(insert_index_at(top, top, 0), 0);
     }
 }

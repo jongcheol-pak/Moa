@@ -202,7 +202,7 @@ fn tree_row(
                 }
                 let span = [(f32::from(bounds.top()), f32::from(bounds.bottom()))];
                 let y = f32::from(event.event.position.y);
-                let slot = user + crate::ui::tree::insert_index_at(y, &span);
+                let slot = user + crate::ui::widgets::insert_index_at(y, &span);
                 hover(TreeEvent::InsertHover(slot), window, cx);
             })
             .on_drop(move |drag: &FavDrag, window, cx| {
