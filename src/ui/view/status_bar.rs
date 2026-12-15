@@ -3,22 +3,26 @@ use gpui::{
     Styled, Window, div,
 };
 use gpui_component::button::{Button, ButtonVariants};
+use gpui_component::menu::DropdownMenu;
 use gpui_component::{ActiveTheme, IconName, Selectable, Sizable};
 use std::rc::Rc;
+
+use crate::ui::view::popup::menu_row;
+use crate::ui::view_mode::ViewMode;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StatusEvent {
     ToggleTree,
-    NextView,
+    PickView(ViewMode),
 }
 
 pub type OnStatus = Rc<dyn Fn(StatusEvent, &mut Window, &mut App)>;
 
-/// 패널 상태 줄 — 트리 토글·보기 전환·알림 문구, 오른쪽 끝에 항목 수
+/// 패널 상태 줄 — 트리 토글·보기 팝업·알림 문구, 오른쪽 끝에 항목 수
 pub struct StatusLine {
     pub tree_on: bool,
     pub tree_tip: &'static str,
-    pub view_label: &'static str,
+    pub view: ViewMode,
     pub message: SharedString,
     pub summary: SharedString,
 }
@@ -27,6 +31,7 @@ pub fn status_bar(panel: u32, line: StatusLine, on: OnStatus, cx: &App) -> AnyEl
     let theme = cx.theme();
     let tree = on.clone();
     let view = on.clone();
+    let current = line.view;
     div()
         .h_7()
         .px_1()
@@ -56,8 +61,21 @@ pub fn status_bar(panel: u32, line: StatusLine, on: OnStatus, cx: &App) -> AnyEl
                         .ghost()
                         .xsmall()
                         .icon(IconName::LayoutDashboard)
-                        .tooltip(line.view_label)
-                        .on_click(move |_, window, cx| view(StatusEvent::NextView, window, cx)),
+                        .tooltip(crate::i18n::menu_view())
+                        .dropdown_menu(move |mut menu, _, _| {
+                            for mode in ViewMode::ALL {
+                                let pick = view.clone();
+                                menu = menu.item(menu_row(
+                                    format!("view-mode-item-{}", mode.as_key()),
+                                    mode.label(),
+                                    mode == current,
+                                    move |_, window, cx| {
+                                        pick(StatusEvent::PickView(mode), window, cx)
+                                    },
+                                ));
+                            }
+                            menu
+                        }),
                 ),
         )
         .child(div().flex_1().truncate().child(line.message))

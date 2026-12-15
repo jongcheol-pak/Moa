@@ -411,7 +411,7 @@ impl MoaWindow {
         if let Some(panel) = self.app.view_mut().panel_mut(id) {
             match event {
                 StatusEvent::ToggleTree => panel.toggle_tree(),
-                StatusEvent::NextView => panel.set_view_mode(next_view_mode(panel.view_mode())),
+                StatusEvent::PickView(mode) => panel.set_view_mode(mode),
             }
         }
         cx.notify();
@@ -818,7 +818,7 @@ impl MoaWindow {
                 StatusLine {
                     tree_on,
                     tree_tip,
-                    view_label: mode.label(),
+                    view: mode,
                     message: message.into(),
                     summary: summary.into(),
                 },
@@ -1070,19 +1070,6 @@ fn observed(window: &Window) -> (Option<StartRect>, bool) {
         h: f32::from(bounds.size.height).round() as i32,
     });
     (rect, window.is_maximized())
-}
-
-fn next_view_mode(mode: ViewMode) -> ViewMode {
-    match mode {
-        ViewMode::Details => ViewMode::List,
-        ViewMode::List => ViewMode::SmallIcons,
-        ViewMode::SmallIcons => ViewMode::MediumIcons,
-        ViewMode::MediumIcons => ViewMode::LargeIcons,
-        ViewMode::LargeIcons => ViewMode::ExtraLargeIcons,
-        ViewMode::ExtraLargeIcons => ViewMode::Tiles,
-        ViewMode::Tiles => ViewMode::Content,
-        ViewMode::Content => ViewMode::Details,
-    }
 }
 
 fn geom_key(key: &str) -> Option<Key> {
@@ -2430,7 +2417,7 @@ mod tests {
     }
 
     #[gpui::test]
-    fn 보기_버튼으로_바꾼_모드는_그_탭에만_걸린다(cx: &mut TestAppContext) {
+    fn 보기_버튼에서_고른_모드가_그_탭에_걸린다(cx: &mut TestAppContext) {
         let (view, cx) = open(cx);
         cx.simulate_keystrokes("ctrl-t");
         cx.run_until_parked();
@@ -2443,13 +2430,40 @@ mod tests {
         };
         let active = view.update(cx, |this, _| this.app.view_mut().active());
         let before = mode(&view, cx);
+        assert_ne!(before, Some(ViewMode::List), "시작 모드가 이미 목록이다");
         click(cx, leak(format!("view-mode-{}", active.0)));
-        let changed = mode(&view, cx);
-        assert_ne!(changed, before, "보기 버튼을 눌렀는데 모드가 그대로다");
+        assert_eq!(mode(&view, cx), before, "버튼만 눌렀는데 모드가 바뀌었다");
+        click(cx, "view-mode-item-list");
+        assert_eq!(mode(&view, cx), Some(ViewMode::List));
+        assert!(
+            cx.debug_bounds("view-mode-item-list").is_none(),
+            "고른 뒤에도 팝업이 남았다"
+        );
         click(cx, "tab-title-0");
         assert_eq!(mode(&view, cx), before, "다른 탭의 모드까지 바뀌었다");
         click(cx, "tab-title-1");
-        assert_eq!(mode(&view, cx), changed, "바꾼 탭의 모드가 남지 않았다");
+        assert_eq!(
+            mode(&view, cx),
+            Some(ViewMode::List),
+            "고른 탭의 모드가 남지 않았다"
+        );
+    }
+
+    #[gpui::test]
+    fn 보기_팝업은_지금_모드에만_표시를_단다(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        let (active, current) = view.update(cx, |this, _| {
+            let view = this.app.view_mut();
+            let active = view.active();
+            (active, view.panel(active).map(|panel| panel.view_mode()))
+        });
+        click(cx, leak(format!("view-mode-{}", active.0)));
+        for mode in ViewMode::ALL {
+            let row = leak(format!("view-mode-item-{}", mode.as_key()));
+            assert!(cx.debug_bounds(row).is_some(), "팝업에 {row} 행이 없다");
+            let checked = cx.debug_bounds(leak(format!("{row}-checked"))).is_some();
+            assert_eq!(checked, Some(mode) == current, "{row} 의 표시가 틀렸다");
+        }
     }
 
     #[gpui::test]

@@ -1,5 +1,6 @@
 pub mod address_bar;
 pub mod file_list;
+pub mod popup;
 pub mod sidebar;
 pub mod splitter;
 pub mod status_bar;
