@@ -74,22 +74,7 @@ impl DirLoad {
             // 안전성: 이 스레드에서 열고 열거가 끝난 뒤 짝을 맞춰 닫는다
             let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
             let mut seen: HashSet<String> = known;
-            // 임시 계측 (`crate::perf`) — **경로는 싣지 않고 개수와 소요만** 남긴다.
-            // 배치로 나뉘므로 **합계와 배치 횟수를 함께** 적는다(첫 화면이 언제 섰는지 읽히도록)
-            let t_enum = std::time::Instant::now();
-            let mut total = 0usize;
-            let mut batches = 0usize;
-            let mut d_first = None;
             enumerate_dir_batched(&path, PARTIAL_BATCH, |chunk| {
-                match &chunk {
-                    EnumChunk::Partial(entries) => {
-                        total += entries.len();
-                        batches += 1;
-                        d_first.get_or_insert_with(|| t_enum.elapsed());
-                    }
-                    EnumChunk::Done(EnumOutcome::Ok(entries)) => total += entries.len(),
-                    EnumChunk::Done(_) => {}
-                }
                 let infos = match &chunk {
                     EnumChunk::Partial(entries) | EnumChunk::Done(EnumOutcome::Ok(entries)) => {
                         new_ext_infos(entries, &mut seen)
@@ -102,15 +87,6 @@ impl DirLoad {
                     repaint.request();
                 }
                 sent
-            });
-            let d_enum = t_enum.elapsed();
-            crate::perf::log(|| {
-                let first = d_first.unwrap_or(d_enum);
-                format!(
-                    "enum items={total} batches={batches} | first={:.1} enumerate={:.1} (ms)",
-                    first.as_secs_f32() * 1000.0,
-                    d_enum.as_secs_f32() * 1000.0
-                )
             });
             if com {
                 // 안전성: 위에서 성공한 초기화와 짝을 맞춘다

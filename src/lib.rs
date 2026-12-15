@@ -9,7 +9,6 @@ pub mod fs;
 pub mod i18n;
 pub mod panel;
 /// 임시 성능 계측 — 일 때만 동작한다 (원인 규명 후 걷어낸다)
-pub mod perf;
 pub mod remote;
 pub mod ui;
 

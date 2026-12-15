@@ -962,7 +962,6 @@ impl Render for MoaWindow {
         if let Some(nav) = crate::ui::shell_host::take_app_nav() {
             self.on_nav(nav == crate::ui::shell_host::AppNav::Back, cx);
         }
-        self.app.finish_frame();
         let collapsed = self.app.sidebar_collapsed();
         let entity = cx.entity().downgrade();
         let sidebar = (!collapsed).then(|| {

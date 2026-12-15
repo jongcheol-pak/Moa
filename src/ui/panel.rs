@@ -757,9 +757,7 @@ impl PanelState {
                     // 완료 조각은 **직전까지 모은 중간 몫을 먼저 반영한 뒤** 처리한다 —
                     // 순서가 뒤집히면 `apply_enumerated`의 `streamed` 분기가 어긋난다
                     self.flush_pending_partial(&mut pending, icons);
-                    let t_apply = std::time::Instant::now();
                     self.apply_enumerated(outcome, icons, cache, repaint);
-                    self.log_apply("done", t_apply.elapsed());
                 }
             }
         }
@@ -781,22 +779,7 @@ impl PanelState {
         let Some(entries) = pending.take() else {
             return;
         };
-        // 임시 계측 (`crate::perf`) — UI 스레드가 이 프레임 몫을 목록에 세우는 시간이다
-        let t_apply = std::time::Instant::now();
-        let added = entries.len();
         self.apply_partial(entries, icons);
-        self.log_apply(&format!("partial+{added}"), t_apply.elapsed());
-    }
-
-    /// 배치 반영 시간을 임시 계측 로그에 남긴다 (`crate::perf`) — `poll_load`의 두 갈래가 함께 쓴다.
-    fn log_apply(&self, label: &str, d_apply: std::time::Duration) {
-        crate::perf::log(|| {
-            let (dirs, files) = self.list.counts();
-            format!(
-                "apply {label} dirs={dirs} files={files} | apply={:.1} (ms)",
-                d_apply.as_secs_f32() * 1000.0
-            )
-        });
     }
 
     /// 탐색을 커밋한다 — 활성 탭의 경로·히스토리와 썸네일 세대를 새 폴더에 맞춘다.

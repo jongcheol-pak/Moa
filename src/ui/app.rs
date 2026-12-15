@@ -688,8 +688,6 @@ pub struct ExplorerApp {
     menu_worker: Option<crate::fs::shell_menu_worker::ShellMenuWorker>,
     /// 메뉴 한 판마다 새로 매기는 번호 — 늦게 온 옛 판의 응답을 가려낸다
     menu_ticket: u64,
-    /// 이 프레임의 구간 시계 (`crate::perf`) — `logic`에서 시작해 `ui` 끝에서 느린 프레임을 남긴다
-    frame_timer: crate::perf::FrameTimer,
     /// 이름 바꾸기·삭제의 결과를 받는 자리 (FR-64) — 복사와 같은 방식이다
     file_op_tx: std::sync::mpsc::Sender<crate::fs::file_op::FileOpOutcome>,
     file_op_rx: std::sync::mpsc::Receiver<crate::fs::file_op::FileOpOutcome>,
@@ -835,7 +833,6 @@ impl ExplorerApp {
             next_conflict: 0,
             menu_worker: None,
             menu_ticket: 0,
-            frame_timer: crate::perf::FrameTimer::default(),
             file_op_tx,
             file_op_rx,
             undo_log: crate::fs::undo::UndoLog::default(),
@@ -910,7 +907,6 @@ impl ExplorerApp {
 
     /// 프레임마다 그리기 전에 돈다 — 워커 결과를 거두고 저장·재조회 주기를 민다
     pub fn logic(&mut self, now: f64, repaint: &crate::ui::repaint::Repaint) {
-        self.frame_timer = crate::perf::FrameTimer::start();
         self.queue.set_wall_now(system_time_now());
         self.runner
             .set_retry_limit(crate::app::settings::transfer_retry_count(
@@ -919,7 +915,6 @@ impl ExplorerApp {
         self.poll_remote(now);
         self.pump_relist(now);
         self.poll_drives();
-        self.frame_timer.mark("remote_drives");
         while let Ok((site, files, skipped)) = self.expand_rx.try_recv() {
             self.expanding = self.expanding.saturating_sub(1);
             if self.detached_sites.contains(&site) {
@@ -943,7 +938,6 @@ impl ExplorerApp {
         self.runner
             .start_ready(&mut self.queue, &self.manager, &self.sites, now);
         self.ensure_active_view();
-        self.frame_timer.mark("pumps");
         self.icons.pump_path_icons();
         if self.icons.has_pending_paths() {
             repaint.request_after(std::time::Duration::from_millis(30));
@@ -957,12 +951,10 @@ impl ExplorerApp {
                 }
             }
         }
-        self.frame_timer.mark("panels_poll");
         self.sync_subtitle();
         self.pump_auto_refresh(repaint, now);
         self.pump_rescan(now);
         self.pump_autosave(repaint, now);
-        self.frame_timer.mark("logic_rest");
     }
 
     /// 트레이·자동 실행 숨김 처리 — 창에 청할 일을 돌려준다 (FR-49·FR-50)
@@ -1035,16 +1027,6 @@ impl ExplorerApp {
         self.drive_scan = None;
         self.drive_watch = std::sync::mpsc::channel().1;
         self.drives.replace(rows);
-    }
-
-    /// 느린 프레임을 구간별로 남긴다 (`crate::perf`)
-    pub fn finish_frame(&mut self) {
-        self.frame_timer.mark("ui_rest");
-        if let Some(line) =
-            crate::perf::slow_frame_line(self.frame_timer.phases(), crate::perf::SLOW_FRAME)
-        {
-            crate::perf::log(|| line);
-        }
     }
 
     /// 셸 연동 창 핸들 — 창을 얻지 못했으면 `None`
