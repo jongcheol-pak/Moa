@@ -102,6 +102,7 @@ pwsh -NoProfile -File "$H\perf.ps1" -RepoRoot <레포 루트> -Release [-RunId <
 - 지표: `dirsize_first_ms`·`dirsize_revisit_ms`(`-SizeTarget` 폴더를 연 시각부터 보이는 폴더 행 크기가 다 찰 때까지 · 재방문은 다른 폴더에 갔다 돌아온 뒤) · `scroll_render_med`(1만 항목 폴더 스크롤 중 렌더 소요 중앙값) · `private_mb`·`ws_mb` · `resize_gap_med`·`resize_gap_max`(창 오른쪽 아래 테두리를 실제로 끄는 동안 프레임 간격).
 - 고정물은 `%LOCALAPPDATA%\karina-plugin\verify\moa\perf-fixture\`(`tree\` 하위 폴더 40개·파일 6만 · `flat\` 1만 항목)에 한 번 만들고 재사용한다. 고정물 `tree\` 는 디스크 캐시에 다 올라가 폴더 크기 증상을 재현하지 못한다(47ms · 2026-12-16) — 폴더 크기는 `-SizeTarget "C:\Program Files"` 로 잰다(디버그 빌드 첫 방문 5.3초 · 재방문 1.0초).
 - `-Exe <moa.exe>` 를 주면 빌드하지 않고 그 실행 파일로 띄운다(`launch.ps1` 도 같은 인자를 받는다) — BASE 판은 그 판의 릴리즈 exe 를 따로 보관해 두고 이것으로 교대 측정한다. `-Case` 는 쉼표로 잇는다(`-Case dirsize,memory`).
+- **창 크기 조정 틈**: `pwsh -NoProfile -File "$H\resize-gap.ps1" -RunDir $R -StepPx -12 -StepMs 10 [-WorstName <이름>] [-SnapName <이름>]` — MOA 바로 아래 Z 순서에 마젠타 창을 깔고(포커스에 기대지 않는다) 오른쪽 아래 바깥 손잡이를 실제로 끌어 키우며, 보이는 창 영역(둥근 모서리 10px 제외)의 마젠타 픽셀을 프레임마다 센다. 출력 `RESIZE_GAP frames=… magenta_frames=… max_magenta_px=… width_min/max=…` — 폭이 바뀌지 않았으면 끌기가 안 된 것이라 측정 무효다. 줄였다 되돌리는 끌기는 틈이 나지 않아 키우는 방향(`-StepPx` 음수)으로 잰다(2026-12-16 실측).
 - 테두리 끌기는 실제 마우스를 쓰므로 도는 동안 사용자 화면·포인터를 쓴다. BASE/HEAD 는 `-RepoRoot` 를 바꿔 교대로 부른다.
 
 ## 변경 검증

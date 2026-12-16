@@ -3,7 +3,8 @@ param(
     [int]$Steps = 60,
     [int]$StepPx = 8,
     [int]$StepMs = 16,
-    [string]$WorstName = ''
+    [string]$WorstName = '',
+    [string]$SnapName = ''
 )
 . (Join-Path $PSScriptRoot 'common.ps1')
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -50,11 +51,22 @@ $back.StartPosition = 'Manual'
 $back.ShowInTaskbar = $false
 $back.Location = New-Object System.Drawing.Point(($start.L - 60), ($start.T - 60))
 $back.Size = New-Object System.Drawing.Size((($start.Rt - $start.L) + 900), (($start.B - $start.T) + 600))
+Show-MainWindow -WindowId $run.windowId
+Start-Sleep -Milliseconds 300
 $back.Show()
 [System.Windows.Forms.Application]::DoEvents()
-Start-Sleep -Milliseconds 300
-Show-MainWindow -WindowId $run.windowId
+[void][VerifyMoa.WinApi]::SetWindowPos($back.Handle, $hwnd, 0, 0, 0, 0, 0x0013)
 Start-Sleep -Milliseconds 500
+$front = [GapCounter]::Visible($hwnd)
+$probe = New-Object System.Drawing.Bitmap 1, 1
+$pg = [System.Drawing.Graphics]::FromImage($probe)
+$pg.CopyFromScreen([int](($front.L + $front.Rt) / 2), [int](($front.T + $front.B) / 2), 0, 0, $probe.Size)
+$pg.Dispose()
+$center = $probe.GetPixel(0, 0); $probe.Dispose()
+if ($center.R -gt 230 -and $center.G -lt 30 -and $center.B -gt 230) {
+    $back.Close()
+    throw "배경 창이 MOA 를 덮었다 — Z 순서를 맞추지 못했다(측정 무효)"
+}
 
 $frames = 0; $hit = 0; $max = 0; $worst = $null
 $minW = [int]::MaxValue; $maxW = 0
@@ -82,7 +94,10 @@ try {
         $g = [System.Drawing.Graphics]::FromImage($bmp)
         $g.CopyFromScreen($now.L, $now.T, 0, 0, $bmp.Size)
         $g.Dispose()
-        $count = [GapCounter]::Magenta($bmp, 8)
+        $count = [GapCounter]::Magenta($bmp, 10)
+        if ($SnapName -and $step -eq [math]::Floor($Steps / 4)) {
+            $bmp.Save((Join-Path $run.evidenceDir "$SnapName.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+        }
         $frames++
         if ($count -gt 0) { $hit++ }
         if ($count -gt $max) {
