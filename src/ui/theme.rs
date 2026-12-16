@@ -22,6 +22,13 @@ pub const FALLBACK_FONT: &str = "Malgun Gothic";
 
 const MISSING_FONT_PROBE: &str = "moa:missing-font-probe";
 
+pub fn selected_row_background(hover: gpui::Hsla) -> gpui::Hsla {
+    gpui::Hsla {
+        l: (hover.l + 0.1).min(1.0),
+        ..hover
+    }
+}
+
 pub fn font_installed(text: &gpui::TextSystem, name: &str) -> bool {
     text.resolve_font(&gpui::font(name)) != text.resolve_font(&gpui::font(MISSING_FONT_PROBE))
 }
@@ -43,6 +50,18 @@ pub(crate) fn real_text_system() -> gpui::TextSystem {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn 선택_배경은_마우스를_올린_배경보다_뚜렷이_밝다() {
+        let hover = gpui::hsla(0.6, 0.1, 0.15, 1.0);
+        let selected = selected_row_background(hover);
+        assert!(
+            selected.l >= hover.l + 0.08,
+            "선택 {} 이 hover {} 와 구분되지 않는다",
+            selected.l,
+            hover.l
+        );
+    }
 
     #[test]
     fn 고른_글꼴이_없으면_맑은_고딕이다() {

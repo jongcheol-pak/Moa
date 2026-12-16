@@ -58,6 +58,8 @@ fn main() {
         .run(move |cx| {
             gpui_component::init(cx);
             gpui_component::Theme::change(gpui_component::ThemeMode::Dark, None, cx);
+            let theme = gpui_component::Theme::global_mut(cx);
+            theme.list_active = moa::ui::theme::selected_row_background(theme.list_hover);
             let font_family = explorer.font_family(cx.text_system());
             gpui_component::Theme::global_mut(cx).font_family = font_family.into();
             let options = WindowOptions {

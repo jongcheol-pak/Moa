@@ -28,6 +28,7 @@ pub struct ItemView {
     pub icon: Option<Arc<RenderImage>>,
     pub thumb: Option<(Arc<RenderImage>, (f32, f32))>,
     pub is_dir: bool,
+    pub is_parent: bool,
     pub selected: bool,
     pub dimmed: bool,
     pub drag: Option<RowDrag>,
@@ -183,6 +184,14 @@ fn modifiers(m: gpui::Modifiers) -> crate::ui::geom::Modifiers {
     out.shift = m.shift;
     out.alt = m.alt;
     out
+}
+
+fn parent_icon(index: usize, px_size: f32) -> AnyElement {
+    div()
+        .debug_selector(move || format!("row-{index}-parent-icon"))
+        .flex_none()
+        .child(Icon::new(crate::ui::icon::Icon::FolderUp.lucide()).size(px(px_size)))
+        .into_any_element()
 }
 
 fn fallback_icon(is_dir: bool, px_size: f32) -> AnyElement {
@@ -371,6 +380,7 @@ pub fn details_row(
 ) -> AnyElement {
     let theme = cx.theme();
     let icon = match item.icon {
+        _ if item.is_parent => parent_icon(index, 16.0),
         Some(image) => img(image).size(px(16.0)).into_any_element(),
         None => fallback_icon(item.is_dir, 16.0),
     };
@@ -407,14 +417,23 @@ pub fn details_row(
                 )
         }))
         .children(cells.enumerate().map(|(slot, (text, width))| {
+            let col = slot + 1;
+            let tip = text.clone();
             div()
-                .debug_selector(move || format!("row-{index}-col-{}", slot + 1))
+                .id(ElementId::Name(format!("row-{index}-col-{col}").into()))
+                .debug_selector(move || format!("row-{index}-col-{col}"))
                 .flex_none()
                 .w(px(width))
                 .px_2()
                 .truncate()
                 .text_color(theme.muted_foreground)
                 .when(dimmed, |cell| cell.opacity(HIDDEN_ALPHA))
+                .when(!tip.is_empty(), |cell| {
+                    cell.child(div().debug_selector(move || format!("row-{index}-col-{col}-tip")))
+                        .tooltip(move |window, cx| {
+                            gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+                        })
+                })
                 .child(text)
         }));
     clickable(row, index, on, drag).into_any_element()
@@ -511,6 +530,7 @@ fn item_icon(index: usize, item: &mut ItemView, icon_px: f32) -> AnyElement {
             .into_any_element();
     }
     match item.icon.take() {
+        _ if item.is_parent => parent_icon(index, icon_px),
         Some(image) => img(image).size(px(icon_px)).flex_none().into_any_element(),
         None => fallback_icon(item.is_dir, icon_px),
     }

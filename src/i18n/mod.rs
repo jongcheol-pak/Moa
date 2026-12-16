@@ -151,7 +151,7 @@ strings! {
     /// **탐색기에는 없는 줄이다.** 그쪽은 같은 자리에 「옵션을 더 보인다」는 뜻의 줄을 두는데,
     /// 이 앱은 그 위를 이미 우리가 그리므로 「표준 메뉴로 간다」는 뜻이 더 곧다
     /// (2026-08-22 사용자 요청)
-    menu_default => "기본 메뉴" / "Default menu";
+    menu_default => "Windows 기본 메뉴" / "Windows default menu";
     /// 압축 항목을 모아 두는 하위 메뉴의 머리 (FR-8 재개정 — 2026-08-26)
     menu_compress_to => "다음으로 압축" / "Compress to";
     /// 그 하위의 첫 줄 — **Windows 기본 압축**이다(`fs::zip_shell`).
@@ -303,7 +303,7 @@ strings! {
     address_forward => "앞으로" / "Forward";
     address_up => "상위 폴더" / "Up";
     /// 주소창 오른쪽 이름 필터 입력란의 자리표시자 (FR-65)
-    address_filter_hint => "이름으로 거르기" / "Filter by name";
+    address_filter_hint => "검색" / "Search";
     /// 필터란 Enter 로 시작한 하위 폴더 검색이 도는 동안 상태 줄에 붙는다 (FR-70)
     search_running => "하위 폴더에서 찾는 중…" / "Searching subfolders…";
 
@@ -972,8 +972,8 @@ pub mod dynamic {
     /// 상태 줄의 폴더·파일 개수 — 어순이 언어마다 다르다
     pub fn item_counts(dirs: usize, files: usize) -> String {
         match current() {
-            Language::Korean => format!("폴더 {dirs} 파일 {files}"),
-            Language::English => format!("{dirs} folders, {files} files"),
+            Language::Korean => format!("폴더 {dirs}개 · 파일 {files}개"),
+            Language::English => format!("{dirs} folders · {files} files"),
         }
     }
 
@@ -1747,17 +1747,26 @@ mod tests {
     }
 
     #[test]
+    fn 검색칸_안내와_항목_수는_두_언어로_읽기_쉽게_낸다() {
+        let _guard = LanguageGuard::lock(LanguageSetting::Korean);
+        assert_eq!(address_filter_hint(), "검색");
+        set_language(LanguageSetting::English);
+        assert_eq!(address_filter_hint(), "Search");
+        assert_eq!(dynamic::item_counts(4, 5), "4 folders · 5 files");
+    }
+
+    #[test]
     fn 컨텍스트_메뉴가_스스로_세우는_문구는_두_언어를_모두_낸다() {
         // FR-8 재개정 — 셸이 주지 않아 **우리가 문구를 쥐는** 넷이다.
         // 기대값은 원문 리터럴이고 언어를 잠근다 (AGENTS 시험 규약)
         let _guard = LanguageGuard::lock(LanguageSetting::Korean);
-        assert_eq!(menu_default(), "기본 메뉴");
+        assert_eq!(menu_default(), "Windows 기본 메뉴");
         assert_eq!(menu_app_extensions(), "앱 확장");
         assert_eq!(menu_add_favorite(), "즐겨찾기에 추가");
         assert_eq!(menu_open_new_tab(), "새 탭에서 열기");
 
         set_language(LanguageSetting::English);
-        assert_eq!(menu_default(), "Default menu");
+        assert_eq!(menu_default(), "Windows default menu");
         assert_eq!(menu_app_extensions(), "App extensions");
         assert_eq!(menu_add_favorite(), "Add to favorites");
         assert_eq!(menu_open_new_tab(), "Open in new tab");
@@ -1890,7 +1899,7 @@ mod tests {
             dynamic::create_failed("폴더", "접근 거부"),
             "새 폴더를 만들지 못했습니다 — 접근 거부"
         );
-        assert_eq!(dynamic::item_counts(3, 12), "폴더 3 파일 12");
+        assert_eq!(dynamic::item_counts(3, 12), "폴더 3개 · 파일 12개");
         assert_eq!(
             dynamic::remote_delete_count(3),
             "3개 항목을 서버에서 지웁니다."

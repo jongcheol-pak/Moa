@@ -432,6 +432,7 @@ pub fn split_shortcut(raw: &str) -> (String, String) {
 
 /// `&` 액셀러레이터 표시를 뗀다 — `&&`는 글자 하나로 남긴다
 fn strip_accelerator(name: &str) -> String {
+    let name = strip_access_key_group(name);
     let mut out = String::with_capacity(name.len());
     let mut chars = name.chars().peekable();
     while let Some(c) = chars.next() {
@@ -445,6 +446,25 @@ fn strip_accelerator(name: &str) -> String {
         }
     }
     out.trim().to_owned()
+}
+
+fn strip_access_key_group(name: &str) -> String {
+    let chars: Vec<char> = name.chars().collect();
+    let mut out = String::with_capacity(name.len());
+    let mut i = 0;
+    while i < chars.len() {
+        let group = chars.get(i) == Some(&'(')
+            && chars.get(i + 1) == Some(&'&')
+            && chars.get(i + 2).is_some_and(|c| *c != '&')
+            && chars.get(i + 3) == Some(&')');
+        if group {
+            i += 4;
+            continue;
+        }
+        out.push(chars[i]);
+        i += 1;
+    }
+    out.trim_end().to_owned()
 }
 
 /// 맨 앞·맨 뒤·연달아 오는 구분선을 접는다 — 그대로 그리면 빈 칸처럼 보인다.
@@ -615,7 +635,7 @@ mod tests {
             let rows = read_menu(menu, None);
             let _ = DestroyMenu(menu);
             assert_eq!(rows.len(), 1);
-            assert_eq!(rows[0].label, "부모(P)");
+            assert_eq!(rows[0].label, "부모");
             assert!(
                 rows[0].submenu.is_some(),
                 "글자를 읽은 뒤에도 하위 메뉴 손잡이가 남아야 한다"
@@ -628,7 +648,7 @@ mod tests {
         // 셸이 주는 실제 모양이다 — 그대로 그리면 이름에 `&`와 탭이 섞여 나온다
         assert_eq!(
             split_shortcut("속성(&R)\tAlt+Enter"),
-            ("속성(R)".to_owned(), "Alt+Enter".to_owned())
+            ("속성".to_owned(), "Alt+Enter".to_owned())
         );
         assert_eq!(
             split_shortcut("경로로 복사\tCtrl+Shift+C"),

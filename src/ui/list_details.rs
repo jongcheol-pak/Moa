@@ -182,9 +182,8 @@ impl Default for Columns {
 
 impl Columns {
     pub const COUNT: usize = 7;
-    /// 기본 폭 — 앞 넷은 종전 값을 그대로 잇는다.
     /// 권한은 `rwxr-xr-x` 아홉 글자가, 소유자는 흔한 계정 이름이 잘리지 않을 만큼 잡았다
-    const DEFAULT: [f32; Columns::COUNT] = [320.0, 90.0, 150.0, 150.0, 100.0, 110.0, 220.0];
+    const DEFAULT: [f32; Columns::COUNT] = [300.0, 90.0, 190.0, 150.0, 100.0, 110.0, 220.0];
 
     pub fn new() -> Columns {
         Columns {
@@ -459,6 +458,17 @@ pub(crate) fn cell_text<R: ListRow>(
 mod tests {
     use super::*;
     use crate::remote::types::RemoteEntry;
+
+    #[test]
+    fn 기본_폭은_이름을_줄이고_종류를_넓힌다() {
+        let widths = Columns::new().widths_of(&[
+            ColumnKind::Name,
+            ColumnKind::Size,
+            ColumnKind::Type,
+            ColumnKind::Modified,
+        ]);
+        assert_eq!(widths, vec![300.0, 90.0, 190.0, 150.0]);
+    }
 
     /// 로컬 패널이 보이는 열 — 앞 넷뿐이다
     fn local_visible() -> Vec<ColumnKind> {

@@ -1311,7 +1311,8 @@ impl MoaWindow {
                 });
             let icon = icon.and_then(|icon| this.icon_images.get(himl, icon));
             let name = row.cells.first().cloned().unwrap_or_default();
-            let drag = (name != "..").then(|| RowDrag {
+            let is_parent = name == "..";
+            let drag = (!is_parent).then(|| RowDrag {
                 panel: id.0,
                 index,
                 image: thumb
@@ -1331,6 +1332,7 @@ impl MoaWindow {
                 editor,
                 cells: row.cells.into_iter().map(SharedString::from).collect(),
                 is_dir: row.is_dir,
+                is_parent,
                 selected: row.selected,
                 dimmed: row.hidden,
                 drag,
@@ -5668,6 +5670,35 @@ mod tests {
             active_tab(&view, cx),
             0,
             "경로 줄을 눌렀는데 그 탭으로 가지 않았다"
+        );
+    }
+
+    #[gpui::test]
+    fn 상위_폴더_줄은_폴더와_다른_전용_아이콘을_쓴다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("parent-icon", &["a.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let parent = index_of(&view, cx, "..");
+        let file = index_of(&view, cx, "a.txt");
+        assert!(
+            cx.debug_bounds(leak(format!("row-{parent}-parent-icon")))
+                .is_some(),
+            "`..` 줄에 전용 아이콘이 없다"
+        );
+        assert!(
+            cx.debug_bounds(leak(format!("row-{file}-parent-icon")))
+                .is_none()
+        );
+    }
+
+    #[gpui::test]
+    fn 자세히_보기의_종류_칸은_전체_문구_툴팁을_단다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("kind-tip", &["a.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let file = index_of(&view, cx, "a.txt");
+        assert!(
+            cx.debug_bounds(leak(format!("row-{file}-col-2-tip")))
+                .is_some(),
+            "종류 칸에 툴팁이 없다"
         );
     }
 
