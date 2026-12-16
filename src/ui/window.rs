@@ -2763,6 +2763,25 @@ mod tests {
     }
 
     #[gpui::test]
+    fn ctrl_휠로_목록_보기가_되면_첫_열부터_보인다(cx: &mut TestAppContext) {
+        let names: Vec<String> = (0..400).map(|n| format!("f{n:03}.txt")).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let tree = TempTree::new("ctrl-wheel-list", &refs);
+        let (_, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        wheel(cx, 3.0, true);
+        let area = cx.debug_bounds("list-area-0").expect("목록 자리");
+        let first = cx
+            .debug_bounds("cell-0")
+            .expect("첫 항목이 그려지지 않았다");
+        assert!(
+            first.left() >= area.left() && first.left() < area.left() + px(40.0),
+            "목록 보기로 바뀐 뒤 첫 열이 가려졌다: 항목 {:?} 목록 {:?}",
+            first.left(),
+            area.left()
+        );
+    }
+
+    #[gpui::test]
     fn ctrl_없는_휠은_보기_모드를_바꾸지_않는다(cx: &mut TestAppContext) {
         let tree = TempTree::new("plain-wheel", &["a.txt", "b.txt"]);
         let (_, cx) = open_at(cx, &tree.0, ViewMode::Details);
