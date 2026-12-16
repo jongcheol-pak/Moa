@@ -340,18 +340,7 @@ impl TabsModel {
         if self.tabs.len() <= 1 {
             return CloseOutcome::LastTab;
         }
-        if index >= self.tabs.len() {
-            return CloseOutcome::Removed(self.active);
-        }
-        self.tabs.remove(index);
-        self.active = match self.active.cmp(&index) {
-            // 닫힌 탭보다 앞이면 인덱스가 그대로다
-            std::cmp::Ordering::Less => self.active,
-            // 활성 탭 자신을 닫았으면 그 자리를 이어받되 끝을 넘지 않는다
-            std::cmp::Ordering::Equal => self.active.min(self.tabs.len() - 1),
-            // 닫힌 탭보다 뒤면 한 칸 당겨진다 — 보던 탭이 그대로 유지된다
-            std::cmp::Ordering::Greater => self.active - 1,
-        };
+        self.take(index);
         CloseOutcome::Removed(self.active)
     }
 
@@ -363,6 +352,45 @@ impl TabsModel {
         } else {
             false
         }
+    }
+
+    pub fn take(&mut self, index: usize) -> Option<TabState> {
+        if self.tabs.len() <= 1 || index >= self.tabs.len() {
+            return None;
+        }
+        let tab = self.tabs.remove(index);
+        self.active = match self.active.cmp(&index) {
+            std::cmp::Ordering::Less => self.active,
+            std::cmp::Ordering::Equal => self.active.min(self.tabs.len() - 1),
+            std::cmp::Ordering::Greater => self.active - 1,
+        };
+        Some(tab)
+    }
+
+    pub fn into_tabs(self) -> Vec<TabState> {
+        self.tabs
+    }
+
+    pub fn insert(&mut self, at: usize, tab: TabState) -> usize {
+        let at = at.min(self.tabs.len());
+        self.tabs.insert(at, tab);
+        self.active = at;
+        at
+    }
+
+    pub fn reorder(&mut self, from: usize, to: usize) {
+        if from >= self.tabs.len() {
+            return;
+        }
+        let watching = self.active_id();
+        let tab = self.tabs.remove(from);
+        let to = to.min(self.tabs.len());
+        self.tabs.insert(to, tab);
+        self.active = self
+            .tabs
+            .iter()
+            .position(|tab| tab.id == watching)
+            .unwrap_or(to);
     }
 }
 
@@ -620,5 +648,102 @@ mod tests {
     #[test]
     fn 새_원격_탭의_기본_단계는_연결_없음이다() {
         assert_eq!(TabPhase::default(), TabPhase::New);
+    }
+
+    fn 셋(active: usize) -> (TabsModel, Vec<TabId>) {
+        let mut m = TabsModel::new(tab(r"C:\a"));
+        m.add(tab(r"C:\b"));
+        m.add(tab(r"C:\c"));
+        m.switch(active);
+        let ids = m.tabs().iter().map(|t| t.id).collect();
+        (m, ids)
+    }
+
+    fn 신원(m: &TabsModel) -> Vec<TabId> {
+        m.tabs().iter().map(|t| t.id).collect()
+    }
+
+    #[test]
+    fn 꺼낸_탭은_목록에서_빠지고_보던_탭은_그대로다() {
+        let (mut m, ids) = 셋(2);
+        let taken = m.take(0).map(|t| t.id);
+        assert_eq!(taken, Some(ids[0]));
+        assert_eq!(신원(&m), vec![ids[1], ids[2]]);
+        assert_eq!(m.active_id(), ids[2], "뒤에서 보던 탭이 바뀌었다");
+
+        let (mut m, ids) = 셋(0);
+        assert_eq!(m.take(2).map(|t| t.id), Some(ids[2]));
+        assert_eq!(m.active_id(), ids[0], "앞에서 보던 탭이 바뀌었다");
+    }
+
+    #[test]
+    fn 보던_탭을_꺼내면_그_자리를_이어받는다() {
+        let (mut m, ids) = 셋(1);
+        assert_eq!(m.take(1).map(|t| t.id), Some(ids[1]));
+        assert_eq!(m.active_id(), ids[2]);
+        let (mut m, ids) = 셋(2);
+        m.take(2);
+        assert_eq!(m.active_id(), ids[1]);
+    }
+
+    #[test]
+    fn 마지막_탭은_꺼내지_않는다() {
+        let mut m = TabsModel::new(tab(r"C:\a"));
+        assert!(m.take(0).is_none());
+        assert_eq!(m.len(), 1);
+        let (mut m, _) = 셋(0);
+        assert!(m.take(3).is_none(), "범위 밖에서 무언가를 꺼냈다");
+        assert_eq!(m.len(), 3);
+    }
+
+    #[test]
+    fn 모델을_풀면_남은_탭을_그대로_넘긴다() {
+        let m = TabsModel::new(tab(r"C:\a"));
+        let id = m.active_id();
+        let tabs = m.into_tabs();
+        assert_eq!(tabs.iter().map(|t| t.id).collect::<Vec<_>>(), vec![id]);
+    }
+
+    #[test]
+    fn 끼운_탭은_그_자리에_서고_활성이_된다() {
+        let (mut m, ids) = 셋(0);
+        let new = tab(r"D:\x");
+        let new_id = new.id;
+        assert_eq!(m.insert(1, new), 1);
+        assert_eq!(신원(&m), vec![ids[0], new_id, ids[1], ids[2]]);
+        assert_eq!(m.active_id(), new_id);
+    }
+
+    #[test]
+    fn 끝을_넘는_자리에_끼우면_맨_끝에_선다() {
+        let (mut m, ids) = 셋(0);
+        let new = tab(r"D:\x");
+        let new_id = new.id;
+        assert_eq!(m.insert(99, new), 3);
+        assert_eq!(신원(&m), vec![ids[0], ids[1], ids[2], new_id]);
+        assert_eq!(m.active_id(), new_id);
+    }
+
+    #[test]
+    fn 순서를_바꾸면_옮긴_탭이_그_자리로_간다() {
+        let (mut m, ids) = 셋(0);
+        m.reorder(0, 2);
+        assert_eq!(신원(&m), vec![ids[1], ids[2], ids[0]]);
+        assert_eq!(m.active_id(), ids[0], "보던 탭이 따라가지 않았다");
+
+        let (mut m, ids) = 셋(0);
+        m.reorder(2, 0);
+        assert_eq!(신원(&m), vec![ids[2], ids[0], ids[1]]);
+        assert_eq!(m.active_id(), ids[0], "보던 탭이 바뀌었다");
+    }
+
+    #[test]
+    fn 범위_밖_순서_바꾸기는_끝으로_옮기거나_무시한다() {
+        let (mut m, ids) = 셋(1);
+        m.reorder(0, 99);
+        assert_eq!(신원(&m), vec![ids[1], ids[2], ids[0]]);
+        assert_eq!(m.active_id(), ids[1]);
+        m.reorder(7, 0);
+        assert_eq!(신원(&m), vec![ids[1], ids[2], ids[0]]);
     }
 }

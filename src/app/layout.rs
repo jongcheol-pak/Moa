@@ -143,17 +143,11 @@ impl LayoutTree {
         out
     }
 
-    /// `target` 리프를 지정 방향으로 분할하고 새 리프 id를 반환한다.
-    /// `area`는 현재 전체 영역 — 분할 결과가 최소 크기 미만이면 거부한다.
-    /// `place`가 새 리프를 기존 패널의 앞(왼쪽/위)에 둘지 뒤(오른쪽/아래)에 둘지 정한다.
-    pub fn split(
-        &mut self,
-        target: PanelId,
-        dir: SplitDir,
-        place: SplitPlace,
-        area: Rect,
-    ) -> Result<PanelId, LayoutError> {
-        // 분할 가능 검사: 현재 target 리프의 실제 사각형 기준
+    pub fn can_split(&self, target: PanelId, dir: SplitDir, area: Rect) -> bool {
+        self.split_check(target, dir, area).is_ok()
+    }
+
+    fn split_check(&self, target: PanelId, dir: SplitDir, area: Rect) -> Result<(), LayoutError> {
         let rects = self.compute_rects(area);
         let target_rect = rects
             .panes
@@ -168,7 +162,20 @@ impl LayoutTree {
         if available < MIN_PANE_SIZE * 2 + SPLITTER_THICKNESS {
             return Err(LayoutError::TooSmall);
         }
+        Ok(())
+    }
 
+    /// `target` 리프를 지정 방향으로 분할하고 새 리프 id를 반환한다.
+    /// `area`는 현재 전체 영역 — 분할 결과가 최소 크기 미만이면 거부한다.
+    /// `place`가 새 리프를 기존 패널의 앞(왼쪽/위)에 둘지 뒤(오른쪽/아래)에 둘지 정한다.
+    pub fn split(
+        &mut self,
+        target: PanelId,
+        dir: SplitDir,
+        place: SplitPlace,
+        area: Rect,
+    ) -> Result<PanelId, LayoutError> {
+        self.split_check(target, dir, area)?;
         let new_id = PanelId(self.next_id);
         fn replace(
             n: &mut Node,
@@ -443,6 +450,57 @@ fn clamp_ratio(ratio: f32, axis_len: i32) -> f32 {
     let usable = (axis_len - SPLITTER_THICKNESS).max(1);
     let min_frac = (MIN_PANE_SIZE as f32 / usable as f32).min(0.5);
     ratio.clamp(min_frac, 1.0 - min_frac)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DropZone {
+    Left,
+    Right,
+    Up,
+    Down,
+    Center,
+}
+
+pub fn resolve_drop_zone(rect: Rect, x: i32, y: i32) -> DropZone {
+    let (local_x, local_y) = ((x - rect.x) as f32, (y - rect.y) as f32);
+    let (w, h) = (rect.w as f32, rect.h as f32);
+    let (edge_w, edge_h) = (w * 0.1, h * 0.1);
+    let inside_x = local_x > edge_w && local_x < w - edge_w;
+    let inside_y = local_y > edge_h && local_y < h - edge_h;
+    if inside_x && inside_y {
+        return DropZone::Center;
+    }
+    let third = w / 3.0;
+    if local_x < third {
+        DropZone::Left
+    } else if local_x > third * 2.0 {
+        DropZone::Right
+    } else if local_y < h / 2.0 {
+        DropZone::Up
+    } else {
+        DropZone::Down
+    }
+}
+
+impl DropZone {
+    pub fn highlight(self, rect: Rect) -> Rect {
+        let (half_w, half_h) = (rect.w / 2, rect.h / 2);
+        match self {
+            DropZone::Left => Rect { w: half_w, ..rect },
+            DropZone::Right => Rect {
+                x: rect.x + rect.w - half_w,
+                w: half_w,
+                ..rect
+            },
+            DropZone::Up => Rect { h: half_h, ..rect },
+            DropZone::Down => Rect {
+                y: rect.y + rect.h - half_h,
+                h: half_h,
+                ..rect
+            },
+            DropZone::Center => rect,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -829,5 +887,64 @@ mod tests {
             .split(first, SplitDir::Horizontal, SplitPlace::After, AREA)
             .unwrap();
         assert_ne!(a, b);
+    }
+
+    const PANE: Rect = Rect {
+        x: 100,
+        y: 50,
+        w: 600,
+        h: 300,
+    };
+
+    #[test]
+    fn 가장자리_띠_안쪽은_가운데다() {
+        assert_eq!(resolve_drop_zone(PANE, 400, 200), DropZone::Center);
+        assert_eq!(resolve_drop_zone(PANE, 161, 81), DropZone::Center);
+        assert_eq!(resolve_drop_zone(PANE, 639, 319), DropZone::Center);
+    }
+
+    #[test]
+    fn 띠_안에서_왼쪽_오른쪽_삼분의_일은_좌우다() {
+        assert_eq!(resolve_drop_zone(PANE, 110, 200), DropZone::Left);
+        assert_eq!(resolve_drop_zone(PANE, 299, 55), DropZone::Left);
+        assert_eq!(resolve_drop_zone(PANE, 690, 200), DropZone::Right);
+        assert_eq!(resolve_drop_zone(PANE, 501, 345), DropZone::Right);
+    }
+
+    #[test]
+    fn 띠_안_가운데_열은_높이_절반으로_위아래다() {
+        assert_eq!(resolve_drop_zone(PANE, 400, 55), DropZone::Up);
+        assert_eq!(resolve_drop_zone(PANE, 400, 345), DropZone::Down);
+    }
+
+    #[test]
+    fn 띠_경계는_띠에_들지_않는다() {
+        assert_eq!(resolve_drop_zone(PANE, 160, 200), DropZone::Left);
+        assert_eq!(resolve_drop_zone(PANE, 400, 80), DropZone::Up);
+    }
+
+    #[test]
+    fn 강조_사각형은_그_쪽_절반이고_가운데는_전체다() {
+        let half_w = Rect { w: 300, ..PANE };
+        assert_eq!(DropZone::Left.highlight(PANE), half_w);
+        assert_eq!(DropZone::Right.highlight(PANE), Rect { x: 400, ..half_w });
+        let half_h = Rect { h: 150, ..PANE };
+        assert_eq!(DropZone::Up.highlight(PANE), half_h);
+        assert_eq!(DropZone::Down.highlight(PANE), Rect { y: 200, ..half_h });
+        assert_eq!(DropZone::Center.highlight(PANE), PANE);
+    }
+
+    #[test]
+    fn 나눌_공간이_없는_방향은_can_split이_거짓이다() {
+        let narrow = Rect {
+            x: 0,
+            y: 0,
+            w: MIN_PANE_SIZE * 2,
+            h: 800,
+        };
+        let (tree, first) = LayoutTree::new();
+        assert!(!tree.can_split(first, SplitDir::Horizontal, narrow));
+        assert!(tree.can_split(first, SplitDir::Vertical, narrow));
+        assert!(!tree.can_split(PanelId(99), SplitDir::Vertical, narrow));
     }
 }
