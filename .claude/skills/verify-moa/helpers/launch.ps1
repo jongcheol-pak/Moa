@@ -26,6 +26,7 @@ function Assert-NoOtherMoa {
     }
 }
 Assert-NoOtherMoa
+$null = Get-OrcaCli
 
 Push-Location $RepoRoot
 try {

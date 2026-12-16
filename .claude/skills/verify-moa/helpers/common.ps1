@@ -2,32 +2,25 @@
 
 $ErrorActionPreference = 'Stop'
 
-# Karina CLI 를 고른다 — karina-computer-use 의 Preconditions 순서(환경변수 → PATH → 설치본)
-function Get-KarinaCli {
-    if ($env:KARINA_CLI_COMMAND -and (Test-Path $env:KARINA_CLI_COMMAND)) { return $env:KARINA_CLI_COMMAND }
-    foreach ($name in 'karina-cli', 'karina-dev-cli') {
-        $cmd = Get-Command $name -ErrorAction SilentlyContinue
-        if ($cmd) { return $cmd.Source }
-    }
-    $installed = Join-Path $env:LOCALAPPDATA 'Programs\Karina\karina-cli.exe'
+function Get-OrcaCli {
+    $cmd = Get-Command orca -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($cmd) { return $cmd.Source }
+    $installed = Join-Path $env:LOCALAPPDATA 'Programs\orca\resources\bin\orca.exe'
     if (Test-Path $installed) { return $installed }
-    throw 'Karina CLI 를 찾지 못했다 — KARINA_CLI_COMMAND·PATH·설치본 어디에도 없다'
+    throw 'orca CLI 를 찾지 못했다 — PATH 에도 설치본(%LOCALAPPDATA%\Programs\orca\resources\bin\orca.exe)에도 없다'
 }
 
-# Karina CLI 를 불러 JSON 을 객체로 돌려준다. 출력은 파이프로 읽으면서 기다린다(교착 방지).
-# JSON 으로 읽는 것은 stdout 뿐이다 — stderr 의 경고·안내 줄이 섞이면 파싱이 깨진다.
-# 실패해도 JSON(ok=false)을 내는 명령이 있어, 0 아닌 종료 코드는 ok=false 가 아닐 때만 실패로 본다
-function Invoke-Karina {
+function Invoke-Orca {
     param([Parameter(Mandatory)][string[]]$Arguments)
-    $cli = Get-KarinaCli
+    $cli = Get-OrcaCli
     $errLines = [System.Collections.Generic.List[string]]::new()
-    $text = (& $cli @Arguments 2>&1 | ForEach-Object {
+    $text = (& $cli computer @Arguments --json 2>&1 | ForEach-Object {
             if ($_ -is [System.Management.Automation.ErrorRecord]) { $errLines.Add("$_") } else { $_ }
         } | Out-String)
     $exit = $LASTEXITCODE
     $stderr = $errLines -join "`n"
-    try { $res = $text | ConvertFrom-Json } catch { throw "Karina CLI 출력이 JSON 이 아니다 (exit $exit): $text$(if ($stderr) { " / stderr: $stderr" })" }
-    if ($exit -ne 0 -and $res.ok -ne $false) { throw "Karina CLI 가 exit $exit 로 끝났다: $text$(if ($stderr) { " / stderr: $stderr" })" }
+    try { $res = $text | ConvertFrom-Json } catch { throw "orca computer 출력이 JSON 이 아니다 (exit $exit): $text$(if ($stderr) { " / stderr: $stderr" })" }
+    if ($exit -ne 0 -and $res.ok -ne $false) { throw "orca computer 가 exit $exit 로 끝났다: $text$(if ($stderr) { " / stderr: $stderr" })" }
     return $res
 }
 
@@ -68,51 +61,14 @@ function Read-Run {
 }
 
 Add-Type -Namespace VerifyMoa -Name WinApi -MemberDefinition @'
-public delegate bool EnumProc(System.IntPtr hwnd, System.IntPtr lparam);
-[StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
-[DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, System.IntPtr lparam);
-[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr hwnd, out uint pid);
-[DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr hwnd);
-[DllImport("user32.dll")] public static extern bool IsIconic(System.IntPtr hwnd);
-[DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr hwnd, out RECT rect);
-[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowTextW(System.IntPtr hwnd, System.Text.StringBuilder text, int max);
 [DllImport("user32.dll")] public static extern System.IntPtr SetThreadDpiAwarenessContext(System.IntPtr context);
 [DllImport("user32.dll")] public static extern bool PrintWindow(System.IntPtr hwnd, System.IntPtr hdc, uint flags);
 '@
 [void][VerifyMoa.WinApi]::SetThreadDpiAwarenessContext([IntPtr](-4))
 
-function Find-MainWindowWin32 {
-    param([Parameter(Mandatory)][int]$ProcessId)
-    $found = [System.Collections.Generic.List[object]]::new()
-    $cb = [VerifyMoa.WinApi+EnumProc] {
-        param($hwnd, $lparam)
-        $owner = [uint32]0
-        [void][VerifyMoa.WinApi]::GetWindowThreadProcessId($hwnd, [ref]$owner)
-        if ($owner -eq $ProcessId -and [VerifyMoa.WinApi]::IsWindowVisible($hwnd)) { $found.Add($hwnd) }
-        return $true
-    }
-    [void][VerifyMoa.WinApi]::EnumWindows($cb, [IntPtr]::Zero)
-    foreach ($hwnd in $found) {
-        $title = [System.Text.StringBuilder]::new(256)
-        [void][VerifyMoa.WinApi]::GetWindowTextW($hwnd, $title, $title.Capacity)
-        $rect = [VerifyMoa.WinApi+RECT]::new()
-        [void][VerifyMoa.WinApi]::GetWindowRect($hwnd, [ref]$rect)
-        $width = $rect.R - $rect.L
-        if (-not $title.ToString() -or $width -le 200 -or [VerifyMoa.WinApi]::IsIconic($hwnd)) { continue }
-        return [pscustomobject]@{
-            id = $hwnd.ToInt64(); title = $title.ToString()
-            x = $rect.L; y = $rect.T; width = $width; height = $rect.B - $rect.T
-            platform = [pscustomobject]@{ nativeWindowHandle = $hwnd.ToInt64() }
-        }
-    }
-    return $null
-}
-
-# 이 PID 의 MOA 주 창을 찾는다 — 제목 없는 16x16 창(트레이 메시지 창)은 건너뛴다
 function Find-MainWindow {
     param([Parameter(Mandatory)][int]$ProcessId)
-    try { $null = Get-KarinaCli } catch { return Find-MainWindowWin32 -ProcessId $ProcessId }
-    $res = Invoke-Karina @('computer', 'list-windows', '--app', "pid:$ProcessId", '--json')
+    $res = Invoke-Orca @('list-windows', '--app', "pid:$ProcessId")
     if (-not $res.ok) { return $null }
-    return $res.windows | Where-Object { $_.title -and $_.width -gt 200 -and -not $_.isMinimized } | Select-Object -First 1
+    return $res.result.windows | Where-Object { $_.title -and $_.width -gt 200 -and -not $_.isMinimized } | Select-Object -First 1
 }

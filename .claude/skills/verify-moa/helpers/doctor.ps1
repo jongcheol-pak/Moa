@@ -11,16 +11,16 @@ function Report([bool]$ok, [string]$what) {
     if ($ok) { Write-Output "OK   $what" } else { Write-Output "FAIL $what"; $script:fails++ }
 }
 
-# Read-Run·Invoke-Karina 의 throw 는 ErrorActionPreference 와 무관하게 스크립트를 끝내므로 점검마다 잡아 FAIL 로 찍는다
 try { $run = Read-Run -RunDir $RunDir } catch { Report $false "run.json 읽기 — $_"; Write-Output "DOCTOR: FAIL $fails 건 — 조작하지 않는다"; exit 1 }
 
-# 1. 조작 도구 — 스킬을 만든 PC·시점과 돌리는 PC·시점이 다를 수 있어 매번 본다
 $cli = $null
-try { $cli = Get-KarinaCli } catch { }
-Report ([bool]$cli) "Karina CLI: $cli"
+try { $cli = Get-OrcaCli } catch { }
+Report ([bool]$cli) "Orca CLI: $cli"
 if ($cli) {
-    & $cli skills get karina-computer-use | Out-Null
-    Report ($LASTEXITCODE -eq 0) "karina-cli skills get karina-computer-use exit $LASTEXITCODE"
+    try {
+        $caps = Invoke-Orca @('capabilities')
+        Report ([bool]$caps.ok) "orca computer capabilities$(if ($caps.ok) { " — $($caps.result.provider)" } else { " — $($caps.error.code) $($caps.error.message)" })"
+    } catch { Report $false "orca computer capabilities — $_" }
 }
 
 # 2. 프로세스가 우리가 띄운 사본인가
@@ -50,11 +50,10 @@ if ($proc) {
         Report ([bool]$window) "주 창 보임$(if ($window) { " (id $($window.id), $($window.width)x$($window.height))" })"
     } catch { Report $false "주 창 찾기 — $_" }
     if ($window -and $cli) {
-        # 잠긴 화면·보안 데스크톱이면 커서·입력이 닿지 않는다 — Karina 가 창 상태를 읽을 수 있는지로 본다
         try {
-            $state = Invoke-Karina @('computer', 'get-app-state', '--app', "pid:$($run.pid)", '--window-id', "$($window.id)", '--no-screenshot', '--json')
-            Report ([bool]$state.ok) "Karina 가 창 상태를 읽음$(if (-not $state.ok) { " — $($state.code) $($state.error)" })"
-        } catch { Report $false "Karina 창 상태 읽기 — $_" }
+            $state = Invoke-Orca @('get-app-state', '--app', "pid:$($run.pid)", '--window-id', "$($window.id)", '--no-screenshot')
+            Report ([bool]$state.ok) "Orca 가 창 상태를 읽음$(if (-not $state.ok) { " — $($state.error.code) $($state.error.message)" })"
+        } catch { Report $false "Orca 창 상태 읽기 — $_" }
     }
     if ($window) { Report ($window.id -eq $run.windowId) "창 id 가 launch 때와 같음 ($($run.windowId))" }
 }
