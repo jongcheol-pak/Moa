@@ -539,6 +539,62 @@ impl PanelState {
         self.tabs.active_index()
     }
 
+    pub fn from_tab(tab: TabState, mode: ViewMode, repaint: &Repaint) -> PanelState {
+        let mut panel = PanelState::new(PathBuf::new());
+        panel.deferred_start = None;
+        panel.tab_views = HashMap::from([(tab.id, mode)]);
+        panel.tabs = TabsModel::new(tab);
+        panel.adopted(repaint);
+        panel
+    }
+
+    pub fn detach_tab(&mut self, index: usize, repaint: &Repaint) -> Option<(TabState, ViewMode)> {
+        let was_active = index == self.tabs.active_index();
+        let tab = self.tabs.take(index)?;
+        let mode = self.detached_mode(tab.id);
+        if was_active {
+            self.switch_active_tab(repaint);
+        }
+        Some((tab, mode))
+    }
+
+    pub fn into_tab(mut self) -> Option<(TabState, ViewMode)> {
+        let mode = self.detached_mode(self.tabs.active_id());
+        let tab = std::mem::replace(
+            &mut self.tabs,
+            TabsModel::new(TabState::new(PathBuf::new())),
+        )
+        .into_tabs()
+        .pop()?;
+        Some((tab, mode))
+    }
+
+    pub fn adopt_tab(&mut self, at: usize, tab: TabState, mode: ViewMode, repaint: &Repaint) {
+        self.tab_views.insert(tab.id, mode);
+        self.tabs.insert(at, tab);
+        self.list.cancel_rename();
+        self.list.set_filter("");
+        self.adopted(repaint);
+    }
+
+    pub fn reorder_tab(&mut self, from: usize, to: usize) {
+        self.tabs.reorder(from, to);
+    }
+
+    fn detached_mode(&mut self, id: TabId) -> ViewMode {
+        self.tab_views
+            .remove(&id)
+            .unwrap_or_else(|| self.list.view_mode())
+    }
+
+    fn adopted(&mut self, repaint: &Repaint) {
+        self.sync_tab_view_mode();
+        if self.is_remote() {
+            self.abandon_local_load();
+        }
+        self.reload_active_tab(repaint);
+    }
+
     /// 프레임마다 호출 — 지연 시작·열거 완료·변경 감시를 처리하고, 열거 중이면 다시 그리게 한다
     pub fn poll(&mut self, repaint: &Repaint, icons: &mut IconCache, cache: &mut DirCache) {
         if let Some(path) = self.deferred_start.take() {

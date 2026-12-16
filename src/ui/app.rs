@@ -139,6 +139,13 @@ fn should_hide_on_close(tray_on_close: bool, tray_present: bool, quitting: bool)
     tray_on_close && tray_present && !quitting
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TabTarget {
+    Split(PanelId, menu::SplitTo),
+    Into(PanelId),
+    At(PanelId, usize),
+}
+
 /// 워크스페이스 한 벌의 탐색 상태 — 분할 트리와 그 패널들 (FR-17).
 ///
 /// 워크스페이스마다 이것을 하나씩 갖고, **처음 선택될 때 비로소 만들어진다**(D1 지연 생성).
@@ -296,6 +303,105 @@ impl WorkspaceView {
         if let Some(next) = next {
             self.active = next;
         }
+    }
+
+    pub fn move_tab(
+        &mut self,
+        from: PanelId,
+        index: usize,
+        target: TabTarget,
+        area: LayoutRect,
+        repaint: &crate::ui::repaint::Repaint,
+    ) -> bool {
+        let in_range = self
+            .panels
+            .get(&from)
+            .is_some_and(|panel| index < panel.tabs().len());
+        if !in_range || !self.can_move_tab(from, target, area) {
+            return false;
+        }
+        if let TabTarget::At(to, at) = target
+            && to == from
+        {
+            if let Some(panel) = self.panels.get_mut(&from) {
+                panel.reorder_tab(index, at);
+            }
+            self.active = from;
+            return true;
+        }
+        self.split_off_tab(from, index, target, area, repaint)
+    }
+
+    pub fn can_move_tab(&self, from: PanelId, target: TabTarget, area: LayoutRect) -> bool {
+        let Some(count) = self.panels.get(&from).map(|panel| panel.tabs().len()) else {
+            return false;
+        };
+        let last = count == 1;
+        let to = match target {
+            TabTarget::Split(panel, _) | TabTarget::Into(panel) | TabTarget::At(panel, _) => panel,
+        };
+        if !self.panels.contains_key(&to) {
+            return false;
+        }
+        match target {
+            TabTarget::At(..) if to == from => true,
+            TabTarget::Into(_) if to == from => false,
+            _ if last && (to == from || self.layout.panel_count() < 2) => false,
+            TabTarget::Split(panel, side) => self.layout.can_split(panel, side.to_layout().0, area),
+            TabTarget::Into(_) | TabTarget::At(..) => true,
+        }
+    }
+
+    fn split_off_tab(
+        &mut self,
+        from: PanelId,
+        index: usize,
+        target: TabTarget,
+        area: LayoutRect,
+        repaint: &crate::ui::repaint::Repaint,
+    ) -> bool {
+        let opened = match target {
+            TabTarget::Split(panel, side) => {
+                let (dir, place) = side.to_layout();
+                match self.layout.split(panel, dir, place, area) {
+                    Ok(id) => Some(id),
+                    Err(_) => return false,
+                }
+            }
+            TabTarget::Into(_) | TabTarget::At(..) => None,
+        };
+        let detached = match self.panels.get(&from).map(|panel| panel.tabs().len()) {
+            Some(1) => {
+                let tab = self.panels.remove(&from).and_then(PanelState::into_tab);
+                self.close_panel(from, area);
+                tab
+            }
+            _ => self
+                .panels
+                .get_mut(&from)
+                .and_then(|panel| panel.detach_tab(index, repaint)),
+        };
+        let Some((tab, mode)) = detached else {
+            if let Some(id) = opened {
+                let _ = self.layout.close(id);
+            }
+            return false;
+        };
+        let (panel, at) = match (target, opened) {
+            (_, Some(id)) => {
+                self.panels
+                    .insert(id, PanelState::from_tab(tab, mode, repaint));
+                self.active = id;
+                return true;
+            }
+            (TabTarget::At(panel, at), None) => (panel, at),
+            (TabTarget::Into(panel) | TabTarget::Split(panel, _), None) => (panel, usize::MAX),
+        };
+        if let Some(state) = self.panels.get_mut(&panel) {
+            state.adopt_tab(at, tab, mode, repaint);
+        }
+        self.active = panel;
+        true
     }
 
     /// 저장된 상태로 워크스페이스를 되살린다 (FR-11·FR-20).
@@ -3598,5 +3704,219 @@ mod tests {
             view.os_drop_landing(only),
             Some(OsDropTarget::Local(dir)) if dir == Path::new(r"D:\받은 파일")
         ));
+    }
+
+    fn 좌우_두_패널(left: PanelState, right: PanelState) -> (WorkspaceView, PanelId, PanelId) {
+        let area = rect(0, 0, 1200, 800);
+        let mut view = WorkspaceView::new(PathBuf::from(r"C:\"));
+        let first = view.active;
+        let second = view
+            .layout
+            .split(first, SplitDir::Horizontal, SplitPlace::After, area)
+            .unwrap();
+        view.panels.insert(first, left);
+        view.panels.insert(second, right);
+        view.active = first;
+        (view, first, second)
+    }
+
+    fn 탭_신원(view: &WorkspaceView, panel: PanelId) -> Vec<TabId> {
+        view.panels[&panel]
+            .tabs()
+            .iter()
+            .map(|tab| tab.id)
+            .collect()
+    }
+
+    #[test]
+    fn 탭을_옮겨도_원격_연결은_그_탭에_남는다() {
+        let repaint = crate::ui::repaint::Repaint::noop();
+        let mut source = local_panel(r"C:\a");
+        source.new_tab(&repaint);
+        source.open_remote_tab(SiteId(3), RemotePath::new("/www"));
+        assert!(source.attach_conn(ConnectionId(7)));
+        let (mut view, left, right) = 좌우_두_패널(source, local_panel(r"D:\"));
+
+        assert!(view.move_tab(
+            left,
+            2,
+            TabTarget::Into(right),
+            rect(0, 0, 1200, 800),
+            &repaint
+        ));
+
+        assert!(
+            view.panels[&right].uses_conn(ConnectionId(7)),
+            "연결이 탭과 함께 가지 않았다"
+        );
+        assert!(
+            !view.panels[&left].uses_conn(ConnectionId(7)),
+            "원래 패널에 연결이 남았다"
+        );
+        assert_eq!(view.panels[&right].active_conn(), Some(ConnectionId(7)));
+        assert_eq!(view.active, right);
+    }
+
+    #[test]
+    fn 마지막_탭을_옮기면_원래_패널이_닫히고_받은_패널이_활성이다() {
+        let repaint = crate::ui::repaint::Repaint::noop();
+        let (mut view, left, right) = 좌우_두_패널(local_panel(r"C:\a"), local_panel(r"D:\"));
+        let moved = 탭_신원(&view, left)[0];
+
+        assert!(view.move_tab(
+            left,
+            0,
+            TabTarget::Into(right),
+            rect(0, 0, 1200, 800),
+            &repaint
+        ));
+
+        assert_eq!(view.layout.panel_count(), 1);
+        assert!(!view.panels.contains_key(&left), "빈 패널 상태가 남았다");
+        assert_eq!(view.active, right);
+        assert_eq!(view.panels[&right].active_tab_id(), moved);
+        assert_eq!(view.panels[&right].tabs().len(), 2);
+    }
+
+    #[test]
+    fn 가장자리로_옮기면_새_패널이_그_탭_하나만_든다() {
+        let repaint = crate::ui::repaint::Repaint::noop();
+        let mut source = local_panel(r"C:\a");
+        source.new_tab(&repaint);
+        let (mut view, left, right) = 좌우_두_패널(source, local_panel(r"D:\"));
+        let moved = 탭_신원(&view, left)[1];
+        let area = rect(0, 0, 1200, 800);
+
+        assert!(view.move_tab(
+            left,
+            1,
+            TabTarget::Split(right, menu::SplitTo::Down),
+            area,
+            &repaint
+        ));
+
+        assert_eq!(view.layout.panel_count(), 3);
+        let opened = view.active;
+        assert_ne!(opened, left);
+        assert_ne!(opened, right);
+        assert_eq!(
+            탭_신원(&view, opened),
+            vec![moved],
+            "새 패널에 다른 탭이 딸려 왔다"
+        );
+        assert_eq!(view.panels[&left].tabs().len(), 1);
+        let below = pane_rect(&view, opened, area);
+        let above = pane_rect(&view, right, area);
+        assert!(below.y > above.y, "새 패널이 아래에 서지 않았다");
+        assert_eq!(below.x, above.x);
+    }
+
+    #[test]
+    fn 탭_하나뿐인_패널을_자기_가장자리에_놓으면_아무_일도_없다() {
+        let repaint = crate::ui::repaint::Repaint::noop();
+        let (mut view, left, _) = 좌우_두_패널(local_panel(r"C:\a"), local_panel(r"D:\"));
+        let area = rect(0, 0, 1200, 800);
+        assert!(!view.move_tab(
+            left,
+            0,
+            TabTarget::Split(left, menu::SplitTo::Up),
+            area,
+            &repaint
+        ));
+        assert!(!view.move_tab(left, 0, TabTarget::Into(left), area, &repaint));
+        assert_eq!(view.layout.panel_count(), 2);
+        assert_eq!(view.panels[&left].tabs().len(), 1);
+    }
+
+    #[test]
+    fn 나눌_공간이_없으면_탭을_옮기지_않는다() {
+        let repaint = crate::ui::repaint::Repaint::noop();
+        let mut source = local_panel(r"C:\a");
+        source.new_tab(&repaint);
+        let (mut view, left, right) = 좌우_두_패널(source, local_panel(r"D:\"));
+        let narrow = rect(0, 0, 400, 800);
+        assert!(!view.move_tab(
+            left,
+            1,
+            TabTarget::Split(right, menu::SplitTo::Right),
+            narrow,
+            &repaint
+        ));
+        assert_eq!(view.layout.panel_count(), 2);
+        assert_eq!(
+            view.panels[&left].tabs().len(),
+            2,
+            "나누지 못했는데 탭이 빠졌다"
+        );
+    }
+
+    #[test]
+    fn 로컬을_읽던_패널이_원격_탭을_받으면_읽기를_접는다() {
+        let repaint = crate::ui::repaint::Repaint::noop();
+        let mut source = local_panel(r"C:\a");
+        source.open_remote_tab(SiteId(3), RemotePath::new("/www"));
+        let mut target = local_panel(r"C:\");
+        target.refresh(&repaint);
+        assert!(target.is_loading(), "읽는 중 상태를 만들지 못했다");
+        let (mut view, left, right) = 좌우_두_패널(source, target);
+
+        assert!(view.move_tab(
+            left,
+            1,
+            TabTarget::Into(right),
+            rect(0, 0, 1200, 800),
+            &repaint
+        ));
+
+        assert!(view.panels[&right].is_remote());
+        assert!(
+            !view.panels[&right].is_loading(),
+            "원격 탭 아래에서 로컬 읽기가 남았다"
+        );
+    }
+
+    #[test]
+    fn 같은_패널_자리에_놓으면_순서만_바뀐다() {
+        let repaint = crate::ui::repaint::Repaint::noop();
+        let mut source = local_panel(r"C:\a");
+        source.new_tab(&repaint);
+        source.new_tab(&repaint);
+        let (mut view, left, _) = 좌우_두_패널(source, local_panel(r"D:\"));
+        let ids = 탭_신원(&view, left);
+
+        assert!(view.move_tab(
+            left,
+            0,
+            TabTarget::At(left, 2),
+            rect(0, 0, 1200, 800),
+            &repaint
+        ));
+
+        assert_eq!(탭_신원(&view, left), vec![ids[1], ids[2], ids[0]]);
+        assert_eq!(view.layout.panel_count(), 2);
+    }
+
+    #[test]
+    fn 다른_패널_자리에_놓으면_그_자리에_끼운다() {
+        let repaint = crate::ui::repaint::Repaint::noop();
+        let mut source = local_panel(r"C:\a");
+        source.new_tab(&repaint);
+        let mut target = local_panel(r"D:\");
+        target.new_tab(&repaint);
+        let (mut view, left, right) = 좌우_두_패널(source, target);
+        let moved = 탭_신원(&view, left)[0];
+        let before = 탭_신원(&view, right);
+
+        assert!(view.move_tab(
+            left,
+            0,
+            TabTarget::At(right, 1),
+            rect(0, 0, 1200, 800),
+            &repaint
+        ));
+
+        assert_eq!(탭_신원(&view, right), vec![before[0], moved, before[1]]);
+        assert_eq!(view.panels[&right].active_tab_id(), moved);
+        assert_eq!(view.panels[&left].tabs().len(), 1);
     }
 }

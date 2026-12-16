@@ -72,6 +72,7 @@ pub struct RowDrag {
 pub struct DragPreview {
     label: SharedString,
     image: Option<Arc<RenderImage>>,
+    icon: Option<Icon>,
     count: usize,
     offset: gpui::Point<gpui::Pixels>,
 }
@@ -81,9 +82,15 @@ impl DragPreview {
         DragPreview {
             label,
             image: None,
+            icon: None,
             count: 1,
             offset,
         }
+    }
+
+    pub fn with_icon(mut self, icon: Icon) -> DragPreview {
+        self.icon = Some(icon);
+        self
     }
 }
 
@@ -99,12 +106,16 @@ impl gpui::Render for DragPreview {
             None => div()
                 .px_2()
                 .py_1()
+                .flex()
+                .items_center()
+                .gap_1()
                 .rounded(theme.radius)
                 .border_1()
                 .border_color(theme.border)
                 .bg(theme.popover)
                 .text_sm()
                 .text_color(theme.popover_foreground)
+                .children(self.icon.clone().map(|icon| icon.xsmall()))
                 .child(self.label.clone())
                 .into_any_element(),
         };
@@ -197,6 +208,7 @@ fn clickable(
                 cx.new(|_| DragPreview {
                     label: drag.label.clone(),
                     image: drag.image.clone(),
+                    icon: None,
                     count: drag.count,
                     offset,
                 })

@@ -17,6 +17,15 @@ pub type OnTab = Rc<dyn Fn(TabAction, &mut Window, &mut App)>;
 pub type OnCommand = Rc<dyn Fn(Command, &mut Window, &mut App)>;
 pub type OnTabDrop = Rc<dyn Fn(usize, &RowDrag, &mut Window, &mut App)>;
 
+#[derive(Clone)]
+pub struct TabDrag {
+    pub panel: u32,
+    pub index: usize,
+    pub label: SharedString,
+    pub mark: crate::ui::tabs::TabMark,
+    pub remote: bool,
+}
+
 pub struct TabHandlers {
     pub on_tab: OnTab,
     pub on_command: OnCommand,
@@ -274,9 +283,16 @@ pub fn tab_strip(
         let dropped = on_drop.clone();
         let close = on_tab.clone();
         let close_id = format!("tab-close-{index}");
+        let drag = TabDrag {
+            panel,
+            index,
+            label: tab.title.clone(),
+            mark: tab.mark,
+            remote: tab.remote,
+        };
         div()
             .id(ElementId::Name(format!("tab-{panel}-{index}").into()))
-            .debug_selector(move || format!("tab-{index}"))
+            .debug_selector(move || format!("tab-{panel}-{index}"))
             .h_full()
             .max_w(px(TAB_MAX_WIDTH))
             .min_w(px(TAB_MIN_WIDTH))
@@ -292,6 +308,12 @@ pub fn tab_strip(
                 tab.text_color(theme.muted_foreground)
             })
             .on_click(move |_, window, cx| switch(TabAction::Switch(index), window, cx))
+            .on_drag(drag, |drag, offset, _, cx| {
+                gpui::AppContext::new(cx, |_| {
+                    crate::ui::view::file_list::DragPreview::label(drag.label.clone(), offset)
+                        .with_icon(mark_icon(drag.mark, drag.remote))
+                })
+            })
             .drag_over::<RowDrag>(|tab, _, _, cx| tab.bg(cx.theme().accent))
             .on_drop(move |drag: &RowDrag, window, cx| dropped(index, drag, window, cx))
             .drag_over::<SiteDrag>(|tab, _, _, cx| tab.bg(cx.theme().accent))

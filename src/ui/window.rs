@@ -1,6 +1,8 @@
-use crate::app::layout::{PanelId, Rect as LayoutRect, SplitDir, SplitterRect};
+use crate::app::layout::{
+    DropZone, PanelId, Rect as LayoutRect, SplitDir, SplitterRect, resolve_drop_zone,
+};
 use crate::ui::address_bar::NavAction;
-use crate::ui::app::{ExplorerApp, WindowRequest};
+use crate::ui::app::{ExplorerApp, TabTarget, WindowRequest};
 use crate::ui::geom::{Key, Modifiers};
 use crate::ui::icon_tex::IconImages;
 use crate::ui::menu::KeyOwner;
@@ -13,7 +15,7 @@ use crate::ui::tabs::TabAction;
 use crate::ui::view::address_bar::{AddressEvent, OnAddress};
 use crate::ui::view::file_list::{HeaderEvent, ItemView, ListEvent, OnHeader, OnList, RowDrag};
 use crate::ui::view::status_bar::{OnStatus, StatusEvent, StatusLine};
-use crate::ui::view::tabs::TabRow;
+use crate::ui::view::tabs::{TabDrag, TabRow};
 use crate::ui::view::tree::{OnTree, TREE_WIDTH, TreeEvent, TreeMenu, TreeRow, TreeRowKind};
 use crate::ui::view_mode::{self, Flow, GRID_SPACING, ViewMode, span};
 use crate::ui::window_start::StartRect;
@@ -38,6 +40,8 @@ mod app_dialogs;
 mod dock;
 mod remote;
 mod site_manager;
+#[cfg(test)]
+mod tab_drag;
 
 pub type WakeReceiver = async_channel::Receiver<Option<Duration>>;
 
@@ -67,6 +71,17 @@ struct ListScroll {
     columns: gpui::ScrollHandle,
     seen: String,
     mode: ViewMode,
+}
+
+fn tab_target(panel: PanelId, zone: DropZone) -> TabTarget {
+    use crate::ui::menu::SplitTo;
+    match zone {
+        DropZone::Center => TabTarget::Into(panel),
+        DropZone::Left => TabTarget::Split(panel, SplitTo::Left),
+        DropZone::Right => TabTarget::Split(panel, SplitTo::Right),
+        DropZone::Up => TabTarget::Split(panel, SplitTo::Up),
+        DropZone::Down => TabTarget::Split(panel, SplitTo::Down),
+    }
 }
 
 fn scrollbar_layer(bar: Scrollbar, top: f32) -> gpui::Div {
@@ -105,6 +120,7 @@ pub struct MoaWindow {
     icon_images: IconImages,
     menu_bounds: Vec<Bounds<Pixels>>,
     drop_hover: Option<PanelId>,
+    tab_drop: Option<(PanelId, DropZone, LayoutRect)>,
     fav_insert: Option<usize>,
     ws_insert: Option<usize>,
     bulk_inputs: Vec<(
@@ -175,6 +191,7 @@ impl MoaWindow {
             icon_images: IconImages::new(icon_wake),
             menu_bounds: Vec::new(),
             drop_hover: None,
+            tab_drop: None,
             fav_insert: None,
             ws_insert: None,
             bulk_inputs: Vec::new(),
@@ -936,6 +953,61 @@ impl MoaWindow {
             self.drop_hover = None;
             cx.notify();
         }
+    }
+
+    fn hover_tab_drop(
+        &mut self,
+        id: PanelId,
+        event: &gpui::DragMoveEvent<TabDrag>,
+        cx: &mut Context<Self>,
+    ) {
+        let bounds = event.bounds;
+        let next = if bounds.contains(&event.event.position) {
+            let rect = LayoutRect {
+                x: f32::from(bounds.origin.x).round() as i32,
+                y: f32::from(bounds.origin.y).round() as i32,
+                w: f32::from(bounds.size.width).round() as i32,
+                h: f32::from(bounds.size.height).round() as i32,
+            };
+            let at = event.event.position;
+            let zone = resolve_drop_zone(
+                rect,
+                f32::from(at.x).round() as i32,
+                f32::from(at.y).round() as i32,
+            );
+            let from = PanelId(event.drag(cx).panel);
+            let area = self.area();
+            self.app
+                .view_mut()
+                .can_move_tab(from, tab_target(id, zone), area)
+                .then_some((id, zone, rect))
+        } else if self.tab_drop.is_some_and(|(panel, ..)| panel == id) {
+            None
+        } else {
+            return;
+        };
+        if self.tab_drop != next {
+            self.tab_drop = next;
+            cx.notify();
+        }
+    }
+
+    fn drop_tab(&mut self, id: PanelId, drag: &TabDrag, cx: &mut Context<Self>) {
+        let hovered = self.tab_drop.take();
+        if let Some((panel, zone, _)) = hovered
+            && panel == id
+        {
+            let area = self.area();
+            let repaint = self.repaint.clone();
+            self.app.view_mut().move_tab(
+                PanelId(drag.panel),
+                drag.index,
+                tab_target(id, zone),
+                area,
+                &repaint,
+            );
+        }
+        cx.notify();
     }
 
     fn hover_drop(&mut self, id: PanelId, inside: bool, cx: &mut Context<Self>) {
@@ -1713,6 +1785,25 @@ impl MoaWindow {
                 self.new_tab_sites(),
                 cx,
             );
+            let tab_overlay =
+                self.tab_drop
+                    .filter(|(panel, ..)| *panel == id)
+                    .map(|(_, zone, rect)| {
+                        let theme = cx.theme();
+                        let lit = zone.highlight(rect);
+                        let name = format!("tab-drop-{}-{zone:?}", id.0).to_lowercase();
+                        div()
+                            .debug_selector(move || name)
+                            .absolute()
+                            .left(px((lit.x - rect.x) as f32))
+                            .top(px((lit.y - rect.y) as f32))
+                            .w(px(lit.w as f32))
+                            .h(px(lit.h as f32))
+                            .rounded(theme.radius)
+                            .border_1()
+                            .border_color(theme.ring)
+                            .bg(theme.primary.opacity(0.25))
+                    });
             let background = cx.theme().background;
             let pane = div()
                 .debug_selector(move || format!("pane-{}", id.0))
@@ -1728,7 +1819,25 @@ impl MoaWindow {
                     cx.notify();
                 }))
                 .child(strip)
-                .child(body)
+                .child(
+                    div()
+                        .id(ElementId::Name(format!("pane-body-{}", id.0).into()))
+                        .relative()
+                        .flex_1()
+                        .min_h_0()
+                        .flex()
+                        .flex_col()
+                        .on_drag_move(cx.listener(
+                            move |this, event: &gpui::DragMoveEvent<TabDrag>, _, cx| {
+                                this.hover_tab_drop(id, event, cx)
+                            },
+                        ))
+                        .on_drop(cx.listener(move |this, drag: &TabDrag, _, cx| {
+                            this.drop_tab(id, drag, cx)
+                        }))
+                        .child(body)
+                        .children(tab_overlay),
+                )
                 .into_any_element();
             panes.push((id, pane));
         }
@@ -1765,6 +1874,7 @@ impl Render for MoaWindow {
         self.app.pump_panel_requests(area);
         if !cx.has_active_drag() {
             self.drop_hover = None;
+            self.tab_drop = None;
             self.fav_insert = None;
             self.ws_insert = None;
         }
@@ -3873,7 +3983,7 @@ mod tests {
     }
 
     fn tab_parts(cx: &mut VisualTestContext, index: usize) -> [gpui::Bounds<Pixels>; 4] {
-        ["tab", "tab-icon", "tab-title", "tab-close"].map(|part| {
+        ["tab-0", "tab-icon", "tab-title", "tab-close"].map(|part| {
             cx.debug_bounds(leak(format!("{part}-{index}")))
                 .unwrap_or_else(|| panic!("{part}-{index} 가 그려지지 않았다"))
         })
@@ -3943,7 +4053,7 @@ mod tests {
         cx.run_until_parked();
         assert_eq!(tab_count(&view, cx), 25);
         let strip = cx.debug_bounds("tab-strip").expect("탭 줄");
-        let last = cx.debug_bounds("tab-24").expect("마지막 탭");
+        let last = cx.debug_bounds("tab-0-24").expect("마지막 탭");
         assert!(
             last.origin.x + last.size.width <= strip.origin.x + strip.size.width,
             "탭이 줄어들지 않고 탭 줄 밖으로 넘쳤다: 탭 줄 {strip:?} · 마지막 탭 {last:?}"
