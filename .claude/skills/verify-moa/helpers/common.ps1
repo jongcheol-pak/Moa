@@ -63,6 +63,9 @@ function Read-Run {
 Add-Type -Namespace VerifyMoa -Name WinApi -MemberDefinition @'
 [DllImport("user32.dll")] public static extern System.IntPtr SetThreadDpiAwarenessContext(System.IntPtr context);
 [DllImport("user32.dll")] public static extern bool PrintWindow(System.IntPtr hwnd, System.IntPtr hdc, uint flags);
+[DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr hwnd, out RECT rect);
+[DllImport("user32.dll")] public static extern bool SetWindowPos(System.IntPtr hwnd, System.IntPtr after, int x, int y, int cx, int cy, uint flags);
+public struct RECT { public int Left, Top, Right, Bottom; }
 '@
 [void][VerifyMoa.WinApi]::SetThreadDpiAwarenessContext([IntPtr](-4))
 

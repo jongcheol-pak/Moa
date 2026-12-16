@@ -14,18 +14,24 @@ if (-not $window) { throw "PID $($run.pid) 의 주 창을 찾지 못했다" }
 
 $png = Join-Path $run.evidenceDir "$Name.png"
 if (Test-Path $png) { throw "증거가 이미 있다: $png — 다른 -Name 을 준다" }
-$bmp = [System.Drawing.Bitmap]::new([int]$window.width, [int]$window.height)
+$hwnd = [IntPtr][int64]$window.platform.nativeWindowHandle
+$rect = New-Object VerifyMoa.WinApi+RECT
+if (-not [VerifyMoa.WinApi]::GetWindowRect($hwnd, [ref]$rect)) { throw "GetWindowRect 가 실패했다 (HWND $hwnd)" }
+$width = $rect.Right - $rect.Left
+$height = $rect.Bottom - $rect.Top
+$scale = [math]::Round($width / [double]$window.width, 3)
+$bmp = [System.Drawing.Bitmap]::new($width, $height)
 $g = [System.Drawing.Graphics]::FromImage($bmp)
 try {
     $hdc = $g.GetHdc()
-    try { $ok = [VerifyMoa.WinApi]::PrintWindow([IntPtr][int64]$window.platform.nativeWindowHandle, $hdc, 2) }
+    try { $ok = [VerifyMoa.WinApi]::PrintWindow($hwnd, $hdc, 2) }
     finally { $g.ReleaseHdc($hdc) }
-    if (-not $ok) { throw "PrintWindow 가 실패했다 (HWND $($window.platform.nativeWindowHandle))" }
+    if (-not $ok) { throw "PrintWindow 가 실패했다 (HWND $hwnd)" }
     $bmp.Save($png, [System.Drawing.Imaging.ImageFormat]::Png)
 } finally { $g.Dispose(); $bmp.Dispose() }
 
 [ordered]@{
     name = $Name; takenAt = (Get-Date).ToString('o'); pid = $run.pid; windowId = $run.windowId
-    x = $window.x; y = $window.y; width = $window.width; height = $window.height; title = $window.title
+    x = $rect.Left; y = $rect.Top; width = $width; height = $height; scale = $scale; title = $window.title
 } | ConvertTo-Json | Set-Content (Join-Path $run.evidenceDir "$Name.json") -Encoding UTF8
-Write-Output "SHOT=$png SIZE=$($window.width)x$($window.height) TITLE=$($window.title)"
+Write-Output "SHOT=$png SIZE=${width}x$height SCALE=$scale TITLE=$($window.title)"

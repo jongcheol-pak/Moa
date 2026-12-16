@@ -77,6 +77,9 @@ while ((Get-Date) -lt $deadline) {
 }
 if (-not $window) { throw "30초 안에 주 창이 뜨지 않았다 (PID $($proc.Id)). stop.ps1 -RunDir $runDir 로 내린다" }
 
+[void][VerifyMoa.WinApi]::SetWindowPos([IntPtr][int64]$window.platform.nativeWindowHandle, [IntPtr]::Zero, 100, 100, 0, 0, 0x0015)
+Start-Sleep -Milliseconds 500
+$window = Find-MainWindow -ProcessId $proc.Id
 $run.windowId = $window.id
 $run | ConvertTo-Json | Set-Content (Join-Path $runDir 'run.json') -Encoding UTF8
 Write-Output "PID=$($proc.Id) WINDOW=$($window.id) TITLE=$($window.title) SIZE=$($window.width)x$($window.height)"
