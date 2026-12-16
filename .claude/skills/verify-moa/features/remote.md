@@ -26,9 +26,9 @@ Preconditions:
 - 사이트의 호스트는 `fake.invalid`, 로그온 유형은 `익명` 으로 만든다(가짜 서버는 주소를 보지 않는다).
 - `doctor.ps1` 이 `DOCTOR: OK`.
 
-- **사이트 만들기.** 사이드바 `연결` 의 `+` 클릭 → 메뉴 맨 아래 `사이트 관리자` 클릭. 대화 오른쪽 `호스트(H):` 칸 클릭 → `type-text fake.invalid` → `로그온 유형(L):` 드롭다운 → `익명` → 바닥 `확인(O)`. 사이드바 `연결` 아래 `fake.invalid` 줄이 서고 상태 줄에 `fake.invalid 등록됨 · 더블클릭하여 연결`. 실행 폴더 `app\settings.json` 의 `sites.sites[].host` 에 `fake.invalid` 가 있다.
+- **사이트 만들기.** 사이드바 `연결` 의 `+` 클릭 → 메뉴 맨 아래 `사이트 관리자` 클릭. 대화 오른쪽 `호스트(H):` 칸 클릭 → `type-text --text fake.invalid` → `로그온 유형(L):` 드롭다운 → `익명` → 바닥 `확인(O)`. 사이드바 `연결` 아래 `fake.invalid` 줄이 서고 상태 줄에 `fake.invalid 등록됨 · 더블클릭하여 연결`. 실행 폴더 `app\settings.json` 의 `sites.sites[].host` 에 `fake.invalid` 가 있다.
 - **연결.** 사이드바 사이트 줄을 `click --click-count 2`. 활성 패널이 나뉘고 오른쪽 탭에 `ftp` 배지와 사이트 이름, 목록에 `docs`·`logs`·`data.bin`·`notes.md`·`readme.txt` 가 선다.
-- **원격 메뉴 새 폴더.** 원격 `data.bin` 줄 `click --mouse-button right` → `새 폴더` → 이름 대화에 `type-text newdir` → `확인`. 대화가 닫힌다(가짜 서버는 만든 폴더를 목록에 더하지 않는다 — 대화 닫힘과 로그의 `MKD`/상태 줄로 본다).
+- **원격 메뉴 새 폴더.** 원격 `data.bin` 줄 `click --mouse-button right` → `새 폴더` → 이름 대화에 `type-text --text newdir` → `확인`. 대화가 닫힌다(가짜 서버는 만든 폴더를 목록에 더하지 않는다 — 대화 닫힘과 로그의 `MKD`/상태 줄로 본다).
 - **올리기 끌기.** 왼쪽 주소창으로 `run.workDir` 을 열고(시험 파일 하나를 먼저 만든다) 그 줄을 오른쪽 원격 목록 빈 자리로 끌어 놓는다.
 - **도크 큐.** 상태 줄 `전송 큐` 클릭 → 창 아래 도크가 열리고 `전송 큐 (1)`·`성공 (1)` 탭과 줄 하나(진행 막대·`완료`)가 선다. 머리글 경계를 좌우로 끌면 그 열 폭만 바뀌고, 머리글 우클릭 → 열 이름 클릭이면 그 열이 사라진다. `성공` 탭은 `시간` 열을 보인다.
 - **로그 복사.** 먼저 `$saved = Get-Clipboard -Raw` 로 이 PC 의 클립보드를 잡아 둔다 → 도크 `서버 로그` 탭 → 첫 줄 시각 왼쪽 끝에서 둘째 줄 본문까지 끌어 고른다(칠해진다) → 고른 자리 우클릭 → `복사` → `Get-Clipboard` 에 고른 글자만 있다(칸 사이 줄바꿈) → 확인 뒤 `if ($null -ne $saved) { Set-Clipboard -Value $saved }` 로 되돌린다(비어 있었으면 `Set-Clipboard -Value $null`).
