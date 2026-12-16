@@ -179,11 +179,19 @@ pub fn status_bar(panel: u32, line: StatusLine, on: OnStatus, cx: &App) -> AnyEl
         .child(
             gpui::div()
                 .debug_selector(move || format!("view-mode-{panel}"))
+                .relative()
+                .child(
+                    div()
+                        .debug_selector(move || {
+                            format!("view-mode-{panel}-icon-{}", current.as_key())
+                        })
+                        .absolute(),
+                )
                 .child(
                     Button::new(ElementId::Name(format!("view-mode-{panel}").into()))
                         .ghost()
                         .xsmall()
-                        .icon(IconName::LayoutDashboard)
+                        .icon(current.icon().lucide())
                         .tooltip(crate::i18n::menu_view())
                         .dropdown_menu(move |mut menu, _, _| {
                             for mode in ViewMode::ALL {
@@ -191,6 +199,7 @@ pub fn status_bar(panel: u32, line: StatusLine, on: OnStatus, cx: &App) -> AnyEl
                                 menu = menu.item(menu_row(
                                     format!("view-mode-item-{}", mode.as_key()),
                                     mode.label(),
+                                    Some(mode.icon()),
                                     mode == current,
                                     move |_, window, cx| {
                                         pick(StatusEvent::PickView(mode), window, cx)

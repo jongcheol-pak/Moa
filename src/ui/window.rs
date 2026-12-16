@@ -2657,6 +2657,37 @@ mod tests {
     }
 
     #[gpui::test]
+    fn 보기_팝업의_모든_줄에_모드_아이콘이_선다(cx: &mut TestAppContext) {
+        let (_, cx) = open(cx);
+        click(cx, "view-mode-0");
+        for mode in ViewMode::ALL {
+            assert!(
+                cx.debug_bounds(leak(format!("view-mode-item-{}-icon", mode.as_key())))
+                    .is_some(),
+                "{} 줄에 아이콘이 없다",
+                mode.as_key()
+            );
+        }
+        assert!(
+            cx.debug_bounds("view-mode-item-details-checked").is_some(),
+            "현재 모드 표시가 없다"
+        );
+    }
+
+    #[gpui::test]
+    fn 보기_버튼_아이콘은_현재_모드를_따른다(cx: &mut TestAppContext) {
+        let (_, cx) = open(cx);
+        assert!(cx.debug_bounds("view-mode-0-icon-details").is_some());
+        click(cx, "view-mode-0");
+        click(cx, "view-mode-item-large_icons");
+        assert!(
+            cx.debug_bounds("view-mode-0-icon-large_icons").is_some(),
+            "큰 아이콘을 골랐는데 버튼 아이콘이 따라 바뀌지 않았다"
+        );
+        assert!(cx.debug_bounds("view-mode-0-icon-details").is_none());
+    }
+
+    #[gpui::test]
     fn 패널_메뉴에는_보기가_없다(cx: &mut TestAppContext) {
         let (_, cx) = open(cx);
         click(cx, "panel-menu-0");

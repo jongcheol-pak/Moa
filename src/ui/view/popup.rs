@@ -1,25 +1,53 @@
-use gpui::{App, ClickEvent, InteractiveElement, ParentElement, SharedString, Styled, Window, div};
-use gpui_component::ActiveTheme;
+use gpui::{
+    App, ClickEvent, InteractiveElement, ParentElement, SharedString, Styled, Window, div,
+    prelude::FluentBuilder,
+};
 use gpui_component::menu::PopupMenuItem;
+use gpui_component::{ActiveTheme, Sizable};
 
 pub fn menu_row(
     selector: String,
     label: impl Into<SharedString>,
+    icon: Option<crate::ui::icon::Icon>,
     checked: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> PopupMenuItem {
     let label = label.into();
-    PopupMenuItem::element(move |_, _| {
+    let item = PopupMenuItem::element(move |_, cx| {
         let row = selector.clone();
         let mut text = div().child(label.clone());
         if checked {
             let mark = format!("{selector}-checked");
             text = text.debug_selector(move || mark);
         }
-        div().debug_selector(move || row).child(text)
-    })
-    .checked(checked)
-    .on_click(on_click)
+        let Some(icon) = icon else {
+            return div().debug_selector(move || row).child(text);
+        };
+        let icon_mark = format!("{selector}-icon");
+        let dot = div().w_2().flex().justify_center().when(checked, |slot| {
+            slot.child(
+                gpui_component::Icon::new(crate::ui::icon::Icon::DotOutline.lucide())
+                    .xsmall()
+                    .text_color(cx.theme().foreground),
+            )
+        });
+        div()
+            .debug_selector(move || row)
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(dot)
+            .child(
+                div()
+                    .debug_selector(move || icon_mark)
+                    .child(gpui_component::Icon::new(icon.lucide()).small()),
+            )
+            .child(text)
+    });
+    match icon {
+        Some(_) => item.on_click(on_click),
+        None => item.checked(checked).on_click(on_click),
+    }
 }
 
 pub struct ColumnMenuRow {
@@ -42,9 +70,13 @@ pub fn column_menu(
         let on = on_pick.clone();
         let selector = format!("{prefix}-{}", row.key);
         menu = menu.item(
-            menu_row(selector, row.label, row.checked, move |_, window, cx| {
-                on(index, window, cx)
-            })
+            menu_row(
+                selector,
+                row.label,
+                None,
+                row.checked,
+                move |_, window, cx| on(index, window, cx),
+            )
             .disabled(!row.enabled),
         );
     }

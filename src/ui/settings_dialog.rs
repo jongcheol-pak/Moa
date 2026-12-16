@@ -268,6 +268,7 @@ fn dropdown(
                         menu = menu.item(crate::ui::view::popup::menu_row(
                             format!("settings-{key}-{index}"),
                             name.clone(),
+                            None,
                             index == current,
                             move |_, window, cx| on(pick(index), window, cx),
                         ));

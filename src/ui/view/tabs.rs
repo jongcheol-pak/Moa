@@ -76,6 +76,7 @@ fn compare_rows(
             menu = menu.item(menu_row(
                 "panel-menu-item-compare".to_owned(),
                 label,
+                None,
                 true,
                 move |_, window, cx| off(Command::CompareOff, window, cx),
             ));

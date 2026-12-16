@@ -56,6 +56,20 @@ impl ViewMode {
         }
     }
 
+    pub fn icon(self) -> crate::ui::icon::Icon {
+        use crate::ui::icon::Icon;
+        match self {
+            ViewMode::ExtraLargeIcons => Icon::Square,
+            ViewMode::LargeIcons => Icon::Image,
+            ViewMode::MediumIcons => Icon::GridFour,
+            ViewMode::SmallIcons => Icon::GridNine,
+            ViewMode::List => Icon::ListBullets,
+            ViewMode::Details => Icon::Table,
+            ViewMode::Tiles => Icon::SquaresFour,
+            ViewMode::Content => Icon::Rows,
+        }
+    }
+
     /// 세션에 저장할 키 — **variant 이름과 따로 둔다**.
     /// serde derive를 쓰면 나중에 variant 이름만 바꿔도 저장 파일이 못 읽히게 된다
     pub fn as_key(self) -> &'static str {
@@ -410,5 +424,11 @@ mod tests {
         assert_eq!(ViewMode::SmallIcons.flow(), Flow::Horizontal);
         assert_eq!(ViewMode::List.flow(), Flow::Vertical);
         assert_eq!(ViewMode::SmallIcons.icon_px(), ViewMode::List.icon_px());
+    }
+
+    #[test]
+    fn 여덟_모드의_아이콘은_서로_다르다() {
+        let icons: std::collections::HashSet<_> = ALL.iter().map(|mode| mode.icon()).collect();
+        assert_eq!(icons.len(), 8, "같은 아이콘을 쓰는 모드가 있다");
     }
 }
