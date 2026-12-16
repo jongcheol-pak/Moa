@@ -221,3 +221,77 @@ fn 탭_하나뿐인_패널은_자기_본문_위에서_강조하지_않는다(
     assert_eq!(panel_count(&view, cx), 2);
     assert_eq!(tab_ids(&view, cx, 0).len(), 1);
 }
+
+fn active_tab(view: &Entity<MoaWindow>, cx: &mut VisualTestContext, panel: u32) -> Option<TabId> {
+    view.update(cx, |this, _| {
+        this.app
+            .view_mut()
+            .panel(PanelId(panel))
+            .map(|panel| panel.active_tab_id())
+    })
+}
+
+fn tab_side(
+    cx: &mut VisualTestContext,
+    panel: u32,
+    index: usize,
+    right: bool,
+) -> gpui::Point<Pixels> {
+    let tab = cx
+        .debug_bounds(leak(format!("tab-{panel}-{index}")))
+        .unwrap_or_else(|| panic!("{panel} 패널의 {index}번 탭이 그려지지 않았다"));
+    let x = if right {
+        tab.origin.x + tab.size.width - px(6.0)
+    } else {
+        tab.origin.x + px(6.0)
+    };
+    point(x, tab.center().y)
+}
+
+#[gpui::test]
+fn 같은_탭_줄_끝에_놓으면_순서가_바뀌고_보던_탭은_그대로다(
+    cx: &mut TestAppContext,
+) {
+    let (view, cx) = split_two(cx);
+    add_tab(&view, cx, 0);
+    add_tab(&view, cx, 0);
+    let ids = tab_ids(&view, cx, 0);
+    let watching = active_tab(&view, cx, 0);
+    let from = tab_point(cx, 0, 0);
+    let to = tab_side(cx, 0, 2, true);
+    let mut guide = false;
+
+    drag_to(cx, from, to, false, |cx| {
+        guide = cx.debug_bounds("tab-insert-0-3").is_some()
+    });
+
+    assert!(guide, "끼울 자리에 가이드 선이 서지 않았다");
+    assert_eq!(tab_ids(&view, cx, 0), vec![ids[1], ids[2], ids[0]]);
+    assert_eq!(active_tab(&view, cx, 0), watching, "보던 탭이 바뀌었다");
+    assert_eq!(panel_count(&view, cx), 2);
+    assert!(
+        cx.debug_bounds("tab-insert-0-3").is_none(),
+        "놓은 뒤에도 가이드 선이 남았다"
+    );
+}
+
+#[gpui::test]
+fn 다른_패널_탭_줄에_놓으면_그_자리에_끼워진다(cx: &mut TestAppContext) {
+    let (view, cx) = split_two(cx);
+    add_tab(&view, cx, 0);
+    add_tab(&view, cx, 1);
+    let moved = tab_ids(&view, cx, 0)[0];
+    let before = tab_ids(&view, cx, 1);
+    let from = tab_point(cx, 0, 0);
+    let to = tab_side(cx, 1, 1, false);
+
+    drag_to(cx, from, to, false, |_| {});
+
+    assert_eq!(tab_ids(&view, cx, 1), vec![before[0], moved, before[1]]);
+    assert_eq!(
+        active_tab(&view, cx, 1),
+        Some(moved),
+        "끼운 탭이 활성이 아니다"
+    );
+    assert_eq!(tab_ids(&view, cx, 0).len(), 1, "끈 탭이 원래 패널에 남았다");
+}

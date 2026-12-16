@@ -16,6 +16,15 @@ use std::rc::Rc;
 pub type OnTab = Rc<dyn Fn(TabAction, &mut Window, &mut App)>;
 pub type OnCommand = Rc<dyn Fn(Command, &mut Window, &mut App)>;
 pub type OnTabDrop = Rc<dyn Fn(usize, &RowDrag, &mut Window, &mut App)>;
+pub type OnTabInsert = Rc<dyn Fn(TabInsert, &mut Window, &mut App)>;
+pub type OnTabMove = Rc<dyn Fn(&TabDrag, &mut Window, &mut App)>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TabInsert {
+    Slot(usize),
+    InStrip(usize),
+    Left,
+}
 
 #[derive(Clone)]
 pub struct TabDrag {
@@ -30,6 +39,9 @@ pub struct TabHandlers {
     pub on_tab: OnTab,
     pub on_command: OnCommand,
     pub on_drop: OnTabDrop,
+    pub on_insert: OnTabInsert,
+    pub on_move: OnTabMove,
+    pub insert_at: Option<usize>,
 }
 
 fn compare_rows(
@@ -275,9 +287,24 @@ pub fn tab_strip(
         on_tab,
         on_command,
         on_drop,
+        on_insert,
+        on_move,
+        insert_at,
     } = handlers;
     let theme = cx.theme();
+    let count = tabs.len();
+    let guide = move |slot: usize| {
+        div()
+            .debug_selector(move || format!("tab-insert-{panel}-{slot}"))
+            .absolute()
+            .top_0()
+            .h_full()
+            .w(px(crate::ui::widgets::INSERT_LINE_HEIGHT))
+            .bg(theme.ring)
+    };
     let items = tabs.into_iter().enumerate().map(|(index, tab)| {
+        let hover = on_insert.clone();
+        let land = on_move.clone();
         let switch = on_tab.clone();
         let site_drop = on_tab.clone();
         let dropped = on_drop.clone();
@@ -293,6 +320,7 @@ pub fn tab_strip(
         div()
             .id(ElementId::Name(format!("tab-{panel}-{index}").into()))
             .debug_selector(move || format!("tab-{panel}-{index}"))
+            .relative()
             .h_full()
             .max_w(px(TAB_MAX_WIDTH))
             .min_w(px(TAB_MIN_WIDTH))
@@ -313,6 +341,19 @@ pub fn tab_strip(
                     crate::ui::view::file_list::DragPreview::label(drag.label.clone(), offset)
                         .with_icon(mark_icon(drag.mark, drag.remote))
                 })
+            })
+            .on_drag_move(move |event: &gpui::DragMoveEvent<TabDrag>, window, cx| {
+                let at = event.event.position;
+                if event.bounds.contains(&at) {
+                    let after = at.x > event.bounds.center().x;
+                    hover(TabInsert::Slot(index + usize::from(after)), window, cx);
+                }
+            })
+            .when(insert_at == Some(index), |tab| {
+                tab.child(guide(index).left_0())
+            })
+            .when(index + 1 == count && insert_at == Some(count), |tab| {
+                tab.child(guide(count).right_0())
             })
             .drag_over::<RowDrag>(|tab, _, _, cx| tab.bg(cx.theme().accent))
             .on_drop(move |drag: &RowDrag, window, cx| dropped(index, drag, window, cx))
@@ -368,6 +409,7 @@ pub fn tab_strip(
             .child(
                 div()
                     .block_mouse_except_scroll()
+                    .on_drop(move |drag: &TabDrag, window, cx| land(drag, window, cx))
                     .flex_none()
                     .debug_selector(move || close_id.clone())
                     .size(px(TAB_CLOSE_PX))
@@ -382,6 +424,7 @@ pub fn tab_strip(
                     ),
             )
     });
+    let items: Vec<_> = items.collect();
     let new = on_tab.clone();
     let strip = div()
         .id(ElementId::Name(format!("tab-strip-{panel}").into()))
@@ -392,6 +435,15 @@ pub fn tab_strip(
         .overflow_x_scroll()
         .flex()
         .items_center()
+        .on_drag_move(move |event: &gpui::DragMoveEvent<TabDrag>, window, cx| {
+            let signal = if event.bounds.contains(&event.event.position) {
+                TabInsert::InStrip(count)
+            } else {
+                TabInsert::Left
+            };
+            on_insert(signal, window, cx)
+        })
+        .on_drop(move |drag: &TabDrag, window, cx| on_move(drag, window, cx))
         .children(items)
         .child(
             div()

@@ -15,7 +15,7 @@ use crate::ui::tabs::TabAction;
 use crate::ui::view::address_bar::{AddressEvent, OnAddress};
 use crate::ui::view::file_list::{HeaderEvent, ItemView, ListEvent, OnHeader, OnList, RowDrag};
 use crate::ui::view::status_bar::{OnStatus, StatusEvent, StatusLine};
-use crate::ui::view::tabs::{TabDrag, TabRow};
+use crate::ui::view::tabs::{TabDrag, TabInsert, TabRow};
 use crate::ui::view::tree::{OnTree, TREE_WIDTH, TreeEvent, TreeMenu, TreeRow, TreeRowKind};
 use crate::ui::view_mode::{self, Flow, GRID_SPACING, ViewMode, span};
 use crate::ui::window_start::StartRect;
@@ -121,6 +121,7 @@ pub struct MoaWindow {
     menu_bounds: Vec<Bounds<Pixels>>,
     drop_hover: Option<PanelId>,
     tab_drop: Option<(PanelId, DropZone, LayoutRect)>,
+    tab_insert: Option<(PanelId, usize)>,
     fav_insert: Option<usize>,
     ws_insert: Option<usize>,
     bulk_inputs: Vec<(
@@ -192,6 +193,7 @@ impl MoaWindow {
             menu_bounds: Vec::new(),
             drop_hover: None,
             tab_drop: None,
+            tab_insert: None,
             fav_insert: None,
             ws_insert: None,
             bulk_inputs: Vec::new(),
@@ -1010,6 +1012,41 @@ impl MoaWindow {
         cx.notify();
     }
 
+    fn hover_tab_insert(&mut self, id: PanelId, signal: TabInsert, cx: &mut Context<Self>) {
+        let mine = self.tab_insert.is_some_and(|(panel, _)| panel == id);
+        let next = match signal {
+            TabInsert::Slot(slot) => Some((id, slot)),
+            TabInsert::InStrip(_) if mine => return,
+            TabInsert::InStrip(count) => Some((id, count)),
+            TabInsert::Left if mine => None,
+            TabInsert::Left => return,
+        };
+        if self.tab_insert != next {
+            self.tab_insert = next;
+            cx.notify();
+        }
+    }
+
+    fn drop_tab_in_strip(&mut self, id: PanelId, drag: &TabDrag, cx: &mut Context<Self>) {
+        let hovered = self.tab_insert.take();
+        if let Some((panel, slot)) = hovered
+            && panel == id
+        {
+            let from = PanelId(drag.panel);
+            let at = if from == id && slot > drag.index {
+                slot - 1
+            } else {
+                slot
+            };
+            let area = self.area();
+            let repaint = self.repaint.clone();
+            self.app
+                .view_mut()
+                .move_tab(from, drag.index, TabTarget::At(id, at), area, &repaint);
+        }
+        cx.notify();
+    }
+
     fn hover_drop(&mut self, id: PanelId, inside: bool, cx: &mut Context<Self>) {
         match (self.drop_hover == Some(id), inside) {
             (false, true) => self.drop_hover = Some(id),
@@ -1781,6 +1818,24 @@ impl MoaWindow {
                     on_tab,
                     on_command,
                     on_drop,
+                    on_insert: {
+                        let entity = entity.clone();
+                        Rc::new(move |signal, _, cx| {
+                            let _ =
+                                entity.update(cx, |this, cx| this.hover_tab_insert(id, signal, cx));
+                        })
+                    },
+                    on_move: {
+                        let entity = entity.clone();
+                        Rc::new(move |drag, _, cx| {
+                            let _ =
+                                entity.update(cx, |this, cx| this.drop_tab_in_strip(id, drag, cx));
+                        })
+                    },
+                    insert_at: self
+                        .tab_insert
+                        .filter(|(panel, _)| *panel == id)
+                        .map(|(_, slot)| slot),
                 },
                 self.new_tab_sites(),
                 cx,
@@ -1875,6 +1930,7 @@ impl Render for MoaWindow {
         if !cx.has_active_drag() {
             self.drop_hover = None;
             self.tab_drop = None;
+            self.tab_insert = None;
             self.fav_insert = None;
             self.ws_insert = None;
         }
