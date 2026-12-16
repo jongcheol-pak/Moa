@@ -120,6 +120,9 @@ try {
         Start-Sleep -Seconds 1
         $lines = Read-PerfLines -Skip $mark
         $result.scroll_render_med = Get-Median ($lines | Where-Object kind -eq 'render' | ForEach-Object ms)
+        $result.scroll_cpu_med = Get-Median ($lines | Where-Object kind -eq 'frame_cpu' | ForEach-Object ms)
+        $cpu = @($lines | Where-Object kind -eq 'frame_cpu' | ForEach-Object ms)
+        $result.scroll_cpu_max = if ($cpu.Count) { [math]::Round(($cpu | Measure-Object -Maximum).Maximum, 2) } else { 'na' }
         $result.scroll_frames = @($lines | Where-Object kind -eq 'render').Count
         $proc = Get-Process -Id $script:run.pid
         $result.private_mb = [math]::Round($proc.PrivateMemorySize64 / 1MB, 1)
@@ -145,6 +148,7 @@ try {
         $lines = Read-PerfLines -Skip $mark
         $gaps = @($lines | Where-Object kind -eq 'frame_gap' | ForEach-Object ms)
         $result.resize_render_med = Get-Median ($lines | Where-Object kind -eq 'render' | ForEach-Object ms)
+        $result.resize_cpu_med = Get-Median ($lines | Where-Object kind -eq 'frame_cpu' | ForEach-Object ms)
         $result.resize_gap_med = Get-Median $gaps
         $result.resize_gap_max = if ($gaps.Count) { [math]::Round(($gaps | Measure-Object -Maximum).Maximum, 1) } else { 'na' }
         $result.resize_frames = $gaps.Count

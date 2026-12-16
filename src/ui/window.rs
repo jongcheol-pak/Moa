@@ -2211,6 +2211,21 @@ impl Render for MoaWindow {
             .children(self.remote_menu_overlay(window, cx))
             .children(dialogs)
             .children(toast)
+            .children(crate::perf::is_on().then(|| {
+                let started = Instant::now();
+                gpui::canvas(
+                    |_, _, _| {},
+                    move |_, _, _, _| {
+                        crate::perf::record(
+                            "frame_cpu",
+                            started.elapsed().as_secs_f64() * 1000.0,
+                            "",
+                        );
+                    },
+                )
+                .absolute()
+                .size_0()
+            }))
     }
 }
 
