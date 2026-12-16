@@ -119,7 +119,6 @@ gpui = { version = "=0.3.0", features = ["test-support"] }
 gpui-component = { version = "1.0.0", features = ["test-support"] }
 
 [profile.release]
-# 경량 배포 목표(NFR-2) — 크기 최적화·심볼 제거
 opt-level = "s"
-lto = true
+lto = "thin"
 strip = true
