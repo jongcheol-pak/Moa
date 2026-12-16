@@ -24,6 +24,7 @@ fn main() {
 
     // 임시 FTP 명령 기록 — `MOA_FTP_TRACE=1`일 때만 켜진다. 첫 연결보다 먼저 걸어야 한다
     moa::remote::wire_trace::install();
+    moa::perf::install();
 
     let com = init_com();
     // 셸 팝업 메뉴를 다크로 만드는 프로세스 전역 정책 — 창을 만들기 전에 켜야 적용된다.

@@ -91,6 +91,17 @@ pwsh -NoProfile -File "$H\stop.ps1" -RunDir $R
 - `settings.json` 을 `evidence\settings.final.json` 으로 복사한 뒤 `app\`·`work\` 를 지운다. **`evidence\` 와 `run.json` 은 남긴다** — karina 세션 시작 정리가 14일이 지나면 지운다.
 - launch 가 준비 판정에서 실패해도 `run.json` 은 이미 있으므로 같은 명령으로 내린다.
 
+## 성능 측정
+
+```powershell
+pwsh -NoProfile -File "$H\perf.ps1" -RepoRoot <레포 루트> -Release [-RunId <이름>] [-Case dirsize,frame,memory,resize] [-SizeTarget <폴더>]
+```
+
+- `MOA_PERF_LOG=1` 로 띄워 실행 파일 옆 `perf.log`(줄 형식 `경과초 종류 값ms 덧붙임` — 종류 `render`·`frame_gap`·`dirsize_done`)를 읽고, 마지막 줄에 `PERF run=… key=value …` 한 줄을 찍은 뒤 앱을 내린다. `perf.log` 는 `evidence\` 에 복사된다.
+- 지표: `dirsize_first_ms`·`dirsize_revisit_ms`(`-SizeTarget` 폴더를 연 시각부터 보이는 폴더 행 크기가 다 찰 때까지 · 재방문은 다른 폴더에 갔다 돌아온 뒤) · `scroll_render_med`(1만 항목 폴더 스크롤 중 렌더 소요 중앙값) · `private_mb`·`ws_mb` · `resize_gap_med`·`resize_gap_max`(창 오른쪽 아래 테두리를 실제로 끄는 동안 프레임 간격).
+- 고정물은 `%LOCALAPPDATA%\karina-plugin\verify\moa\perf-fixture\`(`tree\` 하위 폴더 40개·파일 6만 · `flat\` 1만 항목)에 한 번 만들고 재사용한다. 고정물 `tree\` 는 디스크 캐시에 다 올라가 폴더 크기 증상을 재현하지 못한다(47ms · 2026-12-16) — 폴더 크기는 `-SizeTarget "C:\Program Files"` 로 잰다(디버그 빌드 첫 방문 5.3초 · 재방문 1.0초).
+- 테두리 끌기는 실제 마우스를 쓰므로 도는 동안 사용자 화면·포인터를 쓴다. BASE/HEAD 는 `-RepoRoot` 를 바꿔 교대로 부른다.
+
 ## 변경 검증
 
 코드 변경 하나를 증명할 때 이 순서로 한다.

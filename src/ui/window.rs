@@ -108,6 +108,7 @@ pub struct MoaWindow {
     app: ExplorerApp,
     repaint: Repaint,
     started: Instant,
+    last_render: Option<Instant>,
     focus: FocusHandle,
     body: Rc<Cell<Bounds<Pixels>>>,
     drag: Option<SplitterRect>,
@@ -180,6 +181,7 @@ impl MoaWindow {
             app,
             repaint,
             started: Instant::now(),
+            last_render: None,
             focus,
             body: Rc::default(),
             drag: None,
@@ -1924,6 +1926,13 @@ impl MoaWindow {
 
 impl Render for MoaWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<MoaWindow>) -> impl IntoElement {
+        let _render_span = crate::perf::Span::start("render");
+        if crate::perf::is_on() {
+            let at = Instant::now();
+            if let Some(last) = self.last_render.replace(at) {
+                crate::perf::record("frame_gap", (at - last).as_secs_f64() * 1000.0, "");
+            }
+        }
         let now = self.started.elapsed().as_secs_f64();
         self.app.logic(now, &self.repaint);
         let area = self.area();

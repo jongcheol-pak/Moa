@@ -274,6 +274,7 @@ pub(super) struct FolderSizes {
     waiting: usize,
     /// 잊은 뒤에도 옛 계산의 답이 아직 오지 않은 폴더 — 그 답은 받지 않는다 (plan D14)
     forgotten: HashSet<PathBuf>,
+    measuring: Option<std::time::Instant>,
 }
 
 impl FolderSizes {
@@ -286,6 +287,7 @@ impl FolderSizes {
             requested: HashSet::new(),
             waiting: 0,
             forgotten: HashSet::new(),
+            measuring: None,
         }
     }
 
@@ -296,6 +298,7 @@ impl FolderSizes {
         self.requested.clear();
         self.waiting = 0;
         self.forgotten.clear();
+        self.measuring = crate::perf::is_on().then(std::time::Instant::now);
     }
 
     /// 파일 작업이 손댄 자리를 품은 폴더의 값을 잊는다 — 보이면 다음 프레임에 다시 잰다
@@ -368,6 +371,16 @@ impl FolderSizes {
         }
         if let Some(size) = size {
             self.known.insert(path, size);
+        }
+        if self.waiting == 0
+            && let Some(start) = self.measuring.take()
+        {
+            let elapsed = start.elapsed().as_secs_f64() * 1000.0;
+            crate::perf::record(
+                "dirsize_done",
+                elapsed,
+                &format!("count={}", self.known.len()),
+            );
         }
     }
 
