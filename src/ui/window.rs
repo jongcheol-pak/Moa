@@ -66,6 +66,7 @@ struct ListScroll {
     rows: gpui::UniformListScrollHandle,
     columns: gpui::ScrollHandle,
     seen: String,
+    mode: ViewMode,
 }
 
 fn scrollbar_layer(bar: Scrollbar, top: f32) -> gpui::Div {
@@ -1381,6 +1382,10 @@ impl MoaWindow {
             scroll.columns.set_offset(gpui::Point::default());
             scroll.seen = address.text.clone();
         }
+        if scroll.mode != mode {
+            scroll.columns.set_offset(gpui::Point::default());
+            scroll.mode = mode;
+        }
         if let Some(index) = reveal {
             let line = index / per_line.max(1);
             if mode.flow() == Flow::Vertical {
@@ -2487,6 +2492,45 @@ mod tests {
                 "패널 메뉴에 보기 줄이 섰다"
             );
         }
+    }
+
+    #[gpui::test]
+    fn 보기를_바꾸면_가로_스크롤_위치가_처음으로_돌아간다(
+        cx: &mut TestAppContext,
+    ) {
+        let names: Vec<String> = (0..300).map(|i| format!("file_{i:03}.txt")).collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let tree = TempTree::new("view-mode-scroll", &names);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::List);
+        let columns = |view: &Entity<MoaWindow>, cx: &mut VisualTestContext| {
+            view.read_with(cx, |this, _| {
+                this.list_scrolls
+                    .values()
+                    .next()
+                    .map(|scroll| f32::from(scroll.columns.offset().x))
+            })
+        };
+        cx.simulate_resize(gpui::size(px(560.0), px(600.0)));
+        cx.run_until_parked();
+        view.update(cx, |this, cx| {
+            for scroll in this.list_scrolls.values() {
+                scroll.columns.set_offset(point(px(-200.0), px(0.0)));
+            }
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert_eq!(
+            columns(&view, cx),
+            Some(-200.0),
+            "목록 보기가 넘치지 않는다"
+        );
+        click(cx, "view-mode-0");
+        click(cx, "view-mode-item-details");
+        assert_eq!(
+            columns(&view, cx),
+            Some(0.0),
+            "앞 보기의 가로 위치가 남았다"
+        );
     }
 
     #[gpui::test]
