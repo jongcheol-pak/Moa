@@ -12,6 +12,7 @@
 //! 문구에 값이 끼어드는 것(`"폴더 3개 · 파일 12개"`)은 매크로가 아니라 **손수 쓴 함수**로 둔다
 //! — 조사·어순·복수형이 언어마다 달라 자리표시자로는 담기지 않는다. 그 함수들은 이 파일
 //! 아래쪽의 [`dynamic`] 모듈에 모여 있다.
+#[cfg(not(test))]
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use crate::app::settings::LanguageSetting;
@@ -25,14 +26,41 @@ pub enum Language {
 
 /// 현재 언어. **잠금 없이 스레드 경계를 넘는다** — 화면은 UI 스레드가 그리지만
 /// 원격 워커도 오류 문구를 만든다(`remote::connection`)
+#[cfg(not(test))]
 static CURRENT: AtomicU8 = AtomicU8::new(KOREAN);
+
+#[cfg(test)]
+thread_local! {
+    /// 시험 빌드는 시험 스레드마다 따로 둔다 — docs/conventions.md 「시험 (GPUI)」
+    static CURRENT: std::cell::Cell<u8> = const { std::cell::Cell::new(KOREAN) };
+}
+
+#[cfg(not(test))]
+fn load() -> u8 {
+    CURRENT.load(Ordering::Relaxed)
+}
+
+#[cfg(test)]
+fn load() -> u8 {
+    CURRENT.with(std::cell::Cell::get)
+}
+
+#[cfg(not(test))]
+fn store(value: u8) {
+    CURRENT.store(value, Ordering::Relaxed);
+}
+
+#[cfg(test)]
+fn store(value: u8) {
+    CURRENT.with(|current| current.set(value));
+}
 
 const KOREAN: u8 = 0;
 const ENGLISH: u8 = 1;
 
 /// 지금 쓰는 언어. 매 프레임 수백 번 불리므로 원자적 읽기 하나로 끝낸다
 pub fn current() -> Language {
-    match CURRENT.load(Ordering::Relaxed) {
+    match load() {
         ENGLISH => Language::English,
         // 알 수 없는 값은 한국어로 — 이 앱의 화면이 원래 한국어다
         _ => Language::Korean,
@@ -53,7 +81,7 @@ pub fn set_language(setting: LanguageSetting) {
         Language::Korean => KOREAN,
         Language::English => ENGLISH,
     };
-    CURRENT.store(value, Ordering::Relaxed);
+    store(value);
 }
 
 /// Windows 사용자 UI 언어가 한국어인가.
@@ -1542,39 +1570,17 @@ pub mod dynamic {
     }
 }
 
-/// 전역 언어를 건드리는 시험끼리 겹치지 않게 한다.
-///
-/// `cargo test`는 시험을 **여러 스레드에서 동시에** 돌린다 — 값을 끝에 되돌리는
-/// 것만으로는 부족하다: 한 시험이 영어로 두고 단언하는 그 찰나에 다른 시험이
-/// 값을 바꾸면 엉뚱한 언어를 읽는다. 그래서 **본문이 도는 동안 잠근다**
+/// 언어를 바꾸는 시험이 드는 가드 — 떨어질 때 시험 전의 언어로 되돌아간다
 #[cfg(test)]
-static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-/// 언어를 바꾸는 시험이 드는 가드 — 들고 있는 동안 다른 시험이 끼어들지 못하고,
-/// 떨어질 때 시험 전의 언어로 되돌아간다.
-///
-/// **문구를 쓰는 모든 모듈의 시험이 이것을 쓴다** — `ui`·`remote`의 시험도 화면 문구를
-/// 단언하려면 언어를 정해야 하고, 그때 잠그지 않으면 서로를 흔든다.
-///
-/// 둘째 자리를 읽는 코드는 없다 — **들고 있는 것 자체가 하는 일**이다
-#[cfg(test)]
-pub struct LanguageGuard(
-    Language,
-    #[allow(dead_code)] std::sync::MutexGuard<'static, ()>,
-);
+pub struct LanguageGuard(Language);
 
 #[cfg(test)]
 impl LanguageGuard {
-    /// 언어를 고정하고 가드를 든다. 가드가 떨어지면 원래 언어로 돌아간다
+    /// 이 시험 스레드의 언어를 정하고 가드를 든다
     pub fn lock(setting: LanguageSetting) -> LanguageGuard {
-        // 앞선 시험이 단언에 실패해 잠금이 오염됐어도 이어서 돈다 —
-        // 우리가 지키는 것은 `AtomicU8` 하나이고 그 값은 곧 덮인다
-        let guard = TEST_LOCK
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let before = current();
         set_language(setting);
-        LanguageGuard(before, guard)
+        LanguageGuard(before)
     }
 }
 
@@ -2185,7 +2191,7 @@ mod tests {
     fn 알_수_없는_값은_한국어로_읽는다() {
         // 이 앱의 화면이 원래 한국어다 — 모르는 값에 영어를 주면 갑자기 화면이 바뀐다
         let _guard = LanguageGuard::lock(LanguageSetting::Korean);
-        CURRENT.store(99, Ordering::Relaxed);
+        store(99);
         assert_eq!(current(), Language::Korean);
     }
 

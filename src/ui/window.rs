@@ -2466,14 +2466,6 @@ mod tests {
         assert_eq!(selected_names(&view, cx), vec!["a.txt".to_owned()]);
     }
 
-    fn wait_for_path(path: &std::path::Path, present: bool) -> bool {
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while path.exists() != present && Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        path.exists() == present
-    }
-
     #[gpui::test]
     fn f2_로_그_줄에서_이름을_고쳐_확정한다(cx: &mut TestAppContext) {
         let tree = TempTree::new("rename-f2", &["a.txt", "b.txt"]);
@@ -2490,7 +2482,7 @@ mod tests {
         cx.simulate_keystrokes("enter");
         cx.run_until_parked();
         assert!(
-            wait_for_path(&tree.0.join("바뀐.txt"), true),
+            wait_until(&view, cx, |_| tree.0.join("바뀐.txt").exists()),
             "확정한 이름으로 바뀌지 않았다 — 확장자 앞까지만 골라 두어야 한다"
         );
         assert!(!tree.0.join("a.txt").exists(), "원래 이름이 남았다");
@@ -4780,7 +4772,7 @@ mod tests {
         let to = row_in(&view, cx, r, "..");
         drag_to(cx, from, to, false, |_| {});
         assert!(
-            wait_for_path(&right.0.join("가.txt"), true),
+            wait_until(&view, cx, |_| right.0.join("가.txt").exists()),
             "오른쪽 폴더로 복사되지 않았다"
         );
         assert!(left.0.join("가.txt").exists(), "복사인데 원본이 사라졌다");
@@ -4796,11 +4788,11 @@ mod tests {
         let to = row_in(&view, cx, r, "..");
         drag_to(cx, from, to, true, |_| {});
         assert!(
-            wait_for_path(&right.0.join("나.txt"), true),
+            wait_until(&view, cx, |_| right.0.join("나.txt").exists()),
             "옮겨지지 않았다"
         );
         assert!(
-            wait_for_path(&left.0.join("나.txt"), false),
+            wait_until(&view, cx, |_| !left.0.join("나.txt").exists()),
             "옮겼는데 원본이 남았다"
         );
     }
@@ -4944,10 +4936,10 @@ mod tests {
         );
         click(cx, "bulk-rename-button-0");
         assert!(
-            wait_for_path(&tree.0.join("z1.txt"), true),
+            wait_until(&view, cx, |_| tree.0.join("z1.txt").exists()),
             "이름이 바뀌지 않았다"
         );
-        assert!(wait_for_path(&tree.0.join("z2.txt"), true));
+        assert!(wait_until(&view, cx, |_| tree.0.join("z2.txt").exists()));
         assert!(
             cx.debug_bounds("bulk-rename").is_none(),
             "적용한 뒤에도 대화가 남았다"
@@ -5385,7 +5377,7 @@ mod tests {
             .expect("목록 자리");
         os_drop(cx, area.center(), vec![outside.0.join("밖.txt")]);
         assert!(
-            wait_for_path(&target.0.join("밖.txt"), true),
+            wait_until(&view, cx, |_| target.0.join("밖.txt").exists()),
             "끌어온 파일이 그 폴더로 복사되지 않았다"
         );
         assert!(
@@ -5576,7 +5568,7 @@ mod tests {
         );
         drag_to(cx, from, tab, false, |_| {});
         assert!(
-            wait_for_path(&right.0.join("사.txt"), true),
+            wait_until(&view, cx, |_| right.0.join("사.txt").exists()),
             "첫 탭의 폴더로 복사되지 않았다"
         );
         assert!(!other.0.join("사.txt").exists(), "활성 탭 폴더로 갔다");
