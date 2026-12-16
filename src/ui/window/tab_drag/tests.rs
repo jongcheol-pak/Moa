@@ -192,10 +192,15 @@ fn 끄는_동안_놓일_자리가_강조되고_놓으면_사라진다(cx: &mut T
     let from = tab_point(cx, 0, 1);
     let to = bottom_edge(body(cx, 1));
     let mut during = Vec::new();
+    let mut pill = false;
 
-    drag_to(cx, from, to, false, |cx| during = overlay(cx, 1));
+    drag_to(cx, from, to, false, |cx| {
+        during = overlay(cx, 1);
+        pill = cx.debug_bounds("drag-preview").is_some();
+    });
 
     assert_eq!(during, vec!["down"], "아래쪽 절반 강조가 서지 않았다");
+    assert!(pill, "끄는 동안 탭 알약이 커서를 따라오지 않았다");
     let drag = view.read_with(cx, |this, _| this.tab_drop);
     assert!(drag.is_none(), "놓은 뒤에도 강조 상태가 남았다");
     for panel in panel_ids(&view, cx) {

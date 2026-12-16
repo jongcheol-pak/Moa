@@ -41,6 +41,7 @@ mod dock;
 mod remote;
 mod site_manager;
 #[cfg(test)]
+#[path = "window/tab_drag/tests.rs"]
 mod tab_drag;
 
 pub type WakeReceiver = async_channel::Receiver<Option<Duration>>;
