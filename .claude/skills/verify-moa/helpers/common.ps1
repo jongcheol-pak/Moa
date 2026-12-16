@@ -65,9 +65,23 @@ Add-Type -Namespace VerifyMoa -Name WinApi -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool PrintWindow(System.IntPtr hwnd, System.IntPtr hdc, uint flags);
 [DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr hwnd, out RECT rect);
 [DllImport("user32.dll")] public static extern bool SetWindowPos(System.IntPtr hwnd, System.IntPtr after, int x, int y, int cx, int cy, uint flags);
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr hwnd);
+[DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr hwnd, int cmd);
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.UIntPtr extra);
+[DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, System.UIntPtr extra);
 public struct RECT { public int Left, Top, Right, Bottom; }
 '@
 [void][VerifyMoa.WinApi]::SetThreadDpiAwarenessContext([IntPtr](-4))
+
+function Show-MainWindow {
+    param([Parameter(Mandatory)][int64]$WindowId)
+    $hwnd = [IntPtr]$WindowId
+    [VerifyMoa.WinApi]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero)
+    [VerifyMoa.WinApi]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
+    [void][VerifyMoa.WinApi]::ShowWindow($hwnd, 9)
+    [void][VerifyMoa.WinApi]::SetForegroundWindow($hwnd)
+}
 
 function Find-MainWindow {
     param([Parameter(Mandatory)][int]$ProcessId)

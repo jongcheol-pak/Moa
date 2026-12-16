@@ -82,6 +82,7 @@ while ((Get-Date) -lt $deadline) {
 if (-not $window) { throw "30초 안에 주 창이 뜨지 않았다 (PID $($proc.Id)). stop.ps1 -RunDir $runDir 로 내린다" }
 
 [void][VerifyMoa.WinApi]::SetWindowPos([IntPtr][int64]$window.platform.nativeWindowHandle, [IntPtr]::Zero, 100, 100, 0, 0, 0x0015)
+Show-MainWindow -WindowId $window.platform.nativeWindowHandle
 Start-Sleep -Milliseconds 500
 $window = Find-MainWindow -ProcessId $proc.Id
 $run.windowId = $window.id

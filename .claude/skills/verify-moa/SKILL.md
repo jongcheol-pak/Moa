@@ -60,7 +60,8 @@ orca computer press-key --key Return @a
   - 패널(오른쪽): 탭 줄(탭 · `+` · 맨 오른쪽 끝 패널 메뉴 버튼) → 주소 줄(뒤로·앞으로·위로 화살표, 경로 입력란, 오른쪽 `이름으로 거르기` 입력란) → 상태 줄(왼쪽 폴더 트리·보기 버튼, 오른쪽 `폴더 N 파일 N`) → 목록 머리글(`이름`·`크기`·`종류`·`수정한 날짜`) → 목록
   - 맨 아래: `전송 큐` 줄
 - `click`·`type-text`·`press-key` 응답의 `verification` 은 늘 `state: unverified`·`reason: synthetic_input` 이다. **입력이 먹혔는지는 다음 캡처와 부수 효과로만 판정한다.**
-- `--restore-window` 입력이 `window_not_focused`(Windows 가 창을 앞으로 올리기를 거절, 입력은 보내지 않음)로 실패할 수 있다 — 2026-12-16 실측에서 첫 시도가 이렇게 실패하고 같은 명령 재시도는 통과했다. 재시도도 실패하면 사용자에게 MOA 창을 한 번 눌러 앞으로 올려 달라고 한다.
+- `--restore-window` 입력이 `window_not_focused`(Windows 가 창을 앞으로 올리기를 거절, 입력은 보내지 않음)로 실패할 수 있다 — 2026-12-16 실측에서 첫 시도가 이렇게 실패하고 같은 명령 재시도는 통과했다. 재시도도 실패하면 `. "$H\common.ps1"; Show-MainWindow -WindowId $run.windowId`(Alt 한 번 누름 → `ShowWindow` 복원 → `SetForegroundWindow`)로 창을 올린 뒤 다시 보낸다 — 이렇게 올린 뒤 orca 입력이 통과했다(2026-12-16 실측). `launch.ps1` 도 띄운 직후 이것을 한 번 부른다. 그래도 안 되면 사용자에게 MOA 창을 한 번 눌러 앞으로 올려 달라고 한다.
+- **Ctrl+휠**은 `orca computer scroll` 이 수정 키를 받지 않아 `pwsh -NoProfile -File "$H\ctrl-wheel.ps1" -RunDir $R -X <창 x> -Y <창 y> -Delta 120|-120 [-Count <노치 수>]` 로 보낸다(user32 `keybd_event` Ctrl + `mouse_event` 휠, 노치 사이 200ms — 2026-12-16 T4 실측으로 목록 보기 전환 확인). 실제 포인터를 그 자리로 옮긴다.
 - 우클릭은 `--mouse-button right`, 더블클릭은 `--click-count 2`, Ctrl 누른 채 클릭은 `--modifiers CmdOrCtrl` 이다. `press-key` 는 F2 같은 기능 키를 받지 않는다 — 그 동작은 우클릭 메뉴로 연다(`features/local-ops.md` Gotchas).
 - 입력란 글자 입력은 `type-text` 를 쓴다. `paste-text` 는 사용자 클립보드를 거치므로 쓰지 않는다.
 - 팝업 메뉴는 `Escape` 로 닫는다.
