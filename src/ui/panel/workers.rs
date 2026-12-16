@@ -258,12 +258,12 @@ impl TreeSearch {
 }
 
 const KNOWN_SIZES_MAX: usize = 20_000;
+const SIZE_WORKERS: usize = 3;
 
-/// 폴더 크기 계산 상태 (FR-71) — 패널마다 워커 하나가 요청을 **차례로** 계산한다.
+/// 폴더 크기 계산 상태 (FR-71) — 패널마다 워커 `SIZE_WORKERS`개가 한 요청 줄을 나눠 계산한다.
 ///
-/// 보이는 폴더 행만 요청되므로 스크롤할 때마다 요청이 는다 — 한 줄로 세워야 같은 디스크를
-/// 여러 스레드가 동시에 긁지 않는다. 세대는 워커와 나눠 들어, 폴더를 옮기면 **계산 중인 것도**
-/// 그 자리에서 멈춘다. 값은 세션에 담지 않는다
+/// 세대는 워커와 나눠 들어, 폴더를 옮기면 **계산 중인 것도** 그 자리에서 멈춘다.
+/// 값은 세션에 담지 않는다
 pub(super) struct FolderSizes {
     generation: Arc<AtomicU64>,
     /// 요청 통로 — 첫 요청 때 워커와 함께 만든다. 패널이 사라져 이것이 버려지면 워커도 끝난다
@@ -351,7 +351,15 @@ impl FolderSizes {
             let tx = self.requests.get_or_insert_with(|| {
                 let (tx, rx) = channel();
                 let (done_tx, done_rx) = channel();
-                spawn_size_worker(rx, done_tx, Arc::clone(&self.generation), repaint.clone());
+                let rx = Arc::new(std::sync::Mutex::new(rx));
+                for _ in 0..SIZE_WORKERS {
+                    spawn_size_worker(
+                        Arc::clone(&rx),
+                        done_tx.clone(),
+                        Arc::clone(&self.generation),
+                        repaint.clone(),
+                    );
+                }
                 self.results = Some(done_rx);
                 tx
             });
@@ -437,18 +445,25 @@ fn is_within(path: &Path, folder: &Path) -> bool {
     })
 }
 
-/// 폴더 크기 워커 — 요청 통로가 닫힐 때까지(패널이 사라질 때까지) 요청을 차례로 계산한다.
+/// 폴더 크기 워커 — 요청 통로가 닫힐 때까지(패널이 사라질 때까지) 요청을 꺼내 계산한다.
 ///
 /// 네트워크 너머의 폴더는 계산하지 않는다(FR-71) — 수만 항목을 네트워크로 훑으면 분 단위가 걸리고
 /// 그동안 다른 폴더의 요청이 뒤에서 기다린다. 판정도 Win32 호출이라 여기서 한다
 fn spawn_size_worker(
-    requests: Receiver<(u64, PathBuf)>,
+    requests: Arc<std::sync::Mutex<Receiver<(u64, PathBuf)>>>,
     results: Sender<(u64, PathBuf, Option<u64>)>,
     generation: Arc<AtomicU64>,
     repaint: Repaint,
 ) {
     std::thread::spawn(move || {
-        while let Ok((asked, path)) = requests.recv() {
+        loop {
+            let next = match requests.lock() {
+                Ok(guard) => guard.recv(),
+                Err(_) => return,
+            };
+            let Ok((asked, path)) = next else {
+                return;
+            };
             if asked != generation.load(Ordering::Relaxed) {
                 continue;
             }
