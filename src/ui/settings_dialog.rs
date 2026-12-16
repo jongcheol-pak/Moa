@@ -317,9 +317,8 @@ fn group(
 pub fn view(model: SettingsView<'_>, on: OnSettings, cx: &gpui::App) -> gpui::AnyElement {
     use crate::app::settings::{REMOTE_REFRESH_CHOICES, remote_refresh_secs, transfer_retry_count};
     use crate::ui::dialog::{ButtonSpec, Dialog, DialogEvent, modal};
-    use gpui::{
-        InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled, div, px,
-    };
+    use gpui::{InteractiveElement, IntoElement, ParentElement, Styled, div, px};
+    use gpui_component::scroll::ScrollableElement as _;
     let settings = model.settings;
     let font_field = match model.fonts.names {
         None => div()
@@ -496,7 +495,7 @@ pub fn view(model: SettingsView<'_>, on: OnSettings, cx: &gpui::App) -> gpui::An
     let body = div()
         .id("settings-body")
         .max_h(px(BODY_MAX_HEIGHT))
-        .overflow_y_scroll()
+        .overflow_y_scrollbar()
         .flex()
         .flex_col()
         .text_sm()

@@ -5,6 +5,7 @@ use gpui::{
     prelude::FluentBuilder, px,
 };
 use gpui_component::menu::ContextMenuExt;
+use gpui_component::scroll::ScrollableElement as _;
 use gpui_component::{ActiveTheme, Icon, IconName, Sizable};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -118,7 +119,8 @@ pub fn tree(
         .py_1()
         .flex()
         .flex_col()
-        .overflow_y_scroll()
+        .overflow_y_scrollbar()
+        .id(ElementId::Name(format!("tree-scrollbar-{panel}").into()))
         .border_r_1()
         .border_color(theme.border)
         .bg(theme.sidebar)

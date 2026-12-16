@@ -15,6 +15,7 @@ use gpui_component::checkbox::Checkbox;
 use gpui_component::input::{Input, InputState};
 use gpui_component::menu::{ContextMenuExt, DropdownMenu};
 use gpui_component::radio::Radio;
+use gpui_component::scroll::ScrollableElement as _;
 use gpui_component::{ActiveTheme, Disableable, IconName, Sizable};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -315,20 +316,28 @@ fn list(
             menu
         });
     div()
-        .id("sm-well")
         .debug_selector(|| "sm-well".into())
         .flex_1()
         .min_h_0()
-        .p_1()
         .flex()
         .flex_col()
-        .overflow_y_scroll()
+        .overflow_hidden()
         .border_1()
         .border_color(theme.border)
         .rounded(theme.radius)
         .bg(theme.background)
-        .children(rows)
-        .child(empty)
+        .child(
+            div()
+                .id("sm-well")
+                .flex_1()
+                .min_h_0()
+                .p_1()
+                .flex()
+                .flex_col()
+                .overflow_y_scrollbar()
+                .children(rows)
+                .child(empty),
+        )
         .into_any_element()
 }
 

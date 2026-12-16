@@ -12,6 +12,7 @@ use gpui::{
     SharedString, StatefulInteractiveElement, Styled, TextRun, Window, div, img,
     prelude::FluentBuilder, px,
 };
+use gpui_component::scroll::ScrollableElement as _;
 use gpui_component::{ActiveTheme, Icon, IconName, Sizable};
 use std::rc::Rc;
 
@@ -428,7 +429,7 @@ pub(crate) fn shell_menu(
                 .id("shell-menu-list")
                 .flex_none()
                 .max_h(px(list_max))
-                .overflow_y_scroll()
+                .overflow_y_scrollbar()
                 .flex()
                 .flex_col()
                 .children(rows),

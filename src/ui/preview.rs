@@ -128,10 +128,11 @@ pub type OnResize = std::rc::Rc<dyn Fn(f32, &mut gpui::Window, &mut gpui::App)>;
 
 pub fn view(pane: &PreviewPane, on_resize: OnResize, cx: &gpui::App) -> Option<gpui::AnyElement> {
     use gpui::{
-        InteractiveElement, IntoElement, ObjectFit, ParentElement, StatefulInteractiveElement,
-        Styled, StyledImage, div, img, px,
+        InteractiveElement, IntoElement, ObjectFit, ParentElement, Styled, StyledImage, div, img,
+        px,
     };
     use gpui_component::ActiveTheme;
+    use gpui_component::scroll::ScrollableElement as _;
     if !pane.open {
         return None;
     }
@@ -170,7 +171,7 @@ pub fn view(pane: &PreviewPane, on_resize: OnResize, cx: &gpui::App) -> Option<g
             .debug_selector(|| "preview-text".into())
             .flex_1()
             .min_h_0()
-            .overflow_y_scroll()
+            .overflow_y_scrollbar()
             .child(text.clone())
             .into_any_element(),
         _ => div().into_any_element(),

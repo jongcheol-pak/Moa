@@ -270,11 +270,10 @@ pub fn view(
     on: OnBulk,
     cx: &gpui::App,
 ) -> Option<gpui::AnyElement> {
-    use gpui::{
-        InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled, div, px,
-    };
+    use gpui::{InteractiveElement, IntoElement, ParentElement, Styled, div, px};
     use gpui_component::checkbox::Checkbox;
     use gpui_component::input::Input;
+    use gpui_component::scroll::ScrollableElement as _;
     use gpui_component::{ActiveTheme, Sizable};
     let open = dialog.open.as_ref()?;
     let theme = cx.theme();
@@ -418,7 +417,7 @@ pub fn view(
             div()
                 .id("bulk-table")
                 .max_h(px(TABLE_MAX_HEIGHT))
-                .overflow_y_scroll()
+                .overflow_y_scrollbar()
                 .flex()
                 .flex_col()
                 .gap_1()

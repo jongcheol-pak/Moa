@@ -27,6 +27,7 @@ use gpui::{
 };
 use gpui_component::ActiveTheme;
 use gpui_component::input::{InputEvent, InputState};
+use gpui_component::scroll::Scrollbar;
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -65,6 +66,16 @@ struct ListScroll {
     rows: gpui::UniformListScrollHandle,
     columns: gpui::ScrollHandle,
     seen: String,
+}
+
+fn scrollbar_layer(bar: Scrollbar, top: f32) -> gpui::Div {
+    div()
+        .absolute()
+        .top(px(top))
+        .left_0()
+        .right_0()
+        .bottom_0()
+        .child(bar.viewport_from_layout())
 }
 
 /// 다시 그리기 손잡이와 그 요청을 받는 쪽 — 손잡이는 아무 스레드에서나 부를 수 있다
@@ -1403,7 +1414,7 @@ impl MoaWindow {
             );
             let (first, rest) = (shown.start, lines - shown.end);
             let items = self.list_items(id, shown, per_line, scale, list_width, cx);
-            div()
+            let grid = div()
                 .id(ElementId::Name(format!("list-{}", id.0).into()))
                 .flex_1()
                 .flex()
@@ -1420,7 +1431,14 @@ impl MoaWindow {
                 )
                 .when(rest > 0, |list| {
                     list.child(div().flex_none().w(px(span(rest, cell.x))))
-                })
+                });
+            div()
+                .relative()
+                .flex_1()
+                .min_h_0()
+                .flex()
+                .child(grid)
+                .child(scrollbar_layer(Scrollbar::horizontal(&columns_scroll), 0.0))
                 .into_any_element()
         } else {
             let rows_list = gpui::uniform_list(
@@ -1432,7 +1450,11 @@ impl MoaWindow {
             )
             .track_scroll(&rows)
             .flex_1();
-            rows_list.into_any_element()
+            if header.is_some() {
+                rows_list.into_any_element()
+            } else {
+                crate::ui::view::with_vertical_scrollbar(rows_list, &rows).into_any_element()
+            }
         };
         let (list, hint) = match area {
             ListArea::Loading => (crate::ui::view::file_list::skeleton(cx), None),
@@ -1448,20 +1470,33 @@ impl MoaWindow {
         };
         let list = match header.take() {
             Some(header) => div()
-                .id(ElementId::Name(format!("details-scroll-{}", id.0).into()))
+                .relative()
                 .flex_1()
                 .min_h_0()
-                .overflow_x_scroll()
-                .track_scroll(&columns_scroll)
+                .flex()
+                .flex_col()
                 .child(
                     div()
-                        .h_full()
-                        .w(px(content_width.max(list_width)))
-                        .flex()
-                        .flex_col()
-                        .child(header)
-                        .child(list),
+                        .id(ElementId::Name(format!("details-scroll-{}", id.0).into()))
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_x_scroll()
+                        .track_scroll(&columns_scroll)
+                        .child(
+                            div()
+                                .h_full()
+                                .w(px(content_width.max(list_width)))
+                                .flex()
+                                .flex_col()
+                                .child(header)
+                                .child(list),
+                        ),
                 )
+                .child(scrollbar_layer(Scrollbar::horizontal(&columns_scroll), 0.0))
+                .child(scrollbar_layer(
+                    Scrollbar::vertical(&rows),
+                    crate::ui::view::file_list::HEADER_HEIGHT,
+                ))
                 .into_any_element(),
             None => list,
         };

@@ -130,6 +130,7 @@ pub fn view(
     };
     use gpui_component::ActiveTheme;
     use gpui_component::input::{Enter, Escape, Input, MoveDown, MoveUp};
+    use gpui_component::scroll::ScrollableElement as _;
     let open = palette.open.as_ref()?;
     let theme = cx.theme();
     let rows = open.shown.iter().enumerate().filter_map(|(row, &index)| {
@@ -190,7 +191,7 @@ pub fn view(
         div()
             .id("palette-list")
             .max_h(px(LIST_MAX_HEIGHT))
-            .overflow_y_scroll()
+            .overflow_y_scrollbar()
             .flex()
             .flex_col()
             .children(rows)

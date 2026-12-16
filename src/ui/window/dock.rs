@@ -23,6 +23,8 @@ struct QueueHeaderDrag {
 pub(super) struct DockUi {
     header: Option<QueueHeaderDrag>,
     widths: Vec<f32>,
+    log_scroll: gpui::UniformListScrollHandle,
+    queue_scroll: gpui::UniformListScrollHandle,
 }
 
 fn mono_width(window: &Window, text: &str) -> f32 {
@@ -179,8 +181,10 @@ impl MoaWindow {
                 },
             ),
         )
-        .flex_1()
-        .into_any_element();
+        .track_scroll(&self.dock_ui.log_scroll)
+        .flex_1();
+        let list = crate::ui::view::with_vertical_scrollbar(list, &self.dock_ui.log_scroll)
+            .into_any_element();
         crate::ui::view::log::log_frame(list, cx)
     }
 
@@ -240,7 +244,7 @@ impl MoaWindow {
                         .unwrap_or_default()
                 })
             };
-            gpui::uniform_list(
+            let list = gpui::uniform_list(
                 ElementId::Name("queue-rows".into()),
                 count,
                 cx.processor(move |this, range, _window: &mut Window, cx| {
@@ -252,8 +256,10 @@ impl MoaWindow {
                         .collect::<Vec<_>>()
                 }),
             )
-            .flex_1()
-            .into_any_element()
+            .track_scroll(&self.dock_ui.queue_scroll)
+            .flex_1();
+            crate::ui::view::with_vertical_scrollbar(list, &self.dock_ui.queue_scroll)
+                .into_any_element()
         };
         let (selected_site, site_tabs) = (selected, tabs);
         div()

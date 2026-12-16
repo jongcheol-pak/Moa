@@ -16,7 +16,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 pub const ROW_HEIGHT: f32 = 22.0;
-const HEADER_HEIGHT: f32 = ROW_HEIGHT + 4.0;
+pub const HEADER_HEIGHT: f32 = ROW_HEIGHT + 4.0;
 const EMPTY_HINT_GAP: f32 = 12.0;
 const ICON_GAP: f32 = 6.0;
 const COMPARE_ALPHA: f32 = 0.16;

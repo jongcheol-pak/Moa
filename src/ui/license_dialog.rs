@@ -146,6 +146,7 @@ pub fn view(dialog: &LicenseDialog, on: OnLicense, cx: &gpui::App) -> gpui::AnyE
         prelude::FluentBuilder, px,
     };
     use gpui_component::ActiveTheme;
+    use gpui_component::scroll::ScrollableElement as _;
     let data = crate::app::licenses::load();
     let selected = clamp_selection(dialog.selected, data.crates.len());
     let theme = cx.theme();
@@ -185,13 +186,20 @@ pub fn view(dialog: &LicenseDialog, on: OnLicense, cx: &gpui::App) -> gpui::AnyE
             .into_any_element()
     } else {
         div()
-            .id("license-list")
             .debug_selector(|| "license-list".into())
             .flex_1()
             .min_h_0()
-            .overflow_y_scroll()
-            .p_1()
-            .children(rows)
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .id("license-list")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scrollbar()
+                    .p_1()
+                    .children(rows),
+            )
             .into_any_element()
     };
     let left = div()
@@ -225,13 +233,20 @@ pub fn view(dialog: &LicenseDialog, on: OnLicense, cx: &gpui::App) -> gpui::AnyE
                 .child(list),
         );
     let right = div()
-        .id("license-detail")
         .debug_selector(|| "license-detail".into())
         .flex_1()
         .h_full()
         .min_h_0()
-        .overflow_y_scroll()
-        .child(detail(data, selected, cx));
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .id("license-detail")
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scrollbar()
+                .child(detail(data, selected, cx)),
+        );
     let body = div()
         .h(px(BODY_HEIGHT))
         .flex()
