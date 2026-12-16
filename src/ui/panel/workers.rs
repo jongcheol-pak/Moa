@@ -257,6 +257,8 @@ impl TreeSearch {
     }
 }
 
+const KNOWN_SIZES_MAX: usize = 20_000;
+
 /// 폴더 크기 계산 상태 (FR-71) — 패널마다 워커 하나가 요청을 **차례로** 계산한다.
 ///
 /// 보이는 폴더 행만 요청되므로 스크롤할 때마다 요청이 는다 — 한 줄로 세워야 같은 디스크를
@@ -294,11 +296,18 @@ impl FolderSizes {
     /// 지금까지의 값과 진행 중인 계산을 버린다 — 폴더를 옮겼거나 `F5`를 눌렀을 때
     pub(super) fn reset(&mut self) {
         self.generation.fetch_add(1, Ordering::Relaxed);
-        self.known.clear();
+        if self.known.len() > KNOWN_SIZES_MAX {
+            self.known.clear();
+        }
         self.requested.clear();
         self.waiting = 0;
         self.forgotten.clear();
         self.measuring = crate::perf::is_on().then(std::time::Instant::now);
+    }
+
+    pub(super) fn refresh(&mut self) {
+        self.known.clear();
+        self.reset();
     }
 
     /// 파일 작업이 손댄 자리를 품은 폴더의 값을 잊는다 — 보이면 다음 프레임에 다시 잰다
@@ -317,6 +326,8 @@ impl FolderSizes {
                 self.forgotten.insert(folder);
             }
         }
+        self.known
+            .retain(|folder, _| !affected.iter().any(|path| is_within(path, folder)));
     }
 
     /// 알려진 폴더 크기 — 자세히 보기가 크기 칸에 쓴다
@@ -327,8 +338,13 @@ impl FolderSizes {
     /// 아직 요청하지 않은 폴더만 워커에 넘긴다. 새로 넘긴 수를 돌려준다
     pub(super) fn request(&mut self, paths: Vec<PathBuf>, repaint: &Repaint) -> usize {
         let mut sent = 0;
+        let mut cached = 0;
         for path in paths {
             if !self.requested.insert(path.clone()) {
+                continue;
+            }
+            if self.known.contains_key(&path) {
+                cached += 1;
                 continue;
             }
             let generation = self.generation.load(Ordering::Relaxed);
@@ -343,6 +359,17 @@ impl FolderSizes {
                 self.waiting += 1;
                 sent += 1;
             }
+        }
+        if cached > 0
+            && self.waiting == 0
+            && let Some(start) = self.measuring.take()
+        {
+            let elapsed = start.elapsed().as_secs_f64() * 1000.0;
+            crate::perf::record(
+                "dirsize_done",
+                elapsed,
+                &format!("count={}", self.known.len()),
+            );
         }
         sent
     }
@@ -627,6 +654,47 @@ mod tests {
             sizes.request(vec![dir], &repaint),
             0,
             "이미 요청한 폴더를 다시 보냈다"
+        );
+    }
+
+    #[test]
+    fn 폴더를_옮겼다_돌아오면_잰_크기를_다시_묻지_않는다() {
+        let repaint = Repaint::noop();
+        let mut sizes = FolderSizes::new();
+        let dir = PathBuf::from(r"C:\잰\폴더");
+        sizes.know_for_test(dir.clone(), 5);
+        sizes.reset();
+        assert_eq!(
+            sizes.request(vec![dir.clone()], &repaint),
+            0,
+            "잰 폴더를 다시 보냈다"
+        );
+        assert_eq!(sizes.known().get(&dir), Some(&5));
+    }
+
+    #[test]
+    fn 새로_고침_뒤에는_크기를_다시_잰다() {
+        let repaint = Repaint::noop();
+        let mut sizes = FolderSizes::new();
+        let dir = std::env::temp_dir();
+        sizes.know_for_test(dir.clone(), 5);
+        sizes.refresh();
+        assert!(sizes.known().is_empty());
+        assert_eq!(sizes.request(vec![dir], &repaint), 1);
+    }
+
+    #[test]
+    fn 옮긴_뒤에도_파일_작업이_닿은_폴더는_다시_잰다() {
+        let repaint = Repaint::noop();
+        let mut sizes = FolderSizes::new();
+        let dir = std::env::temp_dir();
+        sizes.know_for_test(dir.clone(), 5);
+        sizes.reset();
+        sizes.forget(&[dir.join("새 파일.txt")]);
+        assert_eq!(
+            sizes.request(vec![dir], &repaint),
+            1,
+            "바뀐 폴더를 옛 값으로 두었다"
         );
     }
 

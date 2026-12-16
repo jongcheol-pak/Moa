@@ -1293,7 +1293,7 @@ impl PanelState {
         };
         let dir = dir.to_path_buf();
         // `F5`는 크기도 다시 잰다 — 그동안 폴더 안이 바뀌었을 수 있다 (FR-71)
-        self.sizes.reset();
+        self.sizes.refresh();
         self.start_load(dir, PendingNav::None, repaint);
     }
 
