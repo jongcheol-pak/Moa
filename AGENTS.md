@@ -17,7 +17,7 @@
 - **Lint**: `cargo clippy --all-targets -- -D warnings`
 - **Format check**: `cargo fmt --check`
 - **Format**: `cargo fmt`
-- **Verify (앱 조작)**: `.claude/skills/verify-moa/` — 레포 빌드를 임시 폴더 사본으로 띄워 Karina CLI 로 조작·증거를 남긴다. 다른 MOA(설치본 포함)가 떠 있으면 띄우지 못한다(중복 실행 방지)
+- **Verify (앱 조작)**: `.claude/skills/verify-moa/` — 레포 빌드를 보관 폴더 사본으로 띄워 orca computer CLI 로 조작·증거를 남긴다. 다른 MOA(설치본 포함)가 떠 있으면 띄우지 못한다(중복 실행 방지)
 - **UI 경로**: `src/ui/**`
 - **라이선스 고지 재생성**: `cargo run --example gen_licenses` — 의존성을 더하거나 버전을 올린 뒤 반드시 돌린다. **산출물이 둘이다**: 앱이 읽는 `assets/licenses.json`과 저장소에서 보는 `THIRD-PARTY-NOTICES.md`(레포 루트). 앞의 것이 낡으면 `Cargo.lock` 지문 대조 시험이 실패한다
 - **아이콘 자산 재생성**: `cargo run --example gen_app_icon` — `docs/AppIcon.png`를 바꾼 뒤에만 돌린다. `assets/app_icon_256.png`를 덮어쓰며, 그 자산은 정보 화면(FR-58)이 읽는다

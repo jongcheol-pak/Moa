@@ -11,7 +11,7 @@
 ## 조작 규칙
 
 - 접근성 트리에 이름 있는 요소가 `이름으로 거르기` 입력란 하나뿐이라 모든 조작은 창 기준 좌표다. 좌표는 매번 직전 `shot.ps1` 캡처에서 읽고, 기능 파일에는 자리를 찾는 기준만 적는다.
-- 조작은 `<karina-cli> computer click|hotkey|type-text|press-key --app pid:<PID> --window-id <창 id> --no-screenshot --json` 이다(`../SKILL.md` Drive).
+- 조작은 `orca computer click|hotkey|type-text|press-key --app pid:<PID> --window-id <창 id> --restore-window --no-screenshot --json` 이다(`../SKILL.md` Drive). 조작하는 동안 사용자 화면·포인터를 쓴다.
 - 키 입력 전에 대상 영역(목록·입력란)을 한 번 클릭해 포커스를 옮긴다.
 - 정리 때 증거 파일은 지우지 않는다(`../helpers/stop.ps1`).
 
@@ -23,7 +23,7 @@
 
 ## 기능 파일 규칙
 
-H1 제목과 사용자에게 보이는 동작 한 문단 뒤에 H2 넷을 이 순서로 쓴다: `Sub-features` · `How to get to it (user POV)` · `Driving it with karina-cli` · `Gotchas`. 구현 세부는 넣지 않는다.
+H1 제목과 사용자에게 보이는 동작 한 문단 뒤에 H2 넷을 이 순서로 쓴다: `Sub-features` · `How to get to it (user POV)` · `Driving it with orca computer` · `Gotchas`. 구현 세부는 넣지 않는다.
 
 ## 기능
 

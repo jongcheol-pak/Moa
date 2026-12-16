@@ -15,7 +15,7 @@
 - 목록에 포커스가 있을 때 `Ctrl+Shift+N`.
 - 탭 줄 맨 오른쪽 끝 패널 메뉴 버튼 → `새 파일`(`New file`).
 
-## Driving it with karina-cli
+## Driving it with orca computer
 
 Preconditions:
 

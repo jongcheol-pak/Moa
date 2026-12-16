@@ -14,7 +14,7 @@
 - 사이드바 `워크스페이스`(`Workspaces`) 제목 줄 오른쪽 `+`.
 - 사이드바 워크스페이스 항목 클릭(전환), `F2`·우클릭(이름 바꾸기).
 
-## Driving it with karina-cli
+## Driving it with orca computer
 
 Preconditions:
 

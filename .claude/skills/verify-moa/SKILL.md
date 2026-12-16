@@ -1,6 +1,6 @@
 ---
 name: verify-moa
-description: MOA(GPUI·gpui-component 기반 Windows 파일 탐색기 데스크톱 앱)를 레포에서 빌드해 보관 폴더(`%LOCALAPPDATA%\karina-plugin\verify\moa\`)의 격리 사본으로 띄우고, Karina CLI(karina-computer-use)로 화면 좌표를 눌러 사용자처럼 조작하고, 화면 캡처·파일시스템·settings.json 으로 증거를 남긴다. 코드 변경을 실제 앱에서 증명할 때(pjc:implement 의 화면 확인, pr-verifier 의 merge 전 검증) 쓴다.
+description: MOA(GPUI·gpui-component 기반 Windows 파일 탐색기 데스크톱 앱)를 레포에서 빌드해 보관 폴더(`%LOCALAPPDATA%\karina-plugin\verify\moa\`)의 격리 사본으로 띄우고, orca computer CLI 로 화면 좌표를 눌러 사용자처럼 조작하고, 화면 캡처·파일시스템·settings.json 으로 증거를 남긴다. 코드 변경을 실제 앱에서 증명할 때(pjc:implement 의 화면 확인, pr-verifier 의 merge 전 검증) 쓴다.
 ---
 
 # verify-moa
@@ -35,21 +35,23 @@ pwsh -NoProfile -File "$H\launch.ps1" -RepoRoot <레포 루트> [-Release] [-Run
 pwsh -NoProfile -File "$H\doctor.ps1" -RunDir $R
 ```
 
-읽기 전용이다. Karina CLI 와 `skills get karina-computer-use` exit 0 · PID 생존과 경로가 실행 사본인지 · 다른 MOA 부재 · 사본 해시가 launch 때 및 레포 빌드 산출물과 같은지 · 주 창 보임 · Karina 가 창 상태를 읽는지 · 창 id 가 launch 때와 같은지를 줄마다 `OK`/`FAIL` 로 찍는다. `DOCTOR: OK` 가 아니면 조작하지 않고 그 출력을 보고한다 — 예외는 Karina CLI 가 없는 PC 하나다: 그때는 Karina 줄만 `FAIL` 이고 나머지가 `OK` 면 아래 「Drive」 의 대체 경로로 조작한다. 조작이 이상하게 먹힐 때 가장 먼저 돌린다.
+읽기 전용이다. orca CLI 와 `orca computer capabilities` 의 `ok` · PID 생존과 경로가 실행 사본인지 · 다른 MOA 부재 · 사본 해시가 launch 때 및 레포 빌드 산출물과 같은지 · 주 창 보임 · Orca 가 창 상태를 읽는지 · 창 id 가 launch 때와 같은지를 줄마다 `OK`/`FAIL` 로 찍는다. `DOCTOR: OK` 가 아니면 조작하지 않고 그 출력을 보고한다. orca CLI 가 없는 PC 에서는 이 스킬을 쓸 수 없다 — `launch.ps1` 도 빌드 전에 멈춘다. 조작이 이상하게 먹힐 때 가장 먼저 돌린다.
 
 ## Drive
 
-조작은 Karina CLI 의 `computer` 명령이다. CLI 고르는 순서·명령 형식의 정본은 `<karina-cli> skills get karina-computer-use` 출력이다. 이 앱에서 쓰는 형태:
+조작은 `orca computer` 명령이다. 명령 형식의 정본은 `orca computer <명령> --help` 출력이다. CLI 는 PATH 의 `orca`, 없으면 설치본 `%LOCALAPPDATA%\Programs\orca\resources\bin\orca.exe` 다(`helpers\common.ps1` 의 `Get-OrcaCli`). 이 앱에서 쓰는 형태:
 
 ```powershell
 $run = Get-Content "$R\run.json" -Raw | ConvertFrom-Json
-$k   = $env:KARINA_CLI_COMMAND    # 없으면 helpers\common.ps1 의 Get-KarinaCli 순서
-$a   = @('--app', "pid:$($run.pid)", '--window-id', "$($run.windowId)", '--no-screenshot', '--json')
-& $k computer click --x <창 x> --y <창 y> --restore-window @a   # 첫 클릭은 창을 앞으로 올린다
-& $k computer hotkey --key CmdOrCtrl+A @a
-& $k computer type-text --text "<문자열>" @a
-& $k computer press-key --key Return @a
+$a   = @('--app', "pid:$($run.pid)", '--window-id', "$($run.windowId)", '--restore-window', '--no-screenshot', '--json')
+orca computer click --x <창 x> --y <창 y> @a
+orca computer click --x <창 x> --y <창 y> --mouse-button right @a
+orca computer hotkey --key CmdOrCtrl+A @a
+orca computer type-text --text "<문자열>" @a
+orca computer press-key --key Return @a
 ```
+
+- **모든 입력에 `--restore-window` 를 붙인다** — GPUI 창은 배경 입력을 받지 않아 빼면 `background_unavailable` 로 거부된다(2026-12-16 실측). 이 옵션은 창을 앞으로 올리고 사용자 화면·포인터를 쓰므로, 조작하는 동안 사용자가 같은 화면에서 다른 일을 하지 않게 알린다.
 
 - **좌표는 창 기준 물리 픽셀**이다. `shot.ps1` 의 캡처가 창 왼쪽 위를 (0,0) 으로 같은 크기로 잡으므로, 캡처 그림의 픽셀 좌표를 그대로 넘긴다. 이 대응은 디스플레이 배율 100% 에서만 실측했다(2026-10-19) — 배율이 다른 모니터면 첫 클릭 뒤 캡처로 클릭이 의도한 자리에 먹혔는지 확인하고, 어긋나면 그 사실을 보고한다.
 - 좌표값을 기억해 쓰지 않는다. **매 조작 전 캡처에서 아래 기준으로 자리를 찾는다**:
@@ -57,12 +59,12 @@ $a   = @('--app', "pid:$($run.pid)", '--window-id', "$($run.windowId)", '--no-sc
   - 사이드바(왼쪽 세로 띠): `워크스페이스` 제목 줄 오른쪽 `+`, 그 아래 워크스페이스 항목(이름·경로 2줄), 그 아래 `연결` 제목 줄의 새로 고침·`+`
   - 패널(오른쪽): 탭 줄(탭 · `+` · 맨 오른쪽 끝 패널 메뉴 버튼) → 주소 줄(뒤로·앞으로·위로 화살표, 경로 입력란, 오른쪽 `이름으로 거르기` 입력란) → 상태 줄(왼쪽 폴더 트리·보기 버튼, 오른쪽 `폴더 N 파일 N`) → 목록 머리글(`이름`·`크기`·`종류`·`수정한 날짜`) → 목록
   - 맨 아래: `전송 큐` 줄
-- `click`·`type-text`·`press-key` 의 `action.verification` 은 늘 `synthetic_input`(미확인)이다. **입력이 먹혔는지는 다음 캡처와 부수 효과로만 판정한다.**
+- `click`·`type-text`·`press-key` 응답의 `verification` 은 늘 `state: unverified`·`reason: synthetic_input` 이다. **입력이 먹혔는지는 다음 캡처와 부수 효과로만 판정한다.**
+- `--restore-window` 입력이 `window_not_focused`(Windows 가 창을 앞으로 올리기를 거절, 입력은 보내지 않음)로 실패할 수 있다 — 2026-12-16 실측에서 첫 시도가 이렇게 실패하고 같은 명령 재시도는 통과했다. 재시도도 실패하면 사용자에게 MOA 창을 한 번 눌러 앞으로 올려 달라고 한다.
+- 우클릭은 `--mouse-button right`, 더블클릭은 `--click-count 2`, Ctrl 누른 채 클릭은 `--modifiers CmdOrCtrl` 이다. `press-key` 는 F2 같은 기능 키를 받지 않는다 — 그 동작은 우클릭 메뉴로 연다(`features/local-ops.md` Gotchas).
 - 입력란 글자 입력은 `type-text` 를 쓴다. `paste-text` 는 사용자 클립보드를 거치므로 쓰지 않는다.
 - 팝업 메뉴는 `Escape` 로 닫는다.
-- **Karina CLI 가 없으면** PowerShell Win32 로 같은 조작을 한다 — 스크립트 첫머리에 `SetThreadDpiAwarenessContext(-4)`(모니터별 DPI 인식)를 불러 좌표를 물리 픽셀로 맞추고, `run.json` 의 창 id(그때는 HWND)의 `GetWindowRect` 왼쪽 위에 캡처 픽셀 좌표를 더해 `SetCursorPos`·`mouse_event` 로 누르며, 키는 `SetForegroundWindow` 뒤 `System.Windows.Forms.SendKeys` 로 보낸다. `launch.ps1`·`shot.ps1`·`doctor.ps1`·`stop.ps1` 은 Karina 없이도 돈다.
-  - **배율이 다른 모니터가 둘 이상이면 첫 조작 전에 창을 한 모니터에 고정한다** — 2026-12-16 실측(150%·100% 두 모니터): 첫 클릭 뒤 창이 다른 배율 모니터로 밀려 캡처 크기가 1116→1595→2393 으로 바뀌어 좌표가 어긋났다. `SetWindowPos` 로 창을 `(200,100,1116x708)` 에 두는 호출을 **두 번** 보내면(첫 호출은 DPI 재조정으로 크기가 줄어든다) 그 뒤 크기가 고정된다.
-  - **앱을 `launch.ps1` 없이 다시 띄웠으면**(예: 실행 사본 옆 설정을 준비한 뒤 같은 `app\moa.exe` 를 `Start-Process -PassThru` 로 재기동) `Find-MainWindow -ProcessId <새 PID>` 결과의 `.id` 를 `run.json` 의 `windowId` 에, 새 PID 를 `pid` 에 써야 `shot.ps1`·`doctor.ps1`·`stop.ps1` 이 그 창을 찾는다 — 결과 객체를 통째로 넣으면 변환에 실패한다.
+- **앱을 `launch.ps1` 없이 다시 띄웠으면**(예: 실행 사본 옆 설정을 준비한 뒤 같은 `app\moa.exe` 를 `Start-Process -PassThru` 로 재기동) `Find-MainWindow -ProcessId <새 PID>` 결과의 `.id` 를 `run.json` 의 `windowId` 에, 새 PID 를 `pid` 에 써야 `shot.ps1`·`doctor.ps1`·`stop.ps1` 이 그 창을 찾는다 — 결과 객체를 통째로 넣으면 변환에 실패한다.
 - 기능별 조작법은 `features/README.md` 색인에서 고른다.
 
 ## Evidence

@@ -14,7 +14,7 @@
 
 - 타이틀바 오른쪽, 최소화 버튼 왼쪽의 톱니 아이콘 → 메뉴 항목.
 
-## Driving it with karina-cli
+## Driving it with orca computer
 
 Preconditions:
 

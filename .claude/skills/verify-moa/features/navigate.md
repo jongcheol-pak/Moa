@@ -16,7 +16,7 @@
 - 목록에 포커스가 있을 때 `Alt+←`·`Alt+→`·`Alt+↑`.
 - 목록 첫 줄 `..` 더블클릭.
 
-## Driving it with karina-cli
+## Driving it with orca computer
 
 Preconditions:
 
@@ -26,12 +26,12 @@ Preconditions:
 - **없는 경로.** 같은 방법으로 `<run.workDir>\does-not-exist` 를 입력한다. 캡처에서 탭 이름과 목록이 직전과 같고, 상태 줄 왼쪽에 `'does-not-exist' 폴더를 찾을 수 없습니다` 가 뜬다.
 - **위로.** 주소 줄 셋째 화살표(위쪽)를 클릭한다. 탭 이름이 실행 폴더 이름(`<RunId>`)으로 바뀌고 목록에 폴더 `app`·`evidence`·`work` 와 파일 `run.json` 이 보이고, 상태 줄이 `폴더 3 파일 1` 이다.
 - **뒤로·앞으로.** 첫째 화살표(왼쪽)를 클릭하면 `work` 로 돌아오고, 둘째 화살표(오른쪽)를 클릭하면 다시 실행 폴더로 간다. 각 단계를 캡처한다.
-- **`..` 더블클릭.** `work` 에서 목록 첫 줄 `..` 이름 위를 두 번 클릭한다. 위로와 같은 결과다. `click` 을 차례로 두 번 부르면 안 된다 — 아래 Gotchas.
+- **`..` 더블클릭.** `work` 에서 목록 첫 줄 `..` 이름 위를 `click --click-count 2` 로 누른다. 위로와 같은 결과다. `click` 을 차례로 두 번 부르지 않는다 — 아래 Gotchas.
 
 ## Gotchas
 
 - 주소창 클릭만으로는 기존 경로가 남아 있다 — `CmdOrCtrl+A` 로 전체 선택한 뒤 친다.
 - 입력란 밖에 포커스가 있으면 `type-text` 가 목록의 이름 찾기 등으로 들어간다 — 입력 뒤 캡처에서 입력란 글자를 확인한다.
 - 사용자 홈 목록이 증거에 찍히지 않게, 첫 캡처 전에 `work\` 로 옮긴다.
-- **더블클릭은 `click` 두 번을 동시에 띄워야 안전하다.** GPUI 는 OS 의 더블클릭 시간(`GetDoubleClickTime` — 이 PC 500ms, 2026-12-16 실측)과 허용 거리(`SM_CXDOUBLECLK`·`SM_CYDOUBLECLK` 4px)로 두 번 누름을 묶는데, `karina-cli computer click` 은 한 번에 약 0.4초 걸려(2026-10-20 실측 397ms 간격) 차례로 두 번 부르면 한도에 걸치거나 넘는다. Win32 대체 경로(SKILL 「Drive」)는 `mouse_event` 누름·뗌을 곧바로 두 번 보내면 된다. 창을 먼저 앞으로 올려 둔 뒤(`--restore-window` 클릭을 빈 자리에), `--restore-window` 없는 같은 좌표 `click` 두 개를 `Start-Process -PassThru` 로 120ms 차이로 띄우고 둘 다 기다린다.
+- **더블클릭은 `click --click-count 2` 한 번으로 한다.** GPUI 는 OS 의 더블클릭 시간(`GetDoubleClickTime` — 이 PC 500ms, 2026-12-16 실측)과 허용 거리(`SM_CXDOUBLECLK`·`SM_CYDOUBLECLK` 4px)로 두 번 누름을 묶어, `click` 을 차례로 두 번 부르면 호출 사이 시간이 한도에 걸치거나 넘는다. `--click-count 2` 로 `..` 이 위로 가는 것을 2026-12-16 실측했다.
 - 2026-10-20 증명: 경로 입력·없는 경로·위로·뒤로·앞으로·`..` 더블클릭 모두 통과.
