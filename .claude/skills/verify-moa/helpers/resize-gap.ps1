@@ -4,7 +4,8 @@ param(
     [int]$StepPx = 8,
     [int]$StepMs = 16,
     [string]$WorstName = '',
-    [string]$SnapName = ''
+    [string]$SnapName = '',
+    [int]$Corner = 10
 )
 . (Join-Path $PSScriptRoot 'common.ps1')
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -19,7 +20,8 @@ public static class GapCounter {
     public static R Visible(IntPtr h) {
         R r; DwmGetWindowAttribute(h, 9, out r, Marshal.SizeOf(typeof(R))); return r;
     }
-    public static int Magenta(Bitmap bmp, int corner) {
+    public static int Magenta(Bitmap bmp, int corner, out int fx, out int fy) {
+        fx = -1; fy = -1;
         var rect = new Rectangle(0, 0, bmp.Width, bmp.Height);
         var data = bmp.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
         try {
@@ -31,7 +33,7 @@ public static class GapCounter {
                 for (int x = 0; x < data.Width; x++) {
                     if (edgeRow && (x < corner || x >= data.Width - corner)) continue;
                     int i = x * 4;
-                    if (row[i] > 230 && row[i + 1] < 30 && row[i + 2] > 230) count++;
+                    if (row[i] > 230 && row[i + 1] < 30 && row[i + 2] > 230) { if (count == 0) { fx = x; fy = y; } count++; }
                 }
             }
             return count;
@@ -68,7 +70,7 @@ if ($center.R -gt 230 -and $center.G -lt 30 -and $center.B -gt 230) {
     throw "배경 창이 MOA 를 덮었다 — Z 순서를 맞추지 못했다(측정 무효)"
 }
 
-$frames = 0; $hit = 0; $max = 0; $worst = $null
+$frames = 0; $hit = 0; $max = 0; $worst = $null; $at = @()
 $minW = [int]::MaxValue; $maxW = 0
 try {
     $outer = New-Object VerifyMoa.WinApi+RECT
@@ -94,7 +96,9 @@ try {
         $g = [System.Drawing.Graphics]::FromImage($bmp)
         $g.CopyFromScreen($now.L, $now.T, 0, 0, $bmp.Size)
         $g.Dispose()
-        $count = [GapCounter]::Magenta($bmp, 10)
+        $fx = 0; $fy = 0
+        $count = [GapCounter]::Magenta($bmp, $Corner, [ref]$fx, [ref]$fy)
+        if ($count -gt 0) { $at += "$fx,$fy/${w}x$h" }
         if ($SnapName -and $step -eq [math]::Floor($Steps / 4)) {
             $bmp.Save((Join-Path $run.evidenceDir "$SnapName.png"), [System.Drawing.Imaging.ImageFormat]::Png)
         }
@@ -114,4 +118,4 @@ if ($worst -and $WorstName) {
     $worst.Save((Join-Path $run.evidenceDir "$WorstName.png"), [System.Drawing.Imaging.ImageFormat]::Png)
 }
 if ($worst) { $worst.Dispose() }
-Write-Output "RESIZE_GAP frames=$frames magenta_frames=$hit max_magenta_px=$max width_min=$minW width_max=$maxW start_width=$($start.Rt - $start.L)"
+Write-Output "RESIZE_GAP frames=$frames magenta_frames=$hit max_magenta_px=$max width_min=$minW width_max=$maxW start_width=$($start.Rt - $start.L) corner=$Corner first_px=$($at -join ';')"
