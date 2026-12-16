@@ -7,9 +7,13 @@ use moa::app::settings::load_session;
 use moa::ui::app::{ExplorerApp, init_com, uninit_com};
 use moa::ui::window::{MoaWindow, start_bounds, wake_channel};
 
-fn main() {
-    // SAFETY: 다른 스레드를 띄우기 전 main 첫 줄이라 환경을 동시에 읽는 스레드가 없다
+fn disable_direct_composition() {
+    // SAFETY: main 첫 줄에서만 부른다 — 다른 스레드를 띄우기 전이라 환경을 동시에 읽는 스레드가 없다
     unsafe { std::env::set_var("GPUI_DISABLE_DIRECT_COMPOSITION", "1") };
+}
+
+fn main() {
+    disable_direct_composition();
     // **가장 먼저 판정한다** (FR-51) — 두 번째 프로세스라면 COM 초기화·세션 읽기가
     // 전부 헛일이고, 세션 파일을 읽는 동안 첫 프로세스가 그것을 쓰고 있을 수도 있다
     let instance = moa::app::single_instance::acquire();

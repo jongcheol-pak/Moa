@@ -2269,7 +2269,6 @@ impl ExplorerApp {
         }
     }
 
-    /// 활성 워크스페이스의 부제를 현재 폴더로 맞춘다 (FR-15 2줄 카드)
     fn sync_tab_lines(&mut self) {
         let index = self.workspaces.active_index();
         let id = self.workspaces.active().id;
@@ -2921,7 +2920,7 @@ fn tab_lines(
     panels: &[Vec<TabSpec>],
     site_name: impl Fn(SiteId) -> Option<String>,
 ) -> Vec<crate::app::workspace::TabLine> {
-    use crate::app::workspace::{TAB_LINE_MAX_CHARS, TabLine, elide_path};
+    use crate::app::workspace::TabLine;
     panels
         .iter()
         .enumerate()
@@ -2934,7 +2933,7 @@ fn tab_lines(
             panel,
             tab,
             text: match spec {
-                TabSpec::Local(path) => elide_path(path, TAB_LINE_MAX_CHARS),
+                TabSpec::Local(path) => path.to_string_lossy().into_owned(),
                 TabSpec::Remote { site, path } => {
                     let name = site_name(*site).unwrap_or_default();
                     format!("{name}:{path}")
@@ -3319,6 +3318,14 @@ mod tests {
             vec![(0, 0, r"C:\a"), (0, 1, r"C:\a"), (1, 0, "서버:/www")],
             "같은 경로도 탭마다 한 줄이고 원격은 사이트 이름을 붙인다"
         );
+    }
+
+    #[test]
+    fn 탭_줄은_긴_경로도_끝_폴더까지_줄이지_않고_담는다() {
+        let long = format!(r"C:\{}\끝폴더", "가".repeat(200));
+        let panels = vec![vec![TabSpec::Local(PathBuf::from(&long))]];
+        let lines = tab_lines(&panels, |_| None);
+        assert_eq!(lines[0].text, long, "툴팁이 전체 경로를 보여야 한다");
     }
 
     #[test]

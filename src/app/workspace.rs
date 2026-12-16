@@ -3,7 +3,6 @@
 //! 워크스페이스 하나가 "탐색기 화면 한 벌"(분할 레이아웃·패널·탭)을 가리키며,
 //! 이 모듈은 그 **표시 데이터와 목록 연산**만 소유한다 (FR-15~FR-18).
 //! 실제 화면(패널 배치·탭)의 소유·수명은 `ui::app::ExplorerApp`이 관리한다.
-use std::path::Path;
 
 /// 이름 길이 상한(문자 수) — 사이드바 한 줄 표시와 저장 파일 오염 방지
 const NAME_MAX_CHARS: usize = 128;
@@ -215,8 +214,6 @@ impl Default for WorkspaceList {
     }
 }
 
-pub const TAB_LINE_MAX_CHARS: usize = 120;
-
 /// 이름 정규화 — 개행·탭을 공백으로 바꾸고 앞뒤 공백 제거 후 상한 문자 수로 컷.
 /// 개행을 없애는 이유: 사이드바는 한 줄로 그리고 세션 파일에도 그대로 저장된다
 fn normalize_name(name: &str) -> String {
@@ -227,20 +224,9 @@ fn normalize_name(name: &str) -> String {
     flattened.trim().chars().take(NAME_MAX_CHARS).collect()
 }
 
-/// 긴 경로를 `max_chars` 이하로 말줄임한다 (초과분은 끝에서 자르고 '…' 부착)
-pub fn elide_path(path: &Path, max_chars: usize) -> String {
-    let text = path.to_string_lossy();
-    if text.chars().count() <= max_chars {
-        return text.into_owned();
-    }
-    let head: String = text.chars().take(max_chars.saturating_sub(1)).collect();
-    format!("{head}…")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
 
     #[test]
     fn 새_목록은_워크스페이스_1개로_시작한다() {
@@ -357,17 +343,6 @@ mod tests {
         assert_eq!(list.active_index(), 1);
         assert!(!list.set_active(1)); // 동일 인덱스
         assert!(list.set_active(0));
-    }
-
-    #[test]
-    fn 긴_경로는_말줄임된다() {
-        let short = PathBuf::from("C:\\Users");
-        assert_eq!(elide_path(&short, 20), "C:\\Users");
-
-        let long = PathBuf::from(format!("C:\\{}", "가".repeat(300)));
-        let elided = elide_path(&long, 120);
-        assert_eq!(elided.chars().count(), 120);
-        assert!(elided.ends_with('…'));
     }
 
     #[test]

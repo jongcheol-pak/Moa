@@ -118,11 +118,15 @@ pub fn sidebar(
                         .overflow_hidden()
                         .whitespace_nowrap()
                         .text_ellipsis_middle()
-                        .child(
-                            div().debug_selector(move || format!("workspace-{index}-tab-{n}-tip")),
-                        )
-                        .tooltip(move |window, cx| {
-                            gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+                        .when(!tip.is_empty(), |line| {
+                            line.child(
+                                div().debug_selector(move || {
+                                    format!("workspace-{index}-tab-{n}-tip")
+                                }),
+                            )
+                            .tooltip(move |window, cx| {
+                                gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+                            })
                         })
                         .text_color(theme.muted_foreground)
                         .hover(|line| line.text_color(theme.foreground))
