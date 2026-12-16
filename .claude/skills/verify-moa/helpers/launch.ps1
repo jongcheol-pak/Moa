@@ -8,7 +8,8 @@ param(
     [Parameter(Mandatory)][string]$RepoRoot,
     [switch]$Release,
     [string]$RunId = (Get-Date -Format 'yyyyMMdd-HHmmss'),
-    [string[]]$AppArgs = @()
+    [string[]]$AppArgs = @(),
+    [string]$Exe = ''
 )
 . (Join-Path $PSScriptRoot 'common.ps1')
 
@@ -28,15 +29,18 @@ function Assert-NoOtherMoa {
 Assert-NoOtherMoa
 $null = Get-OrcaCli
 
-Push-Location $RepoRoot
-try {
-    $cargoArgs = @('build')
-    if ($Release) { $cargoArgs += '--release' }
-    & cargo @cargoArgs
-    if ($LASTEXITCODE -ne 0) { throw "cargo $($cargoArgs -join ' ') 실패 (exit $LASTEXITCODE)" }
-} finally { Pop-Location }
-
-$builtExe = Join-Path $RepoRoot "target\$profileName\moa.exe"
+if ($Exe) {
+    $builtExe = (Resolve-Path $Exe).Path
+} else {
+    Push-Location $RepoRoot
+    try {
+        $cargoArgs = @('build')
+        if ($Release) { $cargoArgs += '--release' }
+        & cargo @cargoArgs
+        if ($LASTEXITCODE -ne 0) { throw "cargo $($cargoArgs -join ' ') 실패 (exit $LASTEXITCODE)" }
+    } finally { Pop-Location }
+    $builtExe = Join-Path $RepoRoot "target\$profileName\moa.exe"
+}
 if (-not (Test-Path $builtExe)) { throw "빌드 산출물이 없다: $builtExe" }
 
 $keepBase = $env:LOCALAPPDATA

@@ -100,6 +100,7 @@ pwsh -NoProfile -File "$H\perf.ps1" -RepoRoot <레포 루트> -Release [-RunId <
 - `MOA_PERF_LOG=1` 로 띄워 실행 파일 옆 `perf.log`(줄 형식 `경과초 종류 값ms 덧붙임` — 종류 `render`·`frame_gap`·`dirsize_done`)를 읽고, 마지막 줄에 `PERF run=… key=value …` 한 줄을 찍은 뒤 앱을 내린다. `perf.log` 는 `evidence\` 에 복사된다.
 - 지표: `dirsize_first_ms`·`dirsize_revisit_ms`(`-SizeTarget` 폴더를 연 시각부터 보이는 폴더 행 크기가 다 찰 때까지 · 재방문은 다른 폴더에 갔다 돌아온 뒤) · `scroll_render_med`(1만 항목 폴더 스크롤 중 렌더 소요 중앙값) · `private_mb`·`ws_mb` · `resize_gap_med`·`resize_gap_max`(창 오른쪽 아래 테두리를 실제로 끄는 동안 프레임 간격).
 - 고정물은 `%LOCALAPPDATA%\karina-plugin\verify\moa\perf-fixture\`(`tree\` 하위 폴더 40개·파일 6만 · `flat\` 1만 항목)에 한 번 만들고 재사용한다. 고정물 `tree\` 는 디스크 캐시에 다 올라가 폴더 크기 증상을 재현하지 못한다(47ms · 2026-12-16) — 폴더 크기는 `-SizeTarget "C:\Program Files"` 로 잰다(디버그 빌드 첫 방문 5.3초 · 재방문 1.0초).
+- `-Exe <moa.exe>` 를 주면 빌드하지 않고 그 실행 파일로 띄운다(`launch.ps1` 도 같은 인자를 받는다) — BASE 판은 그 판의 릴리즈 exe 를 따로 보관해 두고 이것으로 교대 측정한다. `-Case` 는 쉼표로 잇는다(`-Case dirsize,memory`).
 - 테두리 끌기는 실제 마우스를 쓰므로 도는 동안 사용자 화면·포인터를 쓴다. BASE/HEAD 는 `-RepoRoot` 를 바꿔 교대로 부른다.
 
 ## 변경 검증

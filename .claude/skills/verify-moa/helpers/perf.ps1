@@ -4,9 +4,11 @@ param(
     [string]$RunId = ('perf-' + (Get-Date -Format 'yyyyMMdd-HHmmss')),
     [string[]]$Case = @('dirsize', 'frame', 'memory', 'resize'),
     [string]$Fixture = (Join-Path $env:LOCALAPPDATA 'karina-plugin\verify\moa\perf-fixture'),
-    [string]$SizeTarget = ''
+    [string]$SizeTarget = '',
+    [string]$Exe = ''
 )
 if (-not $SizeTarget) { $SizeTarget = Join-Path $Fixture 'tree' }
+$Case = @($Case | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'common.ps1')
 Add-Type -Namespace VerifyMoaPerf -Name Input -MemberDefinition @'
@@ -82,6 +84,7 @@ Get-ChildItem -Recurse -File (Join-Path $Fixture 'tree') | Measure-Object | Out-
 $env:MOA_PERF_LOG = '1'
 $launchArgs = @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'launch.ps1'), '-RepoRoot', $RepoRoot, '-RunId', $RunId)
 if ($Release) { $launchArgs += '-Release' }
+if ($Exe) { $launchArgs += @('-Exe', $Exe) }
 $out = & pwsh @launchArgs 2>&1
 $runDirLine = $out | Where-Object { $_ -like 'RUN_DIR=*' } | Select-Object -Last 1
 if (-not $runDirLine) { throw "launch 실패:`n$($out -join "`n")" }
