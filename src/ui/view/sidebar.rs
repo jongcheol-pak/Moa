@@ -109,12 +109,21 @@ pub fn sidebar(
                     let focus = on_focus_tab.clone();
                     let (panel, tab) = (line.panel, line.tab);
                     let text: SharedString = line.text.clone().into();
+                    let tip = text.clone();
                     div()
                         .id(ElementId::Name(format!("workspace-{index}-tab-{n}").into()))
                         .debug_selector(move || format!("workspace-{index}-tab-{n}"))
                         .ml_3()
                         .text_xs()
-                        .truncate()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis_middle()
+                        .child(
+                            div().debug_selector(move || format!("workspace-{index}-tab-{n}-tip")),
+                        )
+                        .tooltip(move |window, cx| {
+                            gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+                        })
                         .text_color(theme.muted_foreground)
                         .hover(|line| line.text_color(theme.foreground))
                         .on_click(move |_, window, cx| {

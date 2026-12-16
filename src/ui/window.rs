@@ -5639,6 +5639,16 @@ mod tests {
     }
 
     #[gpui::test]
+    fn 워크스페이스_경로_줄은_전체_경로_툴팁을_단다(cx: &mut TestAppContext) {
+        let first = TempTree::new("ws-tip-a", &[]);
+        let (_view, cx) = open_at(cx, &first.0, ViewMode::Details);
+        assert!(
+            cx.debug_bounds("workspace-0-tab-0-tip").is_some(),
+            "경로 줄에 전체 경로 툴팁이 없다"
+        );
+    }
+
+    #[gpui::test]
     fn 접기_버튼은_경로_줄을_숨기고_다시_누르면_보인다(
         cx: &mut TestAppContext,
     ) {
