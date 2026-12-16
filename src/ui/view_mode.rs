@@ -56,6 +56,18 @@ impl ViewMode {
         }
     }
 
+    pub fn step(self, larger: bool) -> ViewMode {
+        let Some(at) = Self::ALL.iter().position(|mode| *mode == self) else {
+            return self;
+        };
+        let next = if larger {
+            at.saturating_sub(1)
+        } else {
+            (at + 1).min(Self::ALL.len() - 1)
+        };
+        Self::ALL[next]
+    }
+
     pub fn icon(self) -> crate::ui::icon::Icon {
         use crate::ui::icon::Icon;
         match self {
@@ -149,6 +161,39 @@ impl ViewMode {
     /// 파일마다 디스크를 읽는 비용만 남는다
     pub fn uses_thumbnails(self) -> bool {
         !matches!(self, ViewMode::Details | ViewMode::List)
+    }
+}
+
+const WHEEL_NOTCH_PX: f32 = 50.0;
+
+#[derive(Debug, Default)]
+pub struct WheelSteps {
+    lines: f32,
+    pixels: f32,
+}
+
+impl WheelSteps {
+    pub fn feed_lines(&mut self, lines: f32) -> i32 {
+        self.lines = if lines.abs() >= 1.0 {
+            lines
+        } else {
+            self.lines + lines
+        };
+        Self::take(&mut self.lines, 1.0)
+    }
+
+    pub fn feed_pixels(&mut self, pixels: f32) -> i32 {
+        self.pixels += pixels;
+        Self::take(&mut self.pixels, WHEEL_NOTCH_PX)
+    }
+
+    fn take(acc: &mut f32, threshold: f32) -> i32 {
+        if acc.abs() < threshold {
+            return 0;
+        }
+        let step = acc.signum() as i32;
+        *acc = 0.0;
+        step
     }
 }
 
@@ -424,6 +469,37 @@ mod tests {
         assert_eq!(ViewMode::SmallIcons.flow(), Flow::Horizontal);
         assert_eq!(ViewMode::List.flow(), Flow::Vertical);
         assert_eq!(ViewMode::SmallIcons.icon_px(), ViewMode::List.icon_px());
+    }
+
+    #[test]
+    fn 휠_한_칸은_메뉴_순서로_한_모드씩_넘기고_끝에서_멈춘다() {
+        assert_eq!(ViewMode::Details.step(true), ViewMode::List);
+        assert_eq!(ViewMode::Details.step(false), ViewMode::Tiles);
+        assert_eq!(
+            ViewMode::ExtraLargeIcons.step(true),
+            ViewMode::ExtraLargeIcons
+        );
+        assert_eq!(ViewMode::Content.step(false), ViewMode::Content);
+        assert_eq!(ViewMode::LargeIcons.step(true), ViewMode::ExtraLargeIcons);
+    }
+
+    #[test]
+    fn 휠_줄_단위는_노치마다_한_칸이고_조각은_모아서_넘긴다() {
+        let mut wheel = WheelSteps::default();
+        assert_eq!(wheel.feed_lines(3.0), 1);
+        assert_eq!(wheel.feed_lines(-3.0), -1);
+        assert_eq!(wheel.feed_lines(0.4), 0);
+        assert_eq!(wheel.feed_lines(0.4), 0);
+        assert_eq!(wheel.feed_lines(0.4), 1);
+    }
+
+    #[test]
+    fn 휠_픽셀_단위는_한_노치_분량이_쌓여야_넘긴다() {
+        let mut wheel = WheelSteps::default();
+        assert_eq!(wheel.feed_pixels(20.0), 0);
+        assert_eq!(wheel.feed_pixels(20.0), 0);
+        assert_eq!(wheel.feed_pixels(20.0), 1);
+        assert_eq!(wheel.feed_pixels(-70.0), -1);
     }
 
     #[test]

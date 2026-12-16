@@ -109,6 +109,7 @@ pub struct MoaWindow {
     repaint: Repaint,
     started: Instant,
     last_render: Option<Instant>,
+    wheel_steps: view_mode::WheelSteps,
     focus: FocusHandle,
     body: Rc<Cell<Bounds<Pixels>>>,
     drag: Option<SplitterRect>,
@@ -182,6 +183,7 @@ impl MoaWindow {
             repaint,
             started: Instant::now(),
             last_render: None,
+            wheel_steps: view_mode::WheelSteps::default(),
             focus,
             body: Rc::default(),
             drag: None,
@@ -676,6 +678,20 @@ impl MoaWindow {
                 StatusEvent::ToggleTree => panel.toggle_tree(),
                 StatusEvent::PickView(mode) => panel.set_view_mode(mode),
             }
+        }
+        cx.notify();
+    }
+
+    fn on_ctrl_wheel(&mut self, id: PanelId, delta: gpui::ScrollDelta, cx: &mut Context<Self>) {
+        let step = match delta {
+            gpui::ScrollDelta::Lines(lines) => self.wheel_steps.feed_lines(lines.y),
+            gpui::ScrollDelta::Pixels(pixels) => self.wheel_steps.feed_pixels(f32::from(pixels.y)),
+        };
+        if step == 0 {
+            return;
+        }
+        if let Some(panel) = self.app.view_mut().panel_mut(id) {
+            panel.set_view_mode(panel.view_mode().step(step > 0));
         }
         cx.notify();
     }
@@ -1657,6 +1673,7 @@ impl MoaWindow {
                             .flex_col()
                             .min_w_0()
                             .relative()
+                            .child(ctrl_wheel_catcher(id, cx.entity().downgrade()))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.on_list(id, ListEvent::ClearSelection, cx)
                             }))
@@ -1922,6 +1939,28 @@ impl MoaWindow {
             }
         }
     }
+}
+
+fn ctrl_wheel_catcher(id: PanelId, entity: gpui::WeakEntity<MoaWindow>) -> impl IntoElement {
+    gpui::canvas(
+        |_, _, _| {},
+        move |bounds, _, window, _| {
+            let entity = entity.clone();
+            window.on_mouse_event(move |event: &gpui::ScrollEvent, phase, _, cx| {
+                if phase != gpui::DispatchPhase::Capture
+                    || !event.modifiers.control
+                    || !bounds.contains(&event.position)
+                {
+                    return;
+                }
+                cx.stop_propagation();
+                let delta = event.delta;
+                let _ = entity.update(cx, |this, cx| this.on_ctrl_wheel(id, delta, cx));
+            });
+        },
+    )
+    .absolute()
+    .size_full()
 }
 
 impl Render for MoaWindow {
@@ -2685,6 +2724,50 @@ mod tests {
             "큰 아이콘을 골랐는데 버튼 아이콘이 따라 바뀌지 않았다"
         );
         assert!(cx.debug_bounds("view-mode-0-icon-details").is_none());
+    }
+
+    fn wheel(cx: &mut VisualTestContext, lines: f32, control: bool) {
+        let area = cx.debug_bounds("list-area-0").expect("목록 자리가 있다");
+        cx.simulate_event(gpui::ScrollEvent {
+            position: area.center(),
+            delta: gpui::ScrollDelta::Lines(point(0.0, lines)),
+            modifiers: if control {
+                Modifiers::control()
+            } else {
+                Modifiers::none()
+            },
+            touch_phase: gpui::TouchPhase::Moved,
+            source: gpui::ScrollSource::Pointer,
+        });
+        cx.run_until_parked();
+    }
+
+    #[gpui::test]
+    fn ctrl_휠은_보기_모드를_한_칸씩_넘기고_끝에서_멈춘다(
+        cx: &mut TestAppContext,
+    ) {
+        let tree = TempTree::new("ctrl-wheel", &["a.txt", "b.txt"]);
+        let (_, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        wheel(cx, 3.0, true);
+        assert!(
+            cx.debug_bounds("view-mode-0-icon-list").is_some(),
+            "Ctrl+휠 위로 한 칸 뒤 목록 보기가 아니다"
+        );
+        for _ in 0..4 {
+            wheel(cx, -3.0, true);
+        }
+        assert!(
+            cx.debug_bounds("view-mode-0-icon-content").is_some(),
+            "아래로 넘겨 끝(내용)에서 멈추지 않았다"
+        );
+    }
+
+    #[gpui::test]
+    fn ctrl_없는_휠은_보기_모드를_바꾸지_않는다(cx: &mut TestAppContext) {
+        let tree = TempTree::new("plain-wheel", &["a.txt", "b.txt"]);
+        let (_, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        wheel(cx, 3.0, false);
+        assert!(cx.debug_bounds("view-mode-0-icon-details").is_some());
     }
 
     #[gpui::test]
