@@ -25,6 +25,7 @@ pub enum SidebarAction {
     Remove(usize),
     /// `from` 항목을 목록의 `to` 자리로 옮긴다 (`WorkspaceList::reorder`와 같은 계약)
     Reorder(usize, usize),
+    ToggleFold(usize),
 
     // ── 연결 섹션 (FR-28·FR-33, 인벤토리 #1~10) ──
     /// 사이트 행 클릭 — 고르기만 한다

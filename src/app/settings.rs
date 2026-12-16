@@ -379,6 +379,8 @@ pub struct WorkspaceSession {
     pub panels: Vec<PanelSession>,
     /// 사이드바 부제(경로) 산출에 쓰는 활성 패널 인덱스 (D18 — 승격 시 활성 패널 복원까지는 하지 않는다)
     pub active_panel: usize,
+    #[serde(default)]
+    pub collapsed: bool,
 }
 
 /// 창 위치·크기 (일반 상태 기준 사각형) + 최대화 여부
@@ -812,6 +814,7 @@ mod tests {
                         },
                     ],
                     active_panel: 2,
+                    collapsed: false,
                 },
                 WorkspaceSession {
                     name: "자료 정리".into(),
@@ -822,6 +825,7 @@ mod tests {
                         ..Default::default()
                     }],
                     active_panel: 0,
+                    collapsed: false,
                 },
             ],
         }
@@ -834,6 +838,18 @@ mod tests {
         "layout": "Leaf",
         "panels": [{"tabs": ["C:\\"], "active_tab": 0}]
     }"#;
+
+    #[test]
+    fn 워크스페이스_접힘은_왕복하고_없던_옛_파일은_펼침이다() {
+        let mut s = sample();
+        s.workspaces[1].collapsed = true;
+        let json = serde_json::to_string(&s).unwrap();
+        let back = parse_session(&json).unwrap();
+        assert!(!back.workspaces[0].collapsed);
+        assert!(back.workspaces[1].collapsed, "접힘이 저장되지 않았다");
+        let old = parse_session(&v2_text()).expect("v2 승격");
+        assert!(!old.workspaces[0].collapsed);
+    }
 
     #[test]
     fn 직렬화_역직렬화_왕복_동일성() {

@@ -24,6 +24,7 @@ pub struct WorkspaceState {
     /// 분할 트리 리프의 walk 순서와 1:1 (`settings` 스키마 계약)
     pub panels: Vec<PanelTabs>,
     pub active_panel: usize,
+    pub collapsed: bool,
 }
 
 /// 탭 하나가 가리키는 곳 (FR-44).
@@ -133,6 +134,7 @@ pub fn to_session(
                     })
                     .collect(),
                 active_panel: workspace.active_panel,
+                collapsed: workspace.collapsed,
             })
             .collect(),
     }
@@ -200,6 +202,7 @@ pub fn restore(session: &Session) -> Vec<WorkspaceState> {
                 })
                 .collect(),
             active_panel: workspace.active_panel,
+            collapsed: workspace.collapsed,
         })
         .collect()
 }
@@ -456,6 +459,7 @@ mod tests {
                     },
                 ],
                 active_panel: 1,
+                collapsed: false,
             },
             WorkspaceState {
                 name: "자료 정리".into(),
@@ -471,6 +475,7 @@ mod tests {
                     column_order: Vec::new(),
                 }],
                 active_panel: 0,
+                collapsed: false,
             },
         ]
     }
@@ -663,6 +668,7 @@ mod tests {
                     ..Default::default()
                 }],
                 active_panel: 0,
+                collapsed: false,
             }],
             RemoteSnapshot {
                 sites: &sites,

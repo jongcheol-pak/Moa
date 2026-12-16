@@ -8,11 +8,14 @@
 - `ws-name` — 이름 입력란에서 Enter 로 이름을 확정한다(기본값 `워크스페이스 N`).
 - `ws-switch` — 항목을 클릭해 워크스페이스를 바꾼다.
 - `ws-persist` — 목록이 `settings.json` 에 저장된다.
+- `ws-tab-lines` — 항목 이름 아래 탭마다 들여 쓴 경로 줄(모든 패널·모든 탭). 줄을 누르면 그 탭이 활성이 된다.
+- `ws-fold` — 이름 줄 오른쪽 끝 `v`/`>` 아이콘으로 경로 줄을 접고 편다(기본 펼침, `settings.json` 워크스페이스의 `"collapsed"`).
 
 ## How to get to it (user POV)
 
 - 사이드바 `워크스페이스`(`Workspaces`) 제목 줄 오른쪽 `+`.
 - 사이드바 워크스페이스 항목 클릭(전환), `F2`·우클릭(이름 바꾸기).
+- 항목 아래 경로 줄 클릭(그 탭으로) · 이름 줄 오른쪽 끝 아이콘 클릭(접기·펼치기).
 
 ## Driving it with orca computer
 

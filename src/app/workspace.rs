@@ -26,8 +26,15 @@ pub struct Workspace {
     pub id: WorkspaceId,
     /// 1줄 — 사용자가 정하는 이름
     pub name: String,
-    /// 2줄 — 활성 패널의 활성 탭 폴더 경로 (자동 갱신, D6)
-    pub subtitle: String,
+    pub tab_lines: Vec<TabLine>,
+    pub collapsed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TabLine {
+    pub panel: usize,
+    pub tab: usize,
+    pub text: String,
 }
 
 /// 워크스페이스 목록 순수 모델 — UI 비의존 (단위테스트 대상)
@@ -61,7 +68,8 @@ impl WorkspaceList {
             .map(|(i, name)| Workspace {
                 id: WorkspaceId(i as u32),
                 name,
-                subtitle: String::new(),
+                tab_lines: Vec::new(),
+                collapsed: false,
             })
             .collect();
         let next_id = items.len() as u32;
@@ -111,7 +119,8 @@ impl WorkspaceList {
         self.items.push(Workspace {
             id,
             name: self.auto_name(),
-            subtitle: String::new(),
+            tab_lines: Vec::new(),
+            collapsed: false,
         });
         self.active = self.items.len() - 1;
         self.active
@@ -130,10 +139,25 @@ impl WorkspaceList {
         true
     }
 
-    /// 부제(경로) 갱신 — 표시 길이를 넘는 경로는 말줄임해 보관한다
-    pub fn set_subtitle(&mut self, index: usize, path: &Path) {
+    pub fn set_tab_lines(&mut self, index: usize, lines: Vec<TabLine>) -> bool {
+        match self.items.get_mut(index) {
+            Some(item) if item.tab_lines != lines => {
+                item.tab_lines = lines;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    pub fn toggle_collapsed(&mut self, index: usize) {
         if let Some(item) = self.items.get_mut(index) {
-            item.subtitle = elide_path(path, SUBTITLE_MAX_CHARS);
+            item.collapsed = !item.collapsed;
+        }
+    }
+
+    pub fn set_collapsed(&mut self, index: usize, collapsed: bool) {
+        if let Some(item) = self.items.get_mut(index) {
+            item.collapsed = collapsed;
         }
     }
 
@@ -191,9 +215,7 @@ impl Default for WorkspaceList {
     }
 }
 
-/// 부제로 보관하는 경로의 최대 문자 수 — 사이드바 폭(최대 480px)에서도 넘치는 길이라
-/// 그리기 전에 잘라 GDI 말줄임(DT_END_ELLIPSIS)이 다룰 양을 제한한다
-const SUBTITLE_MAX_CHARS: usize = 120;
+pub const TAB_LINE_MAX_CHARS: usize = 120;
 
 /// 이름 정규화 — 개행·탭을 공백으로 바꾸고 앞뒤 공백 제거 후 상한 문자 수로 컷.
 /// 개행을 없애는 이유: 사이드바는 한 줄로 그리고 세션 파일에도 그대로 저장된다
@@ -349,13 +371,38 @@ mod tests {
     }
 
     #[test]
-    fn 부제는_경로에서_갱신된다() {
+    fn 탭_줄은_통째로_바뀌고_바뀌었을_때만_참이다() {
         let mut list = WorkspaceList::new();
-        list.set_subtitle(0, Path::new("D:\\작업\\프로젝트"));
-        assert_eq!(list.active().subtitle, "D:\\작업\\프로젝트");
+        let lines = vec![
+            TabLine {
+                panel: 0,
+                tab: 0,
+                text: "C:\\a".into(),
+            },
+            TabLine {
+                panel: 1,
+                tab: 0,
+                text: "사이트:/b".into(),
+            },
+        ];
+        assert!(list.set_tab_lines(0, lines.clone()));
+        assert_eq!(list.active().tab_lines, lines);
+        assert!(!list.set_tab_lines(0, lines.clone()), "같은 값이면 거짓");
+        assert!(!list.set_tab_lines(9, Vec::new()), "범위 밖은 무시");
+    }
 
-        list.set_subtitle(9, Path::new("C:\\")); // 범위 밖은 무시
-        assert_eq!(list.active().subtitle, "D:\\작업\\프로젝트");
+    #[test]
+    fn 경로_목록은_기본으로_펼쳐져_있고_토글로_접고_편다() {
+        let mut list = WorkspaceList::new();
+        assert!(!list.active().collapsed);
+        list.toggle_collapsed(0);
+        assert!(list.active().collapsed);
+        list.toggle_collapsed(0);
+        assert!(!list.active().collapsed);
+        list.set_collapsed(0, true);
+        list.add();
+        assert!(list.items()[0].collapsed);
+        assert!(!list.items()[1].collapsed, "새 워크스페이스는 펼침");
     }
 
     #[test]

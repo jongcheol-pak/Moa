@@ -428,7 +428,7 @@ impl WorkspaceView {
     }
 
     /// 세션 저장용 스냅숏 — 분할 구조와 패널별 탭을 리프 walk 순서로 담는다
-    fn to_state(&self, name: String) -> WorkspaceState {
+    fn to_state(&self, name: String, collapsed: bool) -> WorkspaceState {
         let ids = self.layout.panel_ids();
         let panels = ids
             .iter()
@@ -447,7 +447,25 @@ impl WorkspaceView {
             shape: self.layout.shape(),
             panels,
             active_panel: ids.iter().position(|id| *id == self.active).unwrap_or(0),
+            collapsed,
         }
+    }
+
+    fn panel_tab_specs(&self) -> Vec<Vec<TabSpec>> {
+        self.layout
+            .panel_ids()
+            .iter()
+            .map(|id| {
+                self.panels
+                    .get(id)
+                    .map(PanelState::tab_specs)
+                    .unwrap_or_default()
+            })
+            .collect()
+    }
+
+    fn panel_at(&self, walk_index: usize) -> Option<PanelId> {
+        self.layout.panel_ids().get(walk_index).copied()
     }
 
     /// 사이드바 부제에 쓸 현재 폴더 — 활성 패널의 활성 탭 경로
@@ -1116,7 +1134,7 @@ impl ExplorerApp {
                 repaint.request_after(std::time::Duration::from_millis(50));
             }
         }
-        self.sync_subtitle();
+        self.sync_tab_lines();
         self.pump_auto_refresh(repaint, now);
         self.pump_rescan(now);
         self.pump_autosave(repaint, now);
@@ -1624,6 +1642,7 @@ impl ExplorerApp {
             SidebarAction::Reorder(from, to) => {
                 self.workspaces.reorder(from, to);
             }
+            SidebarAction::ToggleFold(index) => self.workspaces.toggle_collapsed(index),
             SidebarAction::SelectSite(site) => self.selected_site = Some(site),
             SidebarAction::ConnectSite(site) => {
                 self.selected_site = Some(site);
@@ -1839,14 +1858,26 @@ impl ExplorerApp {
             .map(|item| item.id)
             .zip(states)
             .collect();
-        for index in 0..self.workspaces.len() {
-            if let Some(dir) = self.restored_active_dir(index) {
-                self.workspaces.set_subtitle(index, &dir);
-            }
-        }
         // 사이트·큐·도크를 되살린다 (FR-44) — **연결은 열지 않고 전송도 시작하지 않는다**.
         // 원격 탭은 `연결 없음`으로 서 있고, 큐는 대기·실패인 채로 기다린다
         self.sites = session.sites.clone();
+        for index in 0..self.workspaces.len() {
+            let Some(id) = self.workspaces.items().get(index).map(|item| item.id) else {
+                continue;
+            };
+            let Some(state) = self.restored.get(&id) else {
+                continue;
+            };
+            let collapsed = state.collapsed;
+            let specs: Vec<Vec<TabSpec>> = state
+                .panels
+                .iter()
+                .map(|panel| panel.tabs.clone())
+                .collect();
+            let lines = tab_lines(&specs, |site| self.site_name(site).map(str::to_owned));
+            self.workspaces.set_tab_lines(index, lines);
+            self.workspaces.set_collapsed(index, collapsed);
+        }
         // 즐겨찾기는 문자열로 담겨 있다(D9) — 여기서 경로로 되돌린다.
         // **기본 항목을 다시 싣는다** — `from_paths`로 통째로 갈아치우면 설정 파일이 있는
         // 모든 사용자(=정상 경로)에게서 바탕 화면·다운로드가 사라진다
@@ -1863,15 +1894,6 @@ impl ExplorerApp {
         self.window = session.window.clone();
     }
 
-    /// 아직 열지 않은 워크스페이스의 활성 폴더 — 사이드바 부제를 복원 직후에도 채우기 위함
-    fn restored_active_dir(&self, index: usize) -> Option<PathBuf> {
-        let id = self.workspaces.items().get(index)?.id;
-        let state = self.restored.get(&id)?;
-        let panel = state.panels.get(state.active_panel)?;
-        // 원격 탭이 활성이면 부제로 쓸 로컬 경로가 없다 — 그때는 부제를 비운다
-        panel.tabs.get(panel.active_tab)?.local_path().cloned()
-    }
-
     /// 지금 상태를 세션으로 모은다 (종료 시 저장)
     pub(crate) fn collect_session(&self) -> Session {
         let workspaces: Vec<WorkspaceState> = self
@@ -1879,12 +1901,13 @@ impl ExplorerApp {
             .items()
             .iter()
             .map(|item| match self.views.get(&item.id) {
-                Some(view) => view.to_state(item.name.clone()),
+                Some(view) => view.to_state(item.name.clone(), item.collapsed),
                 // 한 번도 열지 않은 워크스페이스는 불러온 상태를 그대로 다시 내보낸다.
                 // 이름만 최신값으로 — 열지 않고도 이름은 바꿀 수 있다
                 None => match self.restored.get(&item.id) {
                     Some(state) => WorkspaceState {
                         name: item.name.clone(),
+                        collapsed: item.collapsed,
                         ..state.clone()
                     },
                     None => WorkspaceState {
@@ -1896,6 +1919,7 @@ impl ExplorerApp {
                             ..Default::default()
                         }],
                         active_panel: 0,
+                        collapsed: item.collapsed,
                     },
                 },
             })
@@ -2246,13 +2270,29 @@ impl ExplorerApp {
     }
 
     /// 활성 워크스페이스의 부제를 현재 폴더로 맞춘다 (FR-15 2줄 카드)
-    fn sync_subtitle(&mut self) {
+    fn sync_tab_lines(&mut self) {
         let index = self.workspaces.active_index();
         let id = self.workspaces.active().id;
-        let Some(dir) = self.views.get(&id).and_then(|v| v.active_dir()) else {
+        let Some(specs) = self.views.get(&id).map(WorkspaceView::panel_tab_specs) else {
             return;
         };
-        self.workspaces.set_subtitle(index, &dir);
+        let lines = tab_lines(&specs, |site| self.site_name(site).map(str::to_owned));
+        self.workspaces.set_tab_lines(index, lines);
+    }
+
+    /// 사이드바 경로 줄을 눌렀다 — 그 워크스페이스로 가서 그 탭을 활성으로 한다
+    pub fn focus_workspace_tab(
+        &mut self,
+        workspace: usize,
+        panel: usize,
+        tab: usize,
+        repaint: &crate::ui::repaint::Repaint,
+    ) {
+        self.workspaces.set_active(workspace);
+        let view = self.ensure_active_view();
+        if let Some(id) = view.panel_at(panel) {
+            view.focus_tab(id, tab, repaint);
+        }
     }
 
     /// 명령이 향하는 패널 — 대상이 지정되면 그 패널, 아니면 활성 패널
@@ -2877,6 +2917,33 @@ fn should_rescan(check: Rescan) -> bool {
     !check.running && check.now - check.last >= check.period
 }
 
+fn tab_lines(
+    panels: &[Vec<TabSpec>],
+    site_name: impl Fn(SiteId) -> Option<String>,
+) -> Vec<crate::app::workspace::TabLine> {
+    use crate::app::workspace::{TAB_LINE_MAX_CHARS, TabLine, elide_path};
+    panels
+        .iter()
+        .enumerate()
+        .flat_map(|(panel, tabs)| {
+            tabs.iter()
+                .enumerate()
+                .map(move |(tab, spec)| (panel, tab, spec))
+        })
+        .map(|(panel, tab, spec)| TabLine {
+            panel,
+            tab,
+            text: match spec {
+                TabSpec::Local(path) => elide_path(path, TAB_LINE_MAX_CHARS),
+                TabSpec::Remote { site, path } => {
+                    let name = site_name(*site).unwrap_or_default();
+                    format!("{name}:{path}")
+                }
+            },
+        })
+        .collect()
+}
+
 /// 두 사각형이 겹치는 넓이 — 닫힌 자리를 누가 이어받았는지 고르는 데 쓴다
 fn overlap_area(a: LayoutRect, b: LayoutRect) -> i64 {
     let w = (a.x + a.w).min(b.x + b.w) - a.x.max(b.x);
@@ -3230,6 +3297,31 @@ mod tests {
     }
 
     #[test]
+    fn 탭_줄은_패널_순서와_탭_순서로_모든_탭을_담는다() {
+        let site = SiteId(7);
+        let panels = vec![
+            vec![
+                TabSpec::Local(PathBuf::from(r"C:\a")),
+                TabSpec::Local(PathBuf::from(r"C:\a")),
+            ],
+            vec![TabSpec::Remote {
+                site,
+                path: RemotePath::new("/www"),
+            }],
+        ];
+        let lines = tab_lines(&panels, |id| (id == site).then(|| "서버".to_owned()));
+        let got: Vec<(usize, usize, &str)> = lines
+            .iter()
+            .map(|line| (line.panel, line.tab, line.text.as_str()))
+            .collect();
+        assert_eq!(
+            got,
+            vec![(0, 0, r"C:\a"), (0, 1, r"C:\a"), (1, 0, "서버:/www")],
+            "같은 경로도 탭마다 한 줄이고 원격은 사이트 이름을 붙인다"
+        );
+    }
+
+    #[test]
     fn focus_tab_은_그_패널을_활성으로_하고_탭을_바꾼다() {
         let repaint = crate::ui::repaint::Repaint::noop();
         let area = rect(0, 0, 1200, 800);
@@ -3420,7 +3512,7 @@ mod tests {
         view.panels
             .insert(added, PanelState::new(PathBuf::from(r"D:\")));
 
-        let state = view.to_state("워크스페이스 1".into());
+        let state = view.to_state("워크스페이스 1".into(), false);
         assert_eq!(
             state.panels[0].tabs,
             vec![TabSpec::Local(PathBuf::from(r"D:\"))],

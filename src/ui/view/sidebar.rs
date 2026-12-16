@@ -14,11 +14,13 @@ use std::rc::Rc;
 pub type OnSidebar = Rc<dyn Fn(SidebarAction, &mut Window, &mut App)>;
 pub type OnRename = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 pub type OnReorder = Rc<dyn Fn(ReorderEvent, &mut Window, &mut App)>;
+pub type OnFocusTab = Rc<dyn Fn(usize, usize, usize, &mut Window, &mut App)>;
 
 pub struct SidebarHandlers {
     pub on_action: OnSidebar,
     pub on_rename: OnRename,
     pub on_reorder: OnReorder,
+    pub on_focus_tab: OnFocusTab,
 }
 
 #[derive(Clone)]
@@ -35,7 +37,6 @@ pub enum ReorderEvent {
 
 const HEADER_HEIGHT: f32 = 32.0;
 const ITEM_HEIGHT: f32 = 44.0;
-const SUBTITLE_CHARS: usize = 34;
 
 fn selector(index: usize) -> String {
     format!("workspace-{index}")
@@ -55,6 +56,7 @@ pub fn sidebar(
         on_action,
         on_rename,
         on_reorder,
+        on_focus_tab,
     } = handlers;
     let count = list.items().len();
     let theme = cx.theme();
@@ -97,15 +99,58 @@ pub fn sidebar(
             from: index,
             label: item.name.clone().into(),
         };
-        let subtitle: SharedString =
-            crate::app::workspace::elide_path(std::path::Path::new(&item.subtitle), SUBTITLE_CHARS)
-                .into();
+        let fold = on_action.clone();
+        let collapsed = item.collapsed;
+        let lines = (!collapsed).then(|| {
+            item.tab_lines
+                .iter()
+                .enumerate()
+                .map(|(n, line)| {
+                    let focus = on_focus_tab.clone();
+                    let (panel, tab) = (line.panel, line.tab);
+                    let text: SharedString = line.text.clone().into();
+                    div()
+                        .id(ElementId::Name(format!("workspace-{index}-tab-{n}").into()))
+                        .debug_selector(move || format!("workspace-{index}-tab-{n}"))
+                        .ml_3()
+                        .text_xs()
+                        .truncate()
+                        .text_color(theme.muted_foreground)
+                        .hover(|line| line.text_color(theme.foreground))
+                        .on_click(move |_, window, cx| {
+                            cx.stop_propagation();
+                            focus(index, panel, tab, window, cx);
+                        })
+                        .child(text)
+                })
+                .collect::<Vec<_>>()
+        });
+        let fold_button = div()
+            .debug_selector(move || format!("workspace-{index}-fold"))
+            .when(collapsed, |slot| {
+                slot.child(div().debug_selector(move || format!("workspace-{index}-folded")))
+            })
+            .child(
+                Button::new(ElementId::Name(format!("workspace-{index}-fold").into()))
+                    .ghost()
+                    .xsmall()
+                    .icon(if collapsed {
+                        IconName::ChevronRight
+                    } else {
+                        IconName::ChevronDown
+                    })
+                    .on_click(move |_, window, cx| {
+                        cx.stop_propagation();
+                        fold(SidebarAction::ToggleFold(index), window, cx);
+                    }),
+            );
         div()
             .id(ElementId::Name(selector(index).into()))
             .debug_selector(move || selector(index))
             .mx_2()
             .px_2()
-            .h(px(ITEM_HEIGHT))
+            .py_1()
+            .min_h(px(ITEM_HEIGHT))
             .flex()
             .flex_col()
             .justify_center()
@@ -152,17 +197,28 @@ pub fn sidebar(
                     select(SidebarAction::Select(index), window, cx);
                 }
             })
-            .map(|row| match editing_this {
-                Some(input) => row.child(Input::new(&input).xsmall()),
-                None => row.child(div().text_sm().truncate().child(item.name.clone())),
-            })
             .child(
                 div()
-                    .text_xs()
-                    .truncate()
-                    .text_color(theme.muted_foreground)
-                    .child(subtitle),
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .map(|head| match editing_this {
+                        Some(input) => {
+                            head.child(div().flex_1().child(Input::new(&input).xsmall()))
+                        }
+                        None => head.child(
+                            div()
+                                .debug_selector(move || format!("workspace-{index}-name"))
+                                .flex_1()
+                                .min_w_0()
+                                .text_sm()
+                                .truncate()
+                                .child(item.name.clone()),
+                        ),
+                    })
+                    .child(fold_button),
             )
+            .children(lines.into_iter().flatten())
             .context_menu(move |menu, _, _| {
                 let (rename, remove) = (menu_rename.clone(), menu_remove.clone());
                 menu.item(menu_item(

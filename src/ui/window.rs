@@ -2025,6 +2025,19 @@ impl Render for MoaWindow {
                     let _ = entity.update(cx, |this, cx| this.on_workspace_reorder(event, cx));
                 })
             };
+            let on_focus_tab: crate::ui::view::sidebar::OnFocusTab = {
+                let entity = entity.clone();
+                Rc::new(move |workspace, panel, tab, window, cx| {
+                    let _ = entity.update(cx, |this, cx| {
+                        this.commit_rename(cx);
+                        window.focus(&this.focus, cx);
+                        let repaint = this.repaint.clone();
+                        this.app
+                            .focus_workspace_tab(workspace, panel, tab, &repaint);
+                        cx.notify();
+                    });
+                })
+            };
             crate::ui::view::sidebar::sidebar(
                 self.app.workspace_list(),
                 self.app.sidebar_width(),
@@ -2036,6 +2049,7 @@ impl Render for MoaWindow {
                     on_action: on_action.clone(),
                     on_rename,
                     on_reorder,
+                    on_focus_tab,
                 },
                 self.connections(on_action, cx),
                 cx,
@@ -5549,6 +5563,97 @@ mod tests {
             "첫 탭의 폴더로 복사되지 않았다"
         );
         assert!(!other.0.join("사.txt").exists(), "활성 탭 폴더로 갔다");
+    }
+
+    fn open_second_tab(
+        view: &Entity<MoaWindow>,
+        cx: &mut VisualTestContext,
+        dir: &std::path::Path,
+    ) {
+        let repaint = view.read_with(cx, |this, _| this.repaint.clone());
+        view.update(cx, |this, cx| {
+            let workspace = this.app.view_mut();
+            let active = workspace.active();
+            if let Some(panel) = workspace.panel_mut(active) {
+                panel.open_local_tab(dir.to_path_buf(), &repaint);
+            }
+            cx.notify();
+        });
+        cx.run_until_parked();
+    }
+
+    fn active_tab(view: &Entity<MoaWindow>, cx: &mut VisualTestContext) -> usize {
+        view.update(cx, |this, _| {
+            let workspace = this.app.view_mut();
+            let active = workspace.active();
+            workspace
+                .panel(active)
+                .map(|panel| panel.active_tab())
+                .unwrap_or(usize::MAX)
+        })
+    }
+
+    #[gpui::test]
+    fn 워크스페이스_항목_아래에_탭마다_들여_쓴_경로_줄이_선다(
+        cx: &mut TestAppContext,
+    ) {
+        let first = TempTree::new("ws-lines-a", &[]);
+        let second = TempTree::new("ws-lines-b", &[]);
+        let (view, cx) = open_at(cx, &first.0, ViewMode::Details);
+        open_second_tab(&view, cx, &second.0);
+        let name = cx
+            .debug_bounds("workspace-0-name")
+            .expect("워크스페이스 이름");
+        let line0 = cx.debug_bounds("workspace-0-tab-0").expect("첫 탭 경로 줄");
+        let line1 = cx
+            .debug_bounds("workspace-0-tab-1")
+            .expect("둘째 탭 경로 줄");
+        assert!(line1.top() > line0.top());
+        assert!(
+            line0.left() >= name.left() + px(8.0),
+            "경로 줄이 이름보다 들여 써지지 않았다: 줄 {:?} 이름 {:?}",
+            line0.left(),
+            name.left()
+        );
+        assert!(
+            cx.debug_bounds("workspace-0-folded").is_none(),
+            "기본은 펼침"
+        );
+    }
+
+    #[gpui::test]
+    fn 접기_버튼은_경로_줄을_숨기고_다시_누르면_보인다(
+        cx: &mut TestAppContext,
+    ) {
+        let first = TempTree::new("ws-fold", &[]);
+        let (_, cx) = open_at(cx, &first.0, ViewMode::Details);
+        assert!(cx.debug_bounds("workspace-0-tab-0").is_some());
+        click(cx, "workspace-0-fold");
+        assert!(
+            cx.debug_bounds("workspace-0-tab-0").is_none(),
+            "접었는데 경로 줄이 보인다"
+        );
+        assert!(cx.debug_bounds("workspace-0-folded").is_some());
+        click(cx, "workspace-0-fold");
+        assert!(
+            cx.debug_bounds("workspace-0-tab-0").is_some(),
+            "다시 펼치지 않았다"
+        );
+    }
+
+    #[gpui::test]
+    fn 경로_줄을_누르면_그_탭이_활성이_된다(cx: &mut TestAppContext) {
+        let first = TempTree::new("ws-focus-a", &[]);
+        let second = TempTree::new("ws-focus-b", &[]);
+        let (view, cx) = open_at(cx, &first.0, ViewMode::Details);
+        open_second_tab(&view, cx, &second.0);
+        assert_eq!(active_tab(&view, cx), 1);
+        click(cx, "workspace-0-tab-0");
+        assert_eq!(
+            active_tab(&view, cx),
+            0,
+            "경로 줄을 눌렀는데 그 탭으로 가지 않았다"
+        );
     }
 
     fn list_names(view: &Entity<MoaWindow>, cx: &mut VisualTestContext) -> Vec<String> {
