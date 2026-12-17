@@ -3412,3 +3412,39 @@ fn 원격_탭을_여는_사이_도착한_로컬_열거는_버린다() {
         Some("/var/www")
     );
 }
+
+#[test]
+fn 로딩_중이어도_워커_소식이_없는_프레임은_다시_그리기를_청하지_않는다() {
+    let mut icons = IconCache::new();
+    let mut cache = crate::panel::dir_cache::DirCache::new();
+    let mut panel = PanelState::new(std::path::PathBuf::from(r"C:\Windows"));
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    panel.poll(&Repaint::noop(), &mut icons, &mut cache);
+    while panel.load.is_loading() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        panel.poll(&Repaint::noop(), &mut icons, &mut cache);
+    }
+    panel.list.set_filter("zzqq-이런-이름은-없다");
+    panel.start_search(&Repaint::noop());
+    assert!(panel.search.is_running(), "검색이 시작되지 않았다");
+
+    let requests = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counter = std::sync::Arc::clone(&requests);
+    let repaint = Repaint::new(move |delay| {
+        if delay.is_none() {
+            counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+    });
+    for _ in 0..5 {
+        panel.poll(&repaint, &mut icons, &mut cache);
+    }
+    let still_running = panel.search.is_running();
+    panel.search.cancel();
+
+    assert!(still_running, "검색이 너무 빨리 끝나 이 시험이 재지 못했다");
+    assert_eq!(
+        requests.load(std::sync::atomic::Ordering::SeqCst),
+        0,
+        "소식 없는 프레임마다 다시 그리기를 청했다"
+    );
+}

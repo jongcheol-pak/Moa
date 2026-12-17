@@ -611,9 +611,6 @@ impl PanelState {
             repaint.request_after(delay);
         }
         self.thumb_images.sync(&self.thumbs);
-        if self.load.is_loading() || self.search.is_running() || self.zip_load.is_loading() {
-            repaint.request();
-        }
     }
 
     /// zip 안 자리를 읽기 시작한다 (FR-78) — 진행 중인 로컬 열거·검색은 버린다(그 답이 오면
