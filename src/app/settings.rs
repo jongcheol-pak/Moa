@@ -624,11 +624,66 @@ pub fn write_session_file(json: &str) -> std::io::Result<()> {
     }
 }
 
-/// 시작 시 로드 — 없음/손상/버전 불일치/무결성 위반은 전부 None (기본 레이아웃 폴백)
-pub fn load_session() -> Option<Session> {
-    let path = settings_path()?;
-    let text = std::fs::read_to_string(path).ok()?;
-    parse_session(&text)
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Salvaged {
+    pub sites: SiteSession,
+    pub settings: AppSettings,
+    pub favorites: Vec<String>,
+    pub recent: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum SessionLoad {
+    Missing,
+    Loaded(Box<Session>),
+    Corrupt(Salvaged),
+}
+
+pub fn load_session() -> SessionLoad {
+    match settings_path() {
+        Some(path) => load_session_at(&path),
+        None => SessionLoad::Missing,
+    }
+}
+
+pub fn load_session_at(path: &std::path::Path) -> SessionLoad {
+    let Ok(bytes) = std::fs::read(path) else {
+        return SessionLoad::Missing;
+    };
+    let text = String::from_utf8_lossy(&bytes);
+    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+    if let Some(session) = parse_session(text) {
+        return SessionLoad::Loaded(Box::new(session));
+    }
+    let mut kept = path.as_os_str().to_owned();
+    kept.push(".corrupt");
+    if std::fs::rename(path, &kept).is_err() {
+        let _ = std::fs::copy(path, &kept);
+    }
+    SessionLoad::Corrupt(salvage(text))
+}
+
+fn salvage(text: &str) -> Salvaged {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
+        return Salvaged::default();
+    };
+    let take = |key: &str| value.get(key).cloned().unwrap_or_default();
+    let mut sites = SiteSession::default();
+    if let serde_json::Value::Array(records) =
+        take("sites").get("sites").cloned().unwrap_or_default()
+    {
+        for record in records {
+            if let Ok(record) = serde_json::from_value(record) {
+                sites.insert(record);
+            }
+        }
+    }
+    Salvaged {
+        sites,
+        settings: serde_json::from_value(take("settings")).unwrap_or_default(),
+        favorites: serde_json::from_value(take("favorites")).unwrap_or_default(),
+        recent: serde_json::from_value(take("recent")).unwrap_or_default(),
+    }
 }
 
 /// 파싱 + 무결성 검증 (파일 I/O와 분리 — 단위테스트 대상).
@@ -1271,5 +1326,103 @@ mod tests {
             back.workspaces, session.workspaces,
             "워크스페이스까지 잃었다"
         );
+    }
+
+    fn 손상_시험_파일(이름: &str, 내용: &[u8]) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("moa-corrupt-{}-{이름}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("시험 폴더");
+        let path = dir.join(FILE_NAME);
+        std::fs::write(&path, 내용).expect("시험 파일");
+        path
+    }
+
+    fn 보존본(path: &std::path::Path) -> std::path::PathBuf {
+        path.with_file_name("settings.json.corrupt")
+    }
+
+    fn 사이트_둘_영어_즐겨찾기() -> Session {
+        let mut s = sample();
+        s.sites.add("하나");
+        s.sites.add("둘");
+        s.settings.language = LanguageSetting::English;
+        s.favorites = vec![r"D:\작업".to_owned()];
+        s.recent = vec![r"D:\최근".to_owned()];
+        s
+    }
+
+    fn 살린_것(load: SessionLoad) -> Salvaged {
+        match load {
+            SessionLoad::Corrupt(salvaged) => salvaged,
+            other => panic!("손상으로 판정하지 않았다: {other:?}"),
+        }
+    }
+
+    fn 원본과_같게_살렸다(salvaged: &Salvaged, 원본: &Session, 사이트_수: usize) {
+        assert_eq!(salvaged.sites.sites().len(), 사이트_수, "사이트를 잃었다");
+        assert_eq!(salvaged.settings.language, 원본.settings.language);
+        assert_eq!(salvaged.favorites, 원본.favorites);
+        assert_eq!(salvaged.recent, 원본.recent);
+    }
+
+    #[test]
+    fn 손상된_레이아웃에서도_사이트와_설정이_남고_원본이_보존된다() {
+        let mut s = 사이트_둘_영어_즐겨찾기();
+        s.active_workspace = 99;
+        let bytes = serde_json::to_vec_pretty(&s).expect("직렬화");
+        let path = 손상_시험_파일("layout", &bytes);
+        let salvaged = 살린_것(load_session_at(&path));
+        원본과_같게_살렸다(&salvaged, &s, 2);
+        assert_eq!(std::fs::read(보존본(&path)).ok(), Some(bytes));
+        assert!(!path.exists(), "원본이 그 자리에 남아 자동 저장이 덮는다");
+    }
+
+    #[test]
+    fn 손상_사이트_레코드_하나가_깨져도_나머지는_남는다() {
+        let s = 사이트_둘_영어_즐겨찾기();
+        let mut value = serde_json::to_value(&s).expect("직렬화");
+        value["sites"]["sites"][1] = serde_json::Value::String("깨짐".to_owned());
+        let bytes = serde_json::to_vec_pretty(&value).expect("직렬화");
+        let path = 손상_시험_파일("site", &bytes);
+        let salvaged = 살린_것(load_session_at(&path));
+        원본과_같게_살렸다(&salvaged, &s, 1);
+        assert_eq!(std::fs::read(보존본(&path)).ok(), Some(bytes));
+    }
+
+    #[test]
+    fn 손상_미래_버전도_사이트를_살린다() {
+        let mut s = 사이트_둘_영어_즐겨찾기();
+        s.version = SESSION_VERSION + 1;
+        let bytes = serde_json::to_vec_pretty(&s).expect("직렬화");
+        let path = 손상_시험_파일("future", &bytes);
+        let salvaged = 살린_것(load_session_at(&path));
+        원본과_같게_살렸다(&salvaged, &s, 2);
+        assert!(보존본(&path).exists());
+    }
+
+    #[test]
+    fn 손상_아님_bom_이_붙은_세션도_그대로_읽힌다() {
+        let s = 사이트_둘_영어_즐겨찾기();
+        let mut bytes = vec![0xEF, 0xBB, 0xBF];
+        bytes.extend(serde_json::to_vec_pretty(&s).expect("직렬화"));
+        let path = 손상_시험_파일("bom", &bytes);
+        assert_eq!(load_session_at(&path), SessionLoad::Loaded(Box::new(s)));
+        assert!(!보존본(&path).exists());
+    }
+
+    #[test]
+    fn 손상_아님_정상_세션은_옮기지_않는다() {
+        let s = 사이트_둘_영어_즐겨찾기();
+        let path = 손상_시험_파일("ok", &serde_json::to_vec_pretty(&s).expect("직렬화"));
+        assert_eq!(load_session_at(&path), SessionLoad::Loaded(Box::new(s)));
+        assert!(path.exists() && !보존본(&path).exists());
+    }
+
+    #[test]
+    fn 손상_아님_파일이_없으면_없음이다() {
+        let path = 손상_시험_파일("none", b"");
+        std::fs::remove_file(&path).expect("지우기");
+        assert_eq!(load_session_at(&path), SessionLoad::Missing);
+        assert!(!보존본(&path).exists());
     }
 }

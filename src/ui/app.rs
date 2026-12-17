@@ -1858,9 +1858,12 @@ impl ExplorerApp {
             .map(|item| item.id)
             .zip(states)
             .collect();
-        // 사이트·큐·도크를 되살린다 (FR-44) — **연결은 열지 않고 전송도 시작하지 않는다**.
-        // 원격 탭은 `연결 없음`으로 서 있고, 큐는 대기·실패인 채로 기다린다
-        self.sites = session.sites.clone();
+        self.adopt_salvaged(crate::app::settings::Salvaged {
+            sites: session.sites.clone(),
+            settings: session.settings.clone(),
+            favorites: session.favorites.clone(),
+            recent: session.recent.clone(),
+        });
         for index in 0..self.workspaces.len() {
             let Some(id) = self.workspaces.items().get(index).map(|item| item.id) else {
                 continue;
@@ -1878,20 +1881,21 @@ impl ExplorerApp {
             self.workspaces.set_tab_lines(index, lines);
             self.workspaces.set_collapsed(index, collapsed);
         }
-        // 즐겨찾기는 문자열로 담겨 있다(D9) — 여기서 경로로 되돌린다.
-        // **기본 항목을 다시 싣는다** — `from_paths`로 통째로 갈아치우면 설정 파일이 있는
-        // 모든 사용자(=정상 경로)에게서 바탕 화면·다운로드가 사라진다
-        self.favorites = FavoriteStore::with_defaults(
-            crate::fs::known_folders::default_favorites(&mut self.icons),
-            session.favorites.iter().map(PathBuf::from),
-        );
-        self.recent = RecentPaths::from_saved(&session.recent);
         self.queue = session::restore_queue(&session);
         self.dock = DockState::from_session(&session.dock);
-        self.settings = session.settings.clone();
         self.sidebar_width = session.sidebar.width as f32;
         self.sidebar_collapsed = session.sidebar.collapsed;
         self.window = session.window.clone();
+    }
+
+    pub fn adopt_salvaged(&mut self, salvaged: crate::app::settings::Salvaged) {
+        self.sites = salvaged.sites;
+        self.favorites = FavoriteStore::with_defaults(
+            crate::fs::known_folders::default_favorites(&mut self.icons),
+            salvaged.favorites.iter().map(PathBuf::from),
+        );
+        self.recent = RecentPaths::from_saved(&salvaged.recent);
+        self.settings = salvaged.settings;
     }
 
     /// 지금 상태를 세션으로 모은다 (종료 시 저장)

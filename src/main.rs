@@ -3,7 +3,7 @@
 use gpui::{AppContext, WindowOptions};
 use gpui_component::{Root, TitleBar};
 use moa::app;
-use moa::app::settings::load_session;
+use moa::app::settings::{SessionLoad, load_session};
 use moa::ui::app::{ExplorerApp, init_com, uninit_com};
 use moa::ui::window::{MoaWindow, start_bounds, wake_channel};
 
@@ -37,21 +37,23 @@ fn main() {
     // 제목 표시줄은 앱이 직접 그리므로(FR-22) 이 정책의 대상이 아니지만,
     // 우클릭 셸 컨텍스트 메뉴(FR-8)는 여전히 이 정책으로 다크가 된다
     app::theme::enable_dark_mode();
-    // 창을 만들기 전에 세션을 읽는다 — 지난번 크기·위치로 떠야 한다 (FR-11).
-    let session = load_session();
-    // 저장된 언어를 **창을 만들기 전에** 적용한다 (FR-53) — 첫 프레임이 그려질 때
-    // 이미 정해져 있어야 화면이 한국어로 한 번 그려졌다가 영어로 바뀌는 것이 보이지 않는다.
-    // `moa::i18n`을 부르기만 한다 — `mod i18n;`을 여기 두면 같은 파일이 두 모듈로
-    // 컴파일돼 전역 현재 언어가 둘이 된다
+    let (session, salvaged) = match load_session() {
+        SessionLoad::Loaded(session) => (Some(*session), None),
+        SessionLoad::Corrupt(salvaged) => (None, Some(salvaged)),
+        SessionLoad::Missing => (None, None),
+    };
     moa::i18n::set_language(
         session
             .as_ref()
             .map(|session| session.settings.language)
+            .or(salvaged.as_ref().map(|salvaged| salvaged.settings.language))
             .unwrap_or_default(),
     );
     let (repaint, wake) = wake_channel();
-    #[cfg_attr(not(debug_assertions), allow(unused_mut))]
     let mut explorer = ExplorerApp::new(com, session, start_hidden, &repaint);
+    if let Some(salvaged) = salvaged {
+        explorer.adopt_salvaged(salvaged);
+    }
     #[cfg(debug_assertions)]
     if moa::ui::app::fake_remote_requested(std::env::args()) {
         explorer.use_fake_remote();
