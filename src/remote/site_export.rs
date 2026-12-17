@@ -997,7 +997,7 @@ mod tests {
         assert!(source.set_password(id, "비밀!1234"));
         let document = build(&source).expect("내보내기").document;
 
-        let dir = std::env::temp_dir().join("moa-site-export-test");
+        let dir = std::env::temp_dir().join(format!("moa-site-export-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("임시 폴더");
         let path = dir.join("사이트.moasites");
         write_file(&path, &document).expect("쓰기");

@@ -482,7 +482,10 @@ mod tests {
         tag: &str,
     ) -> std::path::PathBuf {
         let path = std::env::temp_dir()
-            .join("moa-site-manager-window-test")
+            .join(format!(
+                "moa-site-manager-window-test-{}",
+                std::process::id()
+            ))
             .join(format!("{tag}.moasites"));
         let _ = std::fs::create_dir_all(path.parent().expect("부모 폴더"));
         view.read_with(cx, |this, _| {
@@ -547,7 +550,10 @@ mod tests {
         let (view, cx) = open(cx);
         add_site(&view, cx, "배포 서버");
         let path = std::env::temp_dir()
-            .join("moa-site-manager-window-test")
+            .join(format!(
+                "moa-site-manager-window-test-{}",
+                std::process::id()
+            ))
             .join("legacy.moasites");
         let _ = std::fs::create_dir_all(path.parent().expect("부모 폴더"));
         view.update(cx, |this, _| {
