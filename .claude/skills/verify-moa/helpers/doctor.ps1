@@ -32,15 +32,20 @@ if ($proc) { Report (Test-SamePath $proc.Path $run.exe) "PID $($run.pid) 경로 
 $others = Get-OtherMoa -ExceptPid $run.pid
 Report (-not $others) "다른 MOA 없음$(if ($others) { ' — ' + (($others | ForEach-Object { "PID $($_.Id) $($_.Path)" }) -join '; ') })"
 
-# 4. 기대한 빌드인가 — 실행 중인 사본이 지금 레포 빌드 산출물과 같은가
 if (Test-Path $run.exe) {
     $hash = (Get-FileHash $run.exe -Algorithm SHA256).Hash
     Report ($hash -eq $run.exeSha256) "사본 해시가 launch 때와 같음"
-    if (Test-Path $run.builtExe) {
-        $built = (Get-FileHash $run.builtExe -Algorithm SHA256).Hash
-        Report ($built -eq $hash) "사본 = 레포 빌드 산출물 ($($run.builtExe))"
-    }
 }
+if ($run.headSha) {
+    $head = (git -C $run.repoRoot rev-parse HEAD)
+    Report ($head -eq $run.headSha) "build-matches-head — 떠 있는 빌드 $($run.headSha.Substring(0, 9)) · 지금 HEAD $(if ($head) { $head.Substring(0, 9) })"
+    $tree = Get-TreeState -RepoRoot $run.repoRoot
+    Report ($tree -eq "$($run.treeState)") "tree-unchanged-since-launch$(if ($tree -ne "$($run.treeState)") { ' — launch 뒤 작업 트리가 바뀌었다' })"
+} else {
+    Write-Output "OK   build-matches-head · tree-unchanged-since-launch — 해당 없음(-Exe 로 띄움)"
+}
+$builtOk = (Test-Path $run.builtExe) -and ((Get-FileHash $run.builtExe -Algorithm SHA256).Hash -eq $run.exeSha256)
+Report $builtOk "exe-not-rebuilt-since-launch — $($run.builtExe) 가 launch 때 복사한 것과 같음"
 
 # 5. 창이 보이고 화면이 잠기지 않았는가 — 스크린샷 한 장으로 본다
 if ($proc) {

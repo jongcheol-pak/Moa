@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory)][string]$RepoRoot,
     [switch]$Release,
     [string]$RunId = ('perf-' + (Get-Date -Format 'yyyyMMdd-HHmmss')),

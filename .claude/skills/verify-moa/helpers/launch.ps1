@@ -20,6 +20,9 @@ $profileName = if ($Release) { 'release' } else { 'debug' }
 # 다른 MOA 가 떠 있으면 새로 띄운 것은 그 창을 깨우고 스스로 끝나, 사용자의 MOA 를 조작하게 된다.
 # 빌드가 몇 분 걸리는 사이 사용자가 MOA 를 켤 수 있어 빌드 전과 띄우기 직전에 두 번 본다
 function Assert-NoOtherMoa {
+    if (Test-MoaMutexHeld) {
+        throw "다른 MOA 가 중복 실행 방지 뮤텍스(Local\MOA-single-instance)를 쥐고 있어 띄우지 않는다$(if (Get-OtherMoa) { ' — ' + ((Get-OtherMoa | ForEach-Object { "PID $($_.Id) $($_.Path)" }) -join '; ') } else { ' — 다른 이름으로 띄운 MOA 다' }). 사용자가 그 MOA 를 종료한 뒤 다시 돌린다(이 스크립트는 남의 프로세스를 내리지 않는다)"
+    }
     $others = Get-OtherMoa
     if ($others) {
         $list = ($others | ForEach-Object { "PID $($_.Id) $($_.Path)" }) -join '; '
@@ -29,9 +32,13 @@ function Assert-NoOtherMoa {
 Assert-NoOtherMoa
 $null = Get-OrcaCli
 
+$headSha = $null
+$treeState = $null
 if ($Exe) {
     $builtExe = (Resolve-Path $Exe).Path
 } else {
+    $headSha = (git -C $RepoRoot rev-parse HEAD)
+    $treeState = Get-TreeState -RepoRoot $RepoRoot
     Push-Location $RepoRoot
     try {
         $cargoArgs = @('build')
@@ -65,7 +72,7 @@ if ($AppArgs.Count -gt 0) {
 $run = [ordered]@{
     runId = $RunId; runDir = $runDir; repoRoot = $RepoRoot; profile = $profileName; appArgs = $AppArgs
     builtExe = $builtExe; exe = $exe; pid = $proc.Id; windowId = $null
-    exeSha256 = (Get-FileHash $exe -Algorithm SHA256).Hash
+    exeSha256 = (Get-FileHash $exe -Algorithm SHA256).Hash; headSha = $headSha; treeState = $treeState
     workDir = $workDir; evidenceDir = $evidenceDir; startedAt = (Get-Date).ToString('o')
 }
 # 창을 찾기 전에 먼저 적는다 — 준비 판정이 실패해도 stop.ps1 이 PID 로 내릴 수 있게

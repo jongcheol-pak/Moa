@@ -52,6 +52,36 @@ function Get-OtherMoa {
     return Get-Process moa -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $session -and $_.Id -ne $ExceptPid }
 }
 
+function Test-MoaMutexHeld {
+    $m = $null
+    if ([System.Threading.Mutex]::TryOpenExisting('Local\MOA-single-instance', [ref]$m)) { $m.Dispose(); return $true }
+    return $false
+}
+
+function Get-TreeState {
+    param([Parameter(Mandatory)][string]$RepoRoot)
+    $lines = @(git -C $RepoRoot -c core.quotepath=off status --porcelain=v1 --untracked-files=all -- src assets Cargo.toml Cargo.lock build.rs app.manifest)
+    $out = foreach ($l in $lines) {
+        $path = $l.Substring(3) -replace '^.* -> ', ''
+        $full = Join-Path $RepoRoot $path
+        $hash = if (Test-Path -LiteralPath $full -PathType Leaf) { (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash } else { '-' }
+        "$l $hash"
+    }
+    return ($out -join "`n")
+}
+
+function Invoke-MoaInput {
+    param([Parameter(Mandatory)]$Run, [Parameter(Mandatory)][string[]]$Arguments)
+    $full = $Arguments + @('--app', "pid:$($Run.pid)", '--window-id', "$($Run.windowId)", '--restore-window', '--no-screenshot')
+    $res = Invoke-Orca $full
+    if (-not $res.ok -and $res.error.code -eq 'window_not_focused') {
+        Show-MainWindow -WindowId $Run.windowId
+        Start-Sleep -Milliseconds 300
+        $res = Invoke-Orca $full
+    }
+    return $res
+}
+
 # 실행 폴더의 run.json 을 읽는다
 function Read-Run {
     param([Parameter(Mandatory)][string]$RunDir)
