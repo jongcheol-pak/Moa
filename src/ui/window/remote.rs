@@ -1020,6 +1020,16 @@ mod tests {
                     })
                 })
             };
+        assert!(
+            wait_until(&view, cx, |this| {
+                let id = this.app.view_mut().active();
+                this.app
+                    .view_mut()
+                    .panel(id)
+                    .is_some_and(|panel| !panel.is_loading())
+            }),
+            "원격 목록을 다 읽지 못했다"
+        );
         assert!(!shows_permissions(&view, cx));
         right_click(cx, "details-header");
         click(cx, "column-menu-item-permissions");
