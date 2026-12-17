@@ -48,7 +48,7 @@ fn tab(
 
 fn icon(
     key: &'static str,
-    glyph: IconName,
+    glyph: impl Into<gpui_component::Icon>,
     tip: &'static str,
     event: DockEvent,
     on: &OnDock,
@@ -127,7 +127,7 @@ pub fn dock_strip(strip: &DockStrip, on: &OnDock, cx: &App) -> AnyElement {
             ),
             icon(
                 "dock-clear",
-                IconName::Delete,
+                gpui_component::Icon::new(crate::ui::icon::Icon::Trash.lucide()),
                 crate::i18n::dock_clear_done(),
                 DockEvent::Action(DockAction::ClearDone),
                 on,
