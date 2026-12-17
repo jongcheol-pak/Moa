@@ -1,5 +1,6 @@
 //! 고를 수 있는 글꼴 목록을 워커 스레드에서 만든다 (FR-48).
 use crate::ui::repaint::Repaint;
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
@@ -22,8 +23,16 @@ impl FontScan {
         self.pending = Some(rx);
         let repaint = repaint.clone();
         std::thread::spawn(move || {
-            let names: Vec<String> = crate::app::fonts::hangul_face_names()
+            let faces = crate::app::fonts::hangul_face_names();
+            let families = || text.all_font_names().into_iter().collect::<HashSet<_>>();
+            let mut known = families();
+            if let Some(unknown) = faces.iter().find(|name| !known.contains(*name)) {
+                crate::ui::theme::font_installed(&text, unknown);
+                known = families();
+            }
+            let names: Vec<String> = faces
                 .into_iter()
+                .filter(|name| known.contains(name))
                 .filter(|name| crate::ui::theme::font_installed(&text, name))
                 .collect();
             let _ = tx.send(names);
