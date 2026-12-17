@@ -304,7 +304,8 @@ mod tests {
 
     /// 시험용 임시 파일 자리 — 이름을 시험마다 갈라 서로 밟지 않게 한다
     fn temp_path(tag: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join("moa-site-manager-test");
+        let dir =
+            std::env::temp_dir().join(format!("moa-site-manager-test-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         dir.join(format!("{tag}.moasites"))
     }
