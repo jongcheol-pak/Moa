@@ -77,8 +77,8 @@ pwsh -NoProfile -File "$H\shot.ps1" -Help
 ```
 
 - **스크린샷 한 장 = `shot.ps1` 호출 한 번이다** — `-Steps` 의 조작 묶음(`{"do":"click","x":..,"y":..[,"button":"right"][,"count":2][,"modifiers":"CmdOrCtrl"]}` · `{"do":"drag","fromX":..,"fromY":..,"toX":..,"toY":..}` · `{"do":"hotkey","key":..}` · `{"do":"type","text":..}` · `{"do":"key","key":..}` · `{"do":"wait","ms":..}`)을 차례로 보내고 `-WaitMs` 뒤 찍고, `-Baseline` 이 있으면 픽셀 비교까지 해 stdout 에 JSON 한 줄(`ok`·`name`·`png`·`width`·`height`·`scale`·`title`·`steps[]`·`compare`)을 낸다. 조작이 하나라도 실패하면 남은 단계를 건너뛰고 그 상태를 찍은 뒤 exit 1 이다. 직접 `orca computer` 로 조작한 뒤 `-Steps` 없이 찍어도 된다.
-- **기준선·비교용 촬영 직전에는 포인터를 상태 줄 오른쪽 `폴더 N개 · 파일 N개` 글자 위로 옮긴다(그 글자를 한 번 `click` — 눌러도 아무 동작이 없다)** — 마지막 조작 자리에 남은 포인터가 목록 행의 호버 툴팁(`파일 폴더` 등)을 띄워, 같은 시나리오 두 번의 촬영이 그 자리에서만 갈린다(2026-12-17 실측 — 트리 기준선이 목록 위 툴팁으로 123px 흔들림). `orca computer` 에는 포인터만 옮기는 명령이 없다.
-- 폴더 트리를 크게 내리는 조작은 `orca computer scroll --x <트리 안 x> --y <트리 안 y> --direction down --pages <N> @a` 다.
+- **기준선·비교용 촬영에서 판정 대상이 아닌 목록 영역은 `image-diff.ps1 -Mask` 로 가린다** — 첫 워크스페이스가 사용자 홈 폴더를 연 채라 목록의 실제 폴더 크기가 촬영마다 바뀌고, 포인터 자리의 호버 행·툴팁(`파일 폴더`)도 남는다. 상태 줄 글자를 눌러 포인터를 옮겨도 목록 호버는 걷히지 않았다(2026-12-17 실측 — 트리 기준선이 툴팁으로 123px, HEAD 대조가 목록 영역 64223px 흔들림). `orca computer` 에는 포인터만 옮기는 명령이 없다.
+- 폴더 트리는 지금 휠·스크롤바 끌기로 스크롤되지 않는다(기존 결함 — Deferred 대장) — 트리 스크롤을 증명하는 시나리오는 그 결함을 고친 뒤에 쓴다.
 - 촬영은 앱 창 단위다(제목 표시줄 포함). `-Crop` 은 통과 조건이 영역을 정했을 때만 쓴다. 전체 화면은 찍지 않는다.
 - 증거는 **레포 밖** `%LOCALAPPDATA%\karina-plugin\verify\moa\<RunId>\evidence\` 에 둔다. `shot.ps1` 은 `<이름>.png` 와 같은 내용의 `<이름>.json`(창 위치·크기·제목·단계 결과·비교)을 남긴다. 같은 이름의 증거가 이미 있으면 덮어쓰지 않고 실패한다.
 - `shot.ps1` 은 창을 건드리지 않고 PrintWindow 로 찍으므로 열린 메뉴·대화가 그대로 남는다. PrintWindow 가 실패하면 찍지 않고 실패한다.
