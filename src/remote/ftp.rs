@@ -8,7 +8,7 @@
 //! `AUTH TLS` 승격에 성공해야 암호화로 바뀐다 — 즉 한 타입이 두 상태를 이미 담는다. 열거형을 덧대면
 //! 15개 남짓한 메서드마다 같은 갈래를 다시 적을 뿐 동작이 달라지지 않아 두지 않았다.
 use std::io::{Read, Write};
-use std::net::{IpAddr, SocketAddr, TcpStream};
+use std::net::{IpAddr, SocketAddr};
 use std::time::UNIX_EPOCH;
 
 use suppaftp::list::{File as ListFile, ListParser, PosixPexQuery};
@@ -21,7 +21,7 @@ use crate::remote::types::{
     Charset, Encryption, LogonType, Progress, Protocol, RemoteEntry, RemoteError, RemoteOp,
     RemotePath, RemoteResult, RemoteSession, SiteRecord, TransferMode,
 };
-use crate::remote::{Pumped, pump};
+use crate::remote::{NET_TIMEOUTS, NetTimeouts, Pumped, connect_tcp, pump};
 
 /// FTP·FTPS 연결 하나.
 ///
@@ -51,6 +51,7 @@ pub struct FtpSession {
     /// `226`+`226 ABOR successful` 둘) 라이브러리는 첫 응답이 `426`일 때만 둘째를 읽는다.
     /// 그래서 남은 응답이 생기고, 그것을 비울 길이 없어 연결을 버리는 쪽을 택했다
     dirty: bool,
+    timeouts: NetTimeouts,
 }
 
 impl FtpSession {
@@ -63,6 +64,15 @@ impl FtpSession {
             charset: Charset::default(),
             utf8_mode: false,
             dirty: false,
+            timeouts: NET_TIMEOUTS,
+        }
+    }
+
+    #[cfg(test)]
+    fn with_timeouts(timeouts: NetTimeouts) -> FtpSession {
+        FtpSession {
+            timeouts,
+            ..FtpSession::new()
         }
     }
 
@@ -251,45 +261,46 @@ impl RemoteSession for FtpSession {
 
         // 협상 결과를 여기서 정한다 — 아래 분기 중 **실제로 TLS가 선 길**만 참이다
         self.secure = false;
+        let timeouts = self.timeouts;
+        let open_plain = || -> RemoteResult<NativeTlsFtpStream> {
+            let tcp = connect_tcp(&addr, timeouts).map_err(|e| RemoteError::Connect {
+                detail: e.to_string(),
+            })?;
+            NativeTlsFtpStream::connect_with_stream(tcp)
+                .map_err(|e| classify(e, RemoteOp::Connect, None))
+        };
         let stream = match effective_encryption(site) {
-            Encryption::Plain => NativeTlsFtpStream::connect(&addr)
-                .map_err(|e| classify(e, RemoteOp::Connect, None))?,
+            Encryption::Plain => open_plain()?,
             Encryption::Implicit => {
                 let stream =
                     NativeTlsFtpStream::connect_secure_implicit(&addr, tls_connector()?, domain)
                         .map_err(|e| classify(e, RemoteOp::ConnectImplicit, None))?;
+                let socket = stream.get_ref();
+                socket
+                    .set_read_timeout(Some(timeouts.io))
+                    .and_then(|()| socket.set_write_timeout(Some(timeouts.io)))
+                    .map_err(|e| RemoteError::Connect {
+                        detail: e.to_string(),
+                    })?;
                 self.secure = true;
                 stream
             }
-            explicit => {
-                let plain = NativeTlsFtpStream::connect(&addr)
-                    .map_err(|e| classify(e, RemoteOp::Connect, None))?;
-                match plain.into_secure(tls_connector()?, domain) {
-                    Ok(secure) => {
-                        self.secure = true;
-                        secure
-                    }
-                    Err(_) if explicit == Encryption::ExplicitIfAvailable => {
-                        // 서버가 AUTH TLS를 거부했다. 승격이 스트림을 소비했으므로 평문으로 다시
-                        // 연결한다 — 이때 이 연결은 **암호화되지 않았다**(`secure`는 거짓 그대로)
-                        NativeTlsFtpStream::connect(&addr)
-                            .map_err(|e| classify(e, RemoteOp::Connect, None))?
-                    }
-                    Err(err) => return Err(classify(err, RemoteOp::TlsUpgrade, None)),
+            explicit => match open_plain()?.into_secure(tls_connector()?, domain) {
+                Ok(secure) => {
+                    self.secure = true;
+                    secure
                 }
-            }
+                Err(_) if explicit == Encryption::ExplicitIfAvailable => open_plain()?,
+                Err(err) => return Err(classify(err, RemoteOp::TlsUpgrade, None)),
+            },
         };
 
-        // 제어 연결의 상대 주소를 알아 두면 수동형 데이터 주소가 사설로 왔을 때 갈아끼울 수 있다.
-        // 주소를 얻지 못하면 서버가 알려 준 주소를 그대로 쓴다(라이브러리 기본 동작)
         let control_ip = stream.get_ref().peer_addr().ok().map(|addr| addr.ip());
-        let stream = match control_ip {
-            Some(control) => stream.passive_stream_builder(move |advertised| {
-                TcpStream::connect(passive_target(advertised, control))
-                    .map_err(FtpError::ConnectionError)
-            }),
-            None => stream,
-        };
+        let stream = stream.passive_stream_builder(move |advertised| {
+            let target =
+                control_ip.map_or(advertised, |control| passive_target(advertised, control));
+            connect_tcp(target, timeouts).map_err(FtpError::ConnectionError)
+        });
 
         self.stream = Some(stream);
         // 새로 선 연결은 어긋난 것이 없다
@@ -788,6 +799,60 @@ fn mentions_missing(detail: &str) -> bool {
 mod tests {
     use super::*;
     use crate::remote::types::SiteId;
+
+    fn 응답_없는_서버() -> (std::net::TcpListener, u16) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        (listener, port)
+    }
+
+    fn 짧은_시한() -> NetTimeouts {
+        NetTimeouts {
+            connect: std::time::Duration::from_millis(500),
+            io: std::time::Duration::from_millis(500),
+        }
+    }
+
+    fn 시한_안에_끝나는가(site: SiteRecord) -> Option<RemoteResult<()>> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut session = FtpSession::with_timeouts(짧은_시한());
+            let _ = tx.send(session.connect(&site));
+        });
+        rx.recv_timeout(std::time::Duration::from_secs(3)).ok()
+    }
+
+    fn 로컬_사이트(port: u16, encryption: Encryption) -> SiteRecord {
+        let mut site = SiteRecord::new(SiteId(1), "시험".to_owned());
+        site.host = "127.0.0.1".to_owned();
+        site.port = port;
+        site.encryption = encryption;
+        site
+    }
+
+    #[test]
+    fn 응답_없는_서버에는_시한_안에_연결_실패로_끝난다() {
+        let (listener, port) = 응답_없는_서버();
+        let held = std::thread::spawn(move || listener.accept().map(|(socket, _)| socket));
+        let result = 시한_안에_끝나는가(로컬_사이트(port, Encryption::Plain));
+        assert!(
+            matches!(result, Some(Err(RemoteError::Connect { .. }))),
+            "시한 안에 연결 실패로 끝나지 않았다: {result:?}"
+        );
+        drop(held);
+    }
+
+    #[test]
+    fn 응답_없는_서버에는_tls_승격_전에도_시한_안에_끝난다() {
+        let (listener, port) = 응답_없는_서버();
+        let held = std::thread::spawn(move || listener.accept().map(|(socket, _)| socket));
+        let result = 시한_안에_끝나는가(로컬_사이트(port, Encryption::ExplicitRequired));
+        assert!(
+            matches!(result, Some(Err(RemoteError::Connect { .. }))),
+            "시한 안에 연결 실패로 끝나지 않았다: {result:?}"
+        );
+        drop(held);
+    }
 
     /// 끝나지 못한 전송은 이 연결을 버릴 것으로 표시한다 — 취소든 실패든 마찬가지다.
     ///

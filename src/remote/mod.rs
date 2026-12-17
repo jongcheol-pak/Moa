@@ -40,6 +40,35 @@ use crate::remote::types::Progress;
 /// NFR-12 임계(유휴 대비 +50MB)에 여유 있게 머문다.
 pub(crate) const TRANSFER_BUFFER: usize = 64 * 1024;
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct NetTimeouts {
+    pub connect: std::time::Duration,
+    pub io: std::time::Duration,
+}
+
+pub(crate) const NET_TIMEOUTS: NetTimeouts = NetTimeouts {
+    connect: std::time::Duration::from_secs(15),
+    io: std::time::Duration::from_secs(60),
+};
+
+pub(crate) fn connect_tcp(
+    addr: impl std::net::ToSocketAddrs,
+    timeouts: NetTimeouts,
+) -> std::io::Result<std::net::TcpStream> {
+    let mut last = None;
+    for candidate in addr.to_socket_addrs()? {
+        match std::net::TcpStream::connect_timeout(&candidate, timeouts.connect) {
+            Ok(stream) => {
+                stream.set_read_timeout(Some(timeouts.io))?;
+                stream.set_write_timeout(Some(timeouts.io))?;
+                return Ok(stream);
+            }
+            Err(err) => last = Some(err),
+        }
+    }
+    Err(last.unwrap_or_else(|| std::io::Error::from(std::io::ErrorKind::AddrNotAvailable)))
+}
+
 /// `pump`가 멈춘 이유
 pub(crate) enum Pumped {
     Done(u64),

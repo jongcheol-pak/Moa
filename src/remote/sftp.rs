@@ -8,7 +8,6 @@
 //! 열지 않고 `login` 안의 `match` 하나로 가른다. 에이전트(Pageant·OpenSSH) 인증은 계속 범위 밖이다
 //! (PRD Out of Scope).
 use std::io::{Read, Seek, SeekFrom, Write};
-use std::net::TcpStream;
 use std::panic::AssertUnwindSafe;
 use std::path::Path;
 
@@ -19,12 +18,15 @@ use crate::remote::types::{
     LogonType, Progress, RemoteEntry, RemoteError, RemoteOp, RemotePath, RemoteResult,
     RemoteSession, SiteRecord,
 };
-use crate::remote::{Pumped, pump};
+use crate::remote::{NET_TIMEOUTS, NetTimeouts, Pumped, connect_tcp, pump};
 
 /// SFTP 프로토콜의 상태 코드 (draft-ietf-secsh-filexfer). 라이브러리가 숫자로만 넘겨 준다
 const FX_NO_SUCH_FILE: i32 = 2;
 const FX_PERMISSION_DENIED: i32 = 3;
 const FX_OP_UNSUPPORTED: i32 = 8;
+const SESSION_SOCKET_SEND: i32 = -7;
+const SESSION_TIMEOUT: i32 = -9;
+const SESSION_SOCKET_RECV: i32 = -43;
 
 /// 새 파일·새 폴더의 기본 권한. FileZilla·OpenSSH가 쓰는 값과 같다
 const NEW_FILE_MODE: i32 = 0o644;
@@ -45,6 +47,7 @@ pub struct SftpSession {
     /// 화면(UI 스레드)이라, 거기서 읽으면 파일 I/O가 UI 스레드에 놓인다(AGENTS 계층 규약)
     known_hosts: Option<KnownHosts>,
     prompt: Option<HostKeyPrompt>,
+    timeouts: NetTimeouts,
 }
 
 impl SftpSession {
@@ -58,6 +61,7 @@ impl SftpSession {
             sftp: None,
             known_hosts: None,
             prompt,
+            timeouts: NET_TIMEOUTS,
         }
     }
 
@@ -70,6 +74,7 @@ impl SftpSession {
             sftp: None,
             known_hosts: Some(known_hosts),
             prompt,
+            timeouts: NET_TIMEOUTS,
         }
     }
 
@@ -108,13 +113,13 @@ impl RemoteSession for SftpSession {
                 detail: crate::i18n::remote_ftp_site_on_sftp().to_owned(),
             });
         }
-        let tcp = TcpStream::connect(site.address()).map_err(|e| RemoteError::Connect {
+        let tcp = connect_tcp(site.address(), self.timeouts).map_err(|e| RemoteError::Connect {
             detail: e.to_string(),
         })?;
 
         let mut session = Session::new().map_err(|e| classify(e, RemoteOp::SessionSetup, None))?;
-        // 이 세션은 워커 스레드가 독점하므로 동기(블로킹) 호출로 쓴다 (NFR-10)
         session.set_blocking(true);
+        session.set_timeout(u32::try_from(self.timeouts.io.as_millis()).unwrap_or(u32::MAX));
         session.set_tcp_stream(tcp);
         session
             .handshake()
@@ -557,6 +562,9 @@ fn classify(err: Ssh2Error, operation: RemoteOp, path: Option<&str>) -> RemoteEr
             operation: operation.label().to_owned(),
             detail,
         },
+        ErrorCode::Session(SESSION_TIMEOUT | SESSION_SOCKET_SEND | SESSION_SOCKET_RECV) => {
+            RemoteError::Connect { detail }
+        }
         _ => RemoteError::Protocol { detail },
     }
 }
@@ -565,6 +573,51 @@ fn classify(err: Ssh2Error, operation: RemoteOp, path: Option<&str>) -> RemoteEr
 mod tests {
     use super::*;
     use crate::remote::types::{Protocol, SiteId};
+
+    #[test]
+    fn 응답_없는_서버의_시한_초과는_연결_끊김으로_분류된다() {
+        for code in [-9, -7, -43] {
+            let err = Ssh2Error::new(ErrorCode::Session(code), "시한");
+            assert!(
+                matches!(
+                    classify(err, RemoteOp::Raw("READ"), None),
+                    RemoteError::Connect { .. }
+                ),
+                "세션 오류 {code} 를 연결 끊김으로 보지 않았다"
+            );
+        }
+        let other = Ssh2Error::new(ErrorCode::Session(-18), "인증");
+        assert!(!matches!(
+            classify(other, RemoteOp::Raw("AUTH"), None),
+            RemoteError::Connect { .. }
+        ));
+    }
+
+    #[test]
+    fn 응답_없는_서버에는_시한_안에_연결_실패로_끝난다() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        let held = std::thread::spawn(move || listener.accept().map(|(socket, _)| socket));
+        let mut site = SiteRecord::new(SiteId(1), "시험".to_owned());
+        site.protocol = Protocol::Sftp;
+        site.host = "127.0.0.1".to_owned();
+        site.port = port;
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut session = SftpSession::with_known_hosts(KnownHosts::default(), None);
+            session.timeouts = NetTimeouts {
+                connect: std::time::Duration::from_millis(500),
+                io: std::time::Duration::from_millis(500),
+            };
+            let _ = tx.send(session.connect(&site));
+        });
+        let result = rx.recv_timeout(std::time::Duration::from_secs(3)).ok();
+        assert!(
+            matches!(result, Some(Err(_))),
+            "시한 안에 연결 실패로 끝나지 않았다: {result:?}"
+        );
+        drop(held);
+    }
 
     const FINGERPRINT_A: &str = "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU";
     const FINGERPRINT_B: &str = "SHA256:LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ";
