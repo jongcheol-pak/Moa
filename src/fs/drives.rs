@@ -12,12 +12,20 @@ use crate::fs::file_op::Wake;
 use crate::fs::icons::IconCache;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
+use windows::Win32::Foundation::CloseHandle;
 use windows::Win32::Storage::FileSystem::{
-    GetDriveTypeW, GetFileAttributesW, GetLogicalDrives, INVALID_FILE_ATTRIBUTES,
+    CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, GetDriveTypeW,
+    GetFileAttributesW, GetLogicalDrives, GetVolumeNameForVolumeMountPointW, GetVolumePathNameW,
+    INVALID_FILE_ATTRIBUTES, OPEN_EXISTING,
 };
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
+use windows::Win32::System::IO::DeviceIoControl;
+use windows::Win32::System::Ioctl::{
+    DEVICE_SEEK_PENALTY_DESCRIPTOR, IOCTL_STORAGE_QUERY_PROPERTY, PropertyStandardQuery,
+    STORAGE_PROPERTY_QUERY, StorageDeviceSeekPenaltyProperty,
+};
 use windows::Win32::System::WindowsProgramming::DRIVE_REMOTE;
-use windows::core::HSTRING;
+use windows::core::{HSTRING, PCWSTR};
 
 /// 트리에 설 드라이브 한 줄.
 ///
@@ -290,6 +298,70 @@ pub fn is_network_path(path: &Path) -> bool {
     }
 }
 
+/// 이 경로가 놓인 볼륨이 탐색 지연(seek penalty) 없는 장치라고 답하는가 — 폴더 크기를 여러
+/// 스레드로 나눠 읽어도 되는지 가른다(FR-71).
+///
+/// 회전 디스크(HDD·USB HDD)는 여러 폴더를 한꺼번에 읽으면 헤드가 오가 차례로 읽을 때보다
+/// 느려진다. 마운트 지점 아래 경로는 그 볼륨을 본다. **답을 얻지 못하면 거짓이다** — 질의를
+/// 받지 않는 장치(일부 USB·스토리지 공간)를 SSD 로 넘겨짚지 않는다
+pub fn is_seek_free_path(path: &Path) -> bool {
+    let mut mount = [0u16; 1024];
+    let mut volume = [0u16; 64];
+    let path = HSTRING::from(path.as_os_str());
+    // SAFETY: 널 종단 문자열과 크기가 정해진 지역 버퍼만 넘기는 읽기 전용 조회
+    let found = unsafe {
+        GetVolumePathNameW(&path, &mut mount)
+            .and_then(|()| GetVolumeNameForVolumeMountPointW(PCWSTR(mount.as_ptr()), &mut volume))
+    };
+    if found.is_err() {
+        return false;
+    }
+    let len = volume.iter().position(|&c| c == 0).unwrap_or(volume.len());
+    let device = String::from_utf16_lossy(&volume[..len]);
+    device_has_no_seek_penalty(device.trim_end_matches('\\')) == Some(true)
+}
+
+fn device_has_no_seek_penalty(device: &str) -> Option<bool> {
+    let device = HSTRING::from(device);
+    // SAFETY: 접근 권한 0으로 장치를 열어 속성 질의만 한다 — 아래에서 CloseHandle
+    let handle = unsafe {
+        CreateFileW(
+            &device,
+            0,
+            FILE_SHARE_READ | FILE_SHARE_WRITE,
+            None,
+            OPEN_EXISTING,
+            FILE_FLAGS_AND_ATTRIBUTES(0),
+            None,
+        )
+    }
+    .ok()?;
+    let query = STORAGE_PROPERTY_QUERY {
+        PropertyId: StorageDeviceSeekPenaltyProperty,
+        QueryType: PropertyStandardQuery,
+        ..Default::default()
+    };
+    let mut answer = DEVICE_SEEK_PENALTY_DESCRIPTOR::default();
+    let mut returned = 0u32;
+    // SAFETY: 입력·출력 버퍼는 이 함수의 지역 값이고 크기를 그대로 넘긴다. 핸들은 위에서 연 것이다
+    let asked = unsafe {
+        let asked = DeviceIoControl(
+            handle,
+            IOCTL_STORAGE_QUERY_PROPERTY,
+            Some((&raw const query).cast()),
+            size_of::<STORAGE_PROPERTY_QUERY>() as u32,
+            Some((&raw mut answer).cast()),
+            size_of::<DEVICE_SEEK_PENALTY_DESCRIPTOR>() as u32,
+            Some(&mut returned),
+            None,
+        );
+        let _ = CloseHandle(handle);
+        asked
+    };
+    let complete = returned as usize >= size_of::<DEVICE_SEEK_PENALTY_DESCRIPTOR>();
+    (asked.is_ok() && complete).then_some(!answer.IncursSeekPenalty)
+}
+
 /// 이 드라이브에 지금 닿을 수 있는가.
 ///
 /// **끊긴 네트워크 드라이브에서는 첫 시도가 2.8초까지 걸린다**(실측 — 윈도우가 연결을
@@ -406,6 +478,12 @@ mod tests {
             rows.iter().all(|row| !row.offline),
             "판정도 하지 않고 끊긴 것으로 표시했다"
         );
+    }
+
+    #[test]
+    fn 고정_디스크는_탐색_지연을_답하고_없는_장치는_답이_없다() {
+        assert!(device_has_no_seek_penalty(r"\\.\C:").is_some());
+        assert_eq!(device_has_no_seek_penalty(r"\\.\없는장치"), None);
     }
 
     #[test]

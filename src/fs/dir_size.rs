@@ -30,25 +30,45 @@ impl Drop for Lease {
 /// 위 폴더를 가리키면 끝나지 않는다. 열지 못한 **하위** 폴더는 건너뛰고, 그 폴더 자체를
 /// 열지 못했거나 `should_stop`이 참이 되면 `None`이다
 pub fn folder_size(path: &Path, should_stop: impl Fn() -> bool + Sync) -> Option<u64> {
-    let (total, subdirs) = scan(path, &should_stop)?;
-    if subdirs.is_empty() {
-        return Some(total);
+    measure(path, &should_stop, || {
+        if crate::fs::drives::is_seek_free_path(path) {
+            Lease::take()
+        } else {
+            Lease(0)
+        }
+    })
+}
+
+fn measure(
+    path: &Path,
+    should_stop: &(impl Fn() -> bool + Sync),
+    lease: impl FnOnce() -> Lease,
+) -> Option<u64> {
+    let root = scan(path, should_stop)?;
+    if !root.opened {
+        return None;
+    }
+    if root.subdirs.is_empty() {
+        return Some(root.total);
     }
     let walk = Walk {
         queue: Mutex::new(Queue {
-            pending: subdirs,
+            pending: root.subdirs,
             busy: 0,
         }),
         ready: Condvar::new(),
-        total: AtomicU64::new(total),
+        total: AtomicU64::new(root.total),
         stopped: AtomicBool::new(false),
     };
-    let lease = Lease::take();
+    let lease = lease();
     std::thread::scope(|scope| {
         for _ in 0..lease.0 {
-            scope.spawn(|| walk.run(&should_stop));
+            let spawned = std::thread::Builder::new().spawn_scoped(scope, || walk.run(should_stop));
+            if spawned.is_err() {
+                break;
+            }
         }
-        walk.run(&should_stop);
+        walk.run(should_stop);
     });
     (!walk.stopped.load(Ordering::Relaxed)).then(|| walk.total.load(Ordering::Relaxed))
 }
@@ -65,8 +85,19 @@ struct Walk {
     stopped: AtomicBool,
 }
 
+struct StopOnPanic<'a>(&'a Walk);
+
+impl Drop for StopOnPanic<'_> {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            self.0.stop();
+        }
+    }
+}
+
 impl Walk {
     fn run(&self, should_stop: &(impl Fn() -> bool + Sync)) {
+        let _guard = StopOnPanic(self);
         while let Some(dir) = self.next() {
             let found = scan(&dir, should_stop);
             let Ok(mut queue) = self.queue.lock() else {
@@ -75,12 +106,11 @@ impl Walk {
             };
             queue.busy -= 1;
             match found {
-                Some((size, subdirs)) => {
-                    self.total.fetch_add(size, Ordering::Relaxed);
-                    queue.pending.extend(subdirs);
+                Some(found) => {
+                    self.total.fetch_add(found.total, Ordering::Relaxed);
+                    queue.pending.extend(found.subdirs);
                 }
-                None if should_stop() => self.stopped.store(true, Ordering::Relaxed),
-                None => {}
+                None => self.stopped.store(true, Ordering::Relaxed),
             }
             drop(queue);
             self.ready.notify_all();
@@ -105,38 +135,52 @@ impl Walk {
     }
 
     fn stop(&self) {
+        let held = self.queue.lock();
         self.stopped.store(true, Ordering::Relaxed);
+        drop(held);
         self.ready.notify_all();
     }
 }
 
-fn scan(dir: &Path, should_stop: &impl Fn() -> bool) -> Option<(u64, Vec<PathBuf>)> {
-    let mut total = 0u64;
-    let mut subdirs = Vec::new();
+#[derive(Debug, Default, PartialEq)]
+struct Tally {
+    total: u64,
+    subdirs: Vec<PathBuf>,
+    opened: bool,
+}
+
+impl Tally {
+    fn add(&mut self, dir: &Path, chunk: EnumChunk) {
+        let entries = match chunk {
+            EnumChunk::Partial(entries) => entries,
+            EnumChunk::Done(EnumOutcome::Ok(entries)) => {
+                self.opened = true;
+                entries
+            }
+            EnumChunk::Done(_) => return,
+        };
+        for entry in entries {
+            if !entry.is_dir {
+                self.total = self.total.saturating_add(entry.size);
+            } else if entry.attributes & FILE_ATTRIBUTE_REPARSE_POINT.0 == 0 {
+                self.subdirs.push(dir.join(entry.name_string()));
+            }
+        }
+    }
+}
+
+fn scan(dir: &Path, should_stop: &impl Fn() -> bool) -> Option<Tally> {
+    let mut tally = Tally::default();
     let mut stopped = false;
-    let mut opened = true;
     enumerate_dir_batched(dir, READ_BATCH, |chunk| {
         if should_stop() {
             stopped = true;
             return false;
         }
-        let entries = match chunk {
-            EnumChunk::Partial(entries) | EnumChunk::Done(EnumOutcome::Ok(entries)) => entries,
-            EnumChunk::Done(_) => {
-                opened = false;
-                return true;
-            }
-        };
-        for entry in entries {
-            if !entry.is_dir {
-                total = total.saturating_add(entry.size);
-            } else if entry.attributes & FILE_ATTRIBUTE_REPARSE_POINT.0 == 0 {
-                subdirs.push(dir.join(entry.name_string()));
-            }
-        }
+        tally.add(dir, chunk);
         true
     });
-    (!stopped && opened).then_some((total, subdirs))
+    (!stopped).then_some(tally)
 }
 
 #[cfg(test)]
@@ -185,7 +229,7 @@ mod tests {
             std::fs::create_dir_all(&sub).unwrap();
             std::fs::write(sub.join("f.bin"), vec![0u8; usize::from(n) + 1]).unwrap();
         }
-        assert_eq!(folder_size(&dir, || false), Some((1..=40).sum()));
+        assert_eq!(measure(&dir, &|| false, Lease::take), Some((1..=40).sum()));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -197,7 +241,62 @@ mod tests {
         }
         let calls = std::sync::atomic::AtomicUsize::new(0);
         let stop_after_root = || calls.fetch_add(1, Ordering::Relaxed) >= 1;
-        assert_eq!(folder_size(&dir, stop_after_root), None);
+        assert_eq!(measure(&dir, &stop_after_root, Lease::take), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn entry(name: &str, is_dir: bool, size: u64) -> crate::fs::enumerate::FileEntry {
+        let name: Vec<u16> = name.encode_utf16().chain([0]).collect();
+        crate::fs::enumerate::FileEntry {
+            name: name.into(),
+            is_dir,
+            size,
+            modified: 0,
+            attributes: 0,
+            location: None,
+        }
+    }
+
+    #[test]
+    fn 하위_폴더를_읽다_실패해도_이미_읽은_몫은_센다() {
+        let dir = Path::new(r"C:\x");
+        let mut tally = Tally::default();
+        tally.add(
+            dir,
+            EnumChunk::Partial(vec![entry("a.bin", false, 5), entry("sub", true, 0)]),
+        );
+        tally.add(dir, EnumChunk::Done(EnumOutcome::Error { network: false }));
+        assert_eq!(
+            tally,
+            Tally {
+                total: 5,
+                subdirs: vec![dir.join("sub")],
+                opened: false,
+            }
+        );
+    }
+
+    #[test]
+    fn 탐색_스레드가_패닉해도_멈춰_서지_않는다() {
+        let dir = make_temp_dir("panic");
+        for n in 0..40 {
+            std::fs::create_dir_all(dir.join(format!("d{n}")).join("in")).unwrap();
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let target = dir.clone();
+        std::thread::spawn(move || {
+            let calls = AtomicUsize::new(0);
+            let stop = || {
+                assert_ne!(calls.fetch_add(1, Ordering::Relaxed), 5, "탐색 중 패닉");
+                false
+            };
+            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                measure(&target, &stop, Lease::take)
+            }));
+            let _ = tx.send(outcome.is_err());
+        });
+        let panicked = rx.recv_timeout(std::time::Duration::from_secs(30));
+        assert_eq!(panicked, Ok(true));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

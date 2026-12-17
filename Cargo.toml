@@ -38,6 +38,7 @@ windows = { version = "0.62.2", features = [
     "Win32_System_Memory",
     # OVERLAPPED·GetOverlappedResult — ReadDirectoryChangesW(변경 감시)가 요구
     "Win32_System_IO",
+    "Win32_System_Ioctl",
     "Win32_System_LibraryLoader",
     # DoDragDrop·IDropSource — 앱에서 탐색기로 끌어내기 (FR-61 내보내기).
     # 그 인터페이스의 vtable 생성이 MODIFIERKEYS_FLAGS를 요구해 SystemServices도 함께 켠다
