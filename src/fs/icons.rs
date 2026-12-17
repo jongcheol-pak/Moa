@@ -3,8 +3,11 @@
 //! 아이콘 인덱스는 **크기와 무관하게 같은 체계**를 쓴다 — 같은 인덱스를 16px 리스트에서 꺼내면
 //! 작은 아이콘이, 256px 리스트에서 꺼내면 큰 아이콘이 나온다. 그래서 크기별 리스트만
 //! 따로 들고 있으면 조회 로직은 하나로 충분하다 (FR-23·FR-24).
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+#[cfg(test)]
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
+use std::sync::{Arc, Mutex};
 use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_NORMAL};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
 use windows::Win32::UI::Controls::{HIMAGELIST, IImageList};
@@ -115,7 +118,8 @@ pub struct IconCache {
     /// 경로별 아이콘 워커 — 처음 맡길 때 띄운다(`request_path_icon`)
     path_worker: PathWorker,
     /// 워커에 맡기고 아직 답을 거두지 않은 경로와 그 도장 — 같은 내용을 두 번 맡기지 않는다
-    pending_paths: HashMap<String, FileStamp>,
+    pending_paths: HashMap<String, PendingPath>,
+    sweep: u64,
     /// 경로별 셸 표시 이름 캐시 — 드라이브 이름을 매 프레임 묻지 않는다
     name_by_path: HashMap<String, String>,
     dir_icon: i32,
@@ -176,6 +180,7 @@ impl IconCache {
             path_worker: PathWorker::NotStarted,
             icon_by_file: HashMap::new(),
             pending_paths: HashMap::new(),
+            sweep: 0,
             name_by_path: HashMap::new(),
             #[cfg(test)]
             shell_queries: 0,
@@ -301,7 +306,10 @@ impl IconCache {
     /// 워커는 **처음 맡길 때 띄운다** — `IconCache`는 시험·드라이브 워커 등 수십 곳에서
     /// 만들어지는데, 경로별 조회를 하는 것은 앱의 캐시 하나뿐이다
     fn request_path_icon(&mut self, path: &str, stamp: FileStamp) -> bool {
-        if self.pending_paths.get(path) == Some(&stamp) {
+        if let Some(pending) = self.pending_paths.get_mut(path)
+            && pending.stamp == stamp
+        {
+            pending.asked = self.sweep;
             return true;
         }
         if matches!(self.path_worker, PathWorker::NotStarted) {
@@ -311,6 +319,9 @@ impl IconCache {
         let PathWorker::Running(channels) = &self.path_worker else {
             return false;
         };
+        if let Ok(mut wanted) = channels.wanted.lock() {
+            wanted.insert(path.to_string());
+        }
         if channels.requests.send((path.to_string(), stamp)).is_err() {
             self.path_worker = PathWorker::Unavailable;
             return false;
@@ -319,8 +330,13 @@ impl IconCache {
         {
             self.path_requests += 1;
         }
-        // 옛 도장으로 기다리던 것은 새 도장으로 바꿔 단다 — 옛 결과는 `pump_path_icons`가 버린다
-        self.pending_paths.insert(path.to_string(), stamp);
+        self.pending_paths.insert(
+            path.to_string(),
+            PendingPath {
+                stamp,
+                asked: self.sweep,
+            },
+        );
         true
     }
 
@@ -341,11 +357,14 @@ impl IconCache {
                     if self
                         .pending_paths
                         .get(&path)
-                        .is_some_and(|waiting| *waiting != stamp)
+                        .is_some_and(|waiting| waiting.stamp != stamp)
                     {
                         continue;
                     }
                     self.pending_paths.remove(&path);
+                    if let Ok(mut wanted) = channels.wanted.lock() {
+                        wanted.remove(&path);
+                    }
                     self.icon_by_file.insert(path, (stamp, index));
                     arrived = true;
                 }
@@ -363,6 +382,27 @@ impl IconCache {
         arrived
     }
 
+    /// 지난 수거 뒤로 다시 묻지 않은 경로를 대기에서 빼고 워커가 건너뛰게 한다 — 화면 밖으로 나간 행이다
+    pub fn expire_unasked_paths(&mut self) {
+        let sweep = self.sweep;
+        let mut expired = Vec::new();
+        self.pending_paths.retain(|path, pending| {
+            let keep = pending.asked == sweep;
+            if !keep {
+                expired.push(path.clone());
+            }
+            keep
+        });
+        if let PathWorker::Running(channels) = &self.path_worker
+            && let Ok(mut wanted) = channels.wanted.lock()
+        {
+            for path in &expired {
+                wanted.remove(path);
+            }
+        }
+        self.sweep = sweep.wrapping_add(1);
+    }
+
     /// 워커가 찾는 중인 경로가 남았는가 — 앱이 다시 그릴지 정하는 데 쓴다
     pub fn has_pending_paths(&self) -> bool {
         !self.pending_paths.is_empty()
@@ -372,6 +412,19 @@ impl IconCache {
     #[cfg(test)]
     pub fn path_requests(&self) -> usize {
         self.path_requests
+    }
+
+    #[cfg(test)]
+    fn wait_worker_idle(&self, sent: usize) -> usize {
+        let PathWorker::Running(channels) = &self.path_worker else {
+            return 0;
+        };
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while channels.handled.load(Ordering::SeqCst) < sent && std::time::Instant::now() < deadline
+        {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        channels.looked_up.load(Ordering::SeqCst)
     }
 
     /// 트리 하위 폴더의 아이콘 — 워커가 셸에 물은 값이 오기 전에는 일반 폴더 아이콘이다.
@@ -515,10 +568,20 @@ fn lookup_by_path(path: &str) -> Option<i32> {
     (ok != 0).then_some(info.iIcon)
 }
 
+struct PendingPath {
+    stamp: FileStamp,
+    asked: u64,
+}
+
 /// 경로별 아이콘 워커와 잇는 통로
 struct PathWorkerChannels {
     requests: Sender<(String, FileStamp)>,
     results: Receiver<(String, FileStamp, i32)>,
+    wanted: Arc<Mutex<HashSet<String>>>,
+    #[cfg(test)]
+    handled: Arc<AtomicUsize>,
+    #[cfg(test)]
+    looked_up: Arc<AtomicUsize>,
 }
 
 /// 경로별 아이콘 워커의 상태 — 처음 맡길 때 띄우고, 띄우지 못했거나 사라지면 다시 띄우지 않는다
@@ -536,13 +599,31 @@ enum PathWorker {
 fn spawn_path_worker() -> Option<PathWorkerChannels> {
     let (request_tx, request_rx) = channel::<(String, FileStamp)>();
     let (result_tx, result_rx) = channel();
+    #[cfg(test)]
+    let (handled, looked_up) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+    #[cfg(test)]
+    let (worker_handled, worker_looked_up) = (Arc::clone(&handled), Arc::clone(&looked_up));
+    let wanted = Arc::new(Mutex::new(HashSet::new()));
+    let worker_wanted = Arc::clone(&wanted);
     std::thread::Builder::new()
         .name("path-icons".into())
         .spawn(move || {
             // 안전성: 이 스레드에서 열고 루프를 벗어난 뒤 짝을 맞춰 닫는다
             let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
             for (path, stamp) in request_rx {
+                let still_wanted = worker_wanted
+                    .lock()
+                    .map_or(true, |wanted| wanted.contains(&path));
+                if !still_wanted {
+                    #[cfg(test)]
+                    worker_handled.fetch_add(1, Ordering::SeqCst);
+                    continue;
+                }
+                #[cfg(test)]
+                worker_looked_up.fetch_add(1, Ordering::SeqCst);
                 let index = lookup_by_path(&path).unwrap_or(0);
+                #[cfg(test)]
+                worker_handled.fetch_add(1, Ordering::SeqCst);
                 if result_tx.send((path, stamp, index)).is_err() {
                     break;
                 }
@@ -556,6 +637,11 @@ fn spawn_path_worker() -> Option<PathWorkerChannels> {
     Some(PathWorkerChannels {
         requests: request_tx,
         results: result_rx,
+        wanted,
+        #[cfg(test)]
+        handled,
+        #[cfg(test)]
+        looked_up,
     })
 }
 
@@ -892,6 +978,43 @@ mod tests {
             "워커가 준 아이콘이 경로 조회와 다르다"
         );
         assert!(!icons.has_pending_paths(), "거둔 뒤에도 대기가 남았다");
+    }
+
+    #[test]
+    fn 보이지_않게_된_경로는_대기에서_빠지고_워커가_건너뛴다() {
+        let mut icons = IconCache::new();
+        let paths: Vec<String> = (0..1000)
+            .map(|n| format!(r"C:\없는폴더\앱{n}.exe"))
+            .collect();
+        for path in &paths {
+            icons.icon_index("exe", false, Some((path, Some(S))));
+        }
+        icons.expire_unasked_paths();
+        icons.expire_unasked_paths();
+        assert!(
+            !icons.has_pending_paths(),
+            "다시 묻지 않은 경로가 대기에 남아 다시 그리기를 붙잡는다"
+        );
+        let looked_up = icons.wait_worker_idle(1000);
+        assert!(
+            looked_up < 500,
+            "보이지 않게 된 경로 {looked_up}개를 셸에 물었다"
+        );
+    }
+
+    #[test]
+    fn 보이지_않게_된_경로_수거는_계속_묻는_경로를_건드리지_않는다() {
+        let path = exe_path();
+        let mut icons = IconCache::new();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let mut lookup = icons.icon_index("exe", false, Some((&path, Some(S))));
+        while !lookup.settled && std::time::Instant::now() < deadline {
+            icons.expire_unasked_paths();
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            icons.pump_path_icons();
+            lookup = icons.icon_index("exe", false, Some((&path, Some(S))));
+        }
+        assert!(lookup.settled, "계속 묻는 경로의 결과가 오지 않았다");
     }
 
     #[test]

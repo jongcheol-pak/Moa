@@ -1098,6 +1098,7 @@ impl ExplorerApp {
         self.runner
             .start_ready(&mut self.queue, &self.manager, &self.sites, now);
         self.ensure_active_view();
+        self.icons.expire_unasked_paths();
         self.icons.pump_path_icons();
         if self.icons.has_pending_paths() {
             repaint.request_after(std::time::Duration::from_millis(30));
