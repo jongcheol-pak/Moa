@@ -26,7 +26,7 @@ pwsh -NoProfile -File "$H\launch.ps1" -RepoRoot <레포 루트> [-Release] [-Run
 
 - `-RepoRoot` 로 받은 레포에서 `cargo build`(`-Release` 면 `--release`)를 돌리고 `target\<profile>\moa.exe` 를 `%LOCALAPPDATA%\karina-plugin\verify\moa\<RunId>\app\moa.exe` 로 복사해 띄운다. 다른 worktree 에서도 그 worktree 경로를 `-RepoRoot` 로 주면 같게 돈다(동시에는 못 띄운다 — 하나를 `stop.ps1` 로 내린 뒤 띄운다). 빌드 전에 HEAD 와 작업 트리 상태(상태 줄 + 바뀐 파일 해시)를 `run.json` 에 적어 Doctor 가 대조한다.
 - **다른 MOA 판정은 앱 자신의 뮤텍스로 한다** — 빌드 전과 띄우기 직전에 `Local\MOA-single-instance` 가 잡혀 있는지 본다. 다른 이름으로 복사해 띄운 MOA 는 프로세스 이름 검사에 안 보이기 때문이다.
-- **준비 판정**: 그 PID 의 제목 있는 주 창(`모아`/`MOA`)이 30초 안에 나타나야 한다. 나타나면 `PID=… WINDOW=… SIZE=…` 와 `RUN_DIR=…` 를 찍는다. 빈 설정이라 창 캡처는 1116x708(배율 100% · 2026-12-17 실측)이고 첫 워크스페이스 `워크스페이스 1` 이 사용자 홈 폴더를 연 상태다.
+- **준비 판정**: 그 PID 의 제목 있는 주 창(`모아`/`MOA`)이 30초 안에 나타나야 한다. 나타나면 `PID=… WINDOW=… SIZE=…` 와 `RUN_DIR=…` 를 찍는다. 창 캡처 크기는 PC 화면마다 다르다(배율 100% 에서 1116x708 · 1672x1061 둘 다 2026-12-17 실측) — 좌표는 늘 직전 캡처에서 읽는다. 빈 설정이라 첫 워크스페이스 `워크스페이스 1` 이 사용자 홈 폴더를 연 상태다.
 - 실패 메시지가 「다른 MOA 가 …」이면 사용자에게 종료를 부탁하고 멈춘다. **launch 가 실패한 뒤에는 `orca computer` 명령을 하나도 보내지 않는다** — 그때 떠 있는 것은 남의 MOA 다.
 - **종료**는 Cleanup 의 `stop.ps1` 이다.
 
@@ -77,6 +77,8 @@ pwsh -NoProfile -File "$H\shot.ps1" -Help
 ```
 
 - **스크린샷 한 장 = `shot.ps1` 호출 한 번이다** — `-Steps` 의 조작 묶음(`{"do":"click","x":..,"y":..[,"button":"right"][,"count":2][,"modifiers":"CmdOrCtrl"]}` · `{"do":"drag","fromX":..,"fromY":..,"toX":..,"toY":..}` · `{"do":"hotkey","key":..}` · `{"do":"type","text":..}` · `{"do":"key","key":..}` · `{"do":"wait","ms":..}`)을 차례로 보내고 `-WaitMs` 뒤 찍고, `-Baseline` 이 있으면 픽셀 비교까지 해 stdout 에 JSON 한 줄(`ok`·`name`·`png`·`width`·`height`·`scale`·`title`·`steps[]`·`compare`)을 낸다. 조작이 하나라도 실패하면 남은 단계를 건너뛰고 그 상태를 찍은 뒤 exit 1 이다. 직접 `orca computer` 로 조작한 뒤 `-Steps` 없이 찍어도 된다.
+- **기준선·비교용 촬영 직전에는 포인터를 상태 줄 오른쪽 `폴더 N개 · 파일 N개` 글자 위로 옮긴다(그 글자를 한 번 `click` — 눌러도 아무 동작이 없다)** — 마지막 조작 자리에 남은 포인터가 목록 행의 호버 툴팁(`파일 폴더` 등)을 띄워, 같은 시나리오 두 번의 촬영이 그 자리에서만 갈린다(2026-12-17 실측 — 트리 기준선이 목록 위 툴팁으로 123px 흔들림). `orca computer` 에는 포인터만 옮기는 명령이 없다.
+- 폴더 트리를 크게 내리는 조작은 `orca computer scroll --x <트리 안 x> --y <트리 안 y> --direction down --pages <N> @a` 다.
 - 촬영은 앱 창 단위다(제목 표시줄 포함). `-Crop` 은 통과 조건이 영역을 정했을 때만 쓴다. 전체 화면은 찍지 않는다.
 - 증거는 **레포 밖** `%LOCALAPPDATA%\karina-plugin\verify\moa\<RunId>\evidence\` 에 둔다. `shot.ps1` 은 `<이름>.png` 와 같은 내용의 `<이름>.json`(창 위치·크기·제목·단계 결과·비교)을 남긴다. 같은 이름의 증거가 이미 있으면 덮어쓰지 않고 실패한다.
 - `shot.ps1` 은 창을 건드리지 않고 PrintWindow 로 찍으므로 열린 메뉴·대화가 그대로 남는다. PrintWindow 가 실패하면 찍지 않고 실패한다.
