@@ -1695,6 +1695,7 @@ impl MoaWindow {
         };
         div()
             .flex_1()
+            .min_h_0()
             .flex()
             .flex_col()
             .child(crate::ui::view::address_bar::address_bar(
@@ -4142,6 +4143,29 @@ mod tests {
         assert!(built > 0, "트리 줄이 하나도 서지 않았다");
         assert!(built < 150, "하위 폴더 500개 중 {built}줄을 만들었다");
         assert!(asked < 150, "아이콘을 {asked}줄에 물었다");
+    }
+
+    #[gpui::test]
+    fn 트리를_끝까지_내리면_마지막_줄이_창_안에_선다(cx: &mut TestAppContext) {
+        let (_tree, view, cx) = 하위_폴더_500개를_펼친_트리(cx, "tree-scroll");
+        트리_다시_그리기(&view, cx);
+        let viewport = cx.update(|window, _| window.viewport_size());
+        let first = cx.debug_bounds("tree-row-0").expect("첫 줄");
+        cx.simulate_event(gpui::ScrollEvent {
+            position: first.center(),
+            delta: gpui::ScrollDelta::Pixels(point(px(0.0), px(-20000.0))),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+        트리_다시_그리기(&view, cx);
+        let last = cx
+            .debug_bounds("tree-row-500")
+            .expect("끝까지 내렸는데 마지막 줄이 서지 않았다");
+        assert!(
+            f32::from(last.bottom()) <= f32::from(viewport.height),
+            "마지막 줄이 창 밖에 있다 — 트리가 스크롤되지 않는다: {last:?}"
+        );
+        assert!(선_트리_줄(cx).len() < 150, "끝에서 줄을 너무 많이 만들었다");
     }
 
     #[gpui::test]
