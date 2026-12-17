@@ -518,11 +518,11 @@ mod tests {
         manager.apply_exchange_action(ExchangeAction::Import);
         assert_eq!(manager.exchange, Exchange::ImportWaitFile);
 
-        manager.fail_file_request("파일 창을 열지 못했습니다");
+        manager.fail_file_request("파일 선택 창을 열지 못했습니다");
         assert_eq!(manager.exchange, Exchange::Idle, "하던 흐름을 접는다");
         assert_eq!(
             manager.error.as_deref(),
-            Some("파일 창을 열지 못했습니다"),
+            Some("파일 선택 창을 열지 못했습니다"),
             "사유가 바닥에 남지 않았다"
         );
     }

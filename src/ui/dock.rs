@@ -269,7 +269,7 @@ mod tests {
     fn 탭_문구는_인벤토리_원문_그대로다() {
         let _guard =
             crate::i18n::LanguageGuard::lock(crate::app::settings::LanguageSetting::Korean);
-        assert_eq!(crate::i18n::dock_queue(), "전송 큐");
+        assert_eq!(crate::i18n::dock_queue(), "대기열");
         assert_eq!(crate::i18n::dock_log(), "서버 로그");
         assert_eq!(crate::i18n::dock_success(), "성공");
         assert_eq!(crate::i18n::dock_failed(), "실패");

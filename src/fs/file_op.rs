@@ -1151,7 +1151,7 @@ mod tests {
         assert!(!outcome.cancelled);
         assert_eq!(
             outcome.error.as_deref(),
-            Some(r#"이름에 \ / : * ? " < > | 는 쓸 수 없습니다"#)
+            Some(r#"이름에 다음 문자를 쓸 수 없습니다: \ / : * ? " < > |"#)
         );
     }
 

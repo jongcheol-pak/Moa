@@ -137,7 +137,7 @@ strings! {
     settings_font_default => "기본값 (맑은 고딕)" / "Default (Malgun Gothic)";
     /// 목록을 읽는 동안 보이는 안내 — 워커가 1.5초쯤 걸린다
     settings_font_scanning => "글꼴 목록을 읽는 중…" / "Reading font list…";
-    settings_auto_start => "윈도우 시작 시 실행" / "Run at Windows startup";
+    settings_auto_start => "Windows 시작 시 실행" / "Run at Windows startup";
     /// 레지스트리 쓰기가 막힌 환경에서 보이는 안내 — 조용히 되돌리면 왜 안 켜지는지 알 수 없다
     settings_auto_start_failed
         => "시작 프로그램 설정을 바꾸지 못했습니다"
@@ -209,7 +209,7 @@ strings! {
     /// 타이틀바 배지 — 새 판이 있을 때. 제목 줄에 서므로 짧게 둔다
     update_available => "업데이트" / "Update";
     /// 배지 — 받는 중. 말줄임표는 「아직 끝나지 않았다」는 뜻으로 화면 관례를 따른다
-    update_downloading => "다운로드 중..." / "Downloading...";
+    update_downloading => "다운로드 중…" / "Downloading…";
     /// 손으로 확인했을 때, 이미 최신이면 알린다 (그냥 확인만 하고 아무 표시도 없으면
     /// 눌린 것인지 알 수 없다)
     update_latest => "최신 버전입니다" / "You are up to date";
@@ -284,7 +284,7 @@ strings! {
 
     // ── 패널 메뉴 (FR-23) ──
     /// 열 메뉴 캡션 (인벤토리 #22)
-    menu_columns => "표시할 컬럼" / "Columns";
+    menu_columns => "표시할 열" / "Columns";
     menu_view => "보기" / "View";
     menu_refresh => "새로 고침" / "Refresh";
     menu_new_file => "새 파일" / "New file";
@@ -318,7 +318,7 @@ strings! {
     /// `+` 버튼 툴팁 — 누르면 일어나는 일을 그대로 적는다(`연결`은 무엇이 열리는지 알 수 없다)
     sidebar_connect_menu => "사이트 연결 메뉴" / "Connect to a site";
     /// 사이트가 하나도 없을 때의 안내 — 첫 화면에서 다음에 무엇을 할지 알려 준다
-    sidebar_no_sites => "+ 를 눌러 서버를 등록하세요" / "Press + to add a server";
+    sidebar_no_sites => "+ 버튼을 눌러 사이트를 등록하세요" / "Click the + button to add a site";
 
     // ── 탭 스트립·주소창 ──
     tabs_new => "새 탭" / "New tab";
@@ -326,6 +326,8 @@ strings! {
     /// `새 탭`을 그대로 쓰면 버튼이 즉시 탭을 만드는 것처럼 읽힌다 (2026-08-19)
     tabs_new_menu => "새 탭 열기" / "Open a new tab";
     tabs_close => "탭 닫기" / "Close tab";
+    tabs_mark_download => "받기 대상 폴더" / "Download destination";
+    tabs_mark_upload => "올리기 대상 폴더" / "Upload destination";
     tabs_menu => "메뉴" / "Menu";
     address_back => "뒤로" / "Back";
     address_forward => "앞으로" / "Forward";
@@ -343,9 +345,9 @@ strings! {
     /// 이미 담긴 폴더면 비활성으로 보인다
     /// 즐겨찾기 목록 위 제목 — 목록과 같은 낱말이라 메뉴 쪽을 `…에 담기`로 갈랐다
     tree_favorites_title => "즐겨찾기" / "Favorites";
-    tree_favorite_add => "즐겨찾기에 담기" / "Add to favorites";
+    tree_favorite_add => "즐겨찾기에 추가" / "Add to favorites";
     /// 즐겨찾기 줄 우클릭 메뉴 — 목록에서 뺀다
-    tree_favorite_remove => "해제" / "Remove from favorites";
+    tree_favorite_remove => "즐겨찾기에서 제거" / "Remove from favorites";
 
     // ── 패널·목록·상태 줄 ──
     /// 트리 토글의 툴팁 — 아이콘은 로컬·원격이 같고 이 문구만 갈린다
@@ -363,7 +365,7 @@ strings! {
     /// 하위 폴더 검색 결과에만 서는 열 — 검색 시작 폴더 기준 상대 폴더 (FR-70)
     column_location => "경로" / "Path";
     /// 상태 표시줄의 큐 토글 (인벤토리 #53)
-    status_queue => "전송 큐" / "Transfer queue";
+    status_queue => "전송" / "Transfers";
     /// 실패 알약의 낱말 (인벤토리 #57) — 건수는 `dynamic::status_failed_count`가 붙인다
     /// 다 읽었는데 보일 것이 없을 때 (2026-08-16 검토) — 종전에는 빈칸만 남아,
     /// 다 읽은 것인지 실패한 것인지 화면으로 가릴 수 없었다
@@ -392,8 +394,8 @@ strings! {
     /// 바꿀 이름에 파일 이름으로 쓸 수 없는 글자가 있을 때 (FR-64) — 어떤 글자가 안 되는지
     /// 함께 보여야 사용자가 고칠 수 있다. 셸에 걸기 전에 우리가 먼저 거른다
     rename_invalid_chars
-        => r#"이름에 \ / : * ? " < > | 는 쓸 수 없습니다"#
-        / r#"A name cannot contain \ / : * ? " < > |"#;
+        => r#"이름에 다음 문자를 쓸 수 없습니다: \ / : * ? " < > |"#
+        / r#"A name cannot contain these characters: \ / : * ? " < > |"#;
     /// 끌어다 놓은 것을 하나도 복사에 걸지 못했을 때 (FR-60) — 원본이 그 사이 전부
     /// 사라졌거나 셸이 그 경로를 다루지 못하는 경우다
     copy_no_source => "복사할 파일을 찾지 못했습니다" / "Could not find the files to copy";
@@ -426,9 +428,9 @@ strings! {
     bulk_block_pattern => "정규식이 잘못됐습니다" / "Invalid pattern";
     bulk_apply => "적용" / "Apply";
     /// 빠른 이동 팔레트(`Ctrl+P`, FR-75)의 입력란 안내
-    palette_placeholder => "가 본 곳·즐겨찾기·탭·워크스페이스 찾기" / "Go to a recent folder, favorite, tab or workspace";
+    palette_placeholder => "최근 폴더, 즐겨찾기, 탭, 워크스페이스 검색" / "Search recent folders, favorites, tabs, and workspaces";
     /// 팔레트에 걸리는 후보가 없을 때
-    palette_empty => "찾은 곳이 없습니다" / "No matches";
+    palette_empty => "검색 결과가 없습니다" / "No matches";
     /// 팔레트 줄 오른쪽의 출처 표시 — 넷
     palette_source_recent => "최근" / "Recent";
     palette_source_favorite => "즐겨찾기" / "Favorite";
@@ -436,8 +438,8 @@ strings! {
     palette_source_workspace => "워크스페이스" / "Workspace";
     /// 미리보기 창(`Space`, FR-76)의 사유 한 줄 — 보일 것이 없을 때
     preview_nothing => "고른 파일이 없습니다" / "No file selected";
-    preview_remote => "원격 파일은 미리보지 않습니다" / "Remote files are not previewed";
-    preview_binary => "미리볼 수 없는 형식입니다" / "This file can't be previewed";
+    preview_remote => "원격 파일은 미리 볼 수 없습니다" / "Remote files can't be previewed";
+    preview_binary => "미리 볼 수 없는 형식입니다" / "This file can't be previewed";
     preview_failed => "읽지 못했습니다" / "Couldn't read this file";
     preview_loading => "읽는 중…" / "Loading…";
     /// 패널 메뉴 — 다른 로컬 패널과 견준다 (FR-79)
@@ -469,7 +471,7 @@ strings! {
     // — 키 배정이 바뀌면 사용자가 익힌 조작이 깨진다
     site_title => "사이트 관리자" / "Site Manager";
     /// 무엇을 고르는 목록인지 이름으로 말한다 — `항목`은 이 화면에서 뜻이 닿지 않는다
-    site_list_label => "사이트(S):" / "Site(S):";
+    site_list_label => "사이트(S):" / "Sites(S):";
     site_rename => "이름 바꾸기(R)" / "Rename(R)";
     site_delete => "삭제(D)" / "Delete(D)";
     site_duplicate => "복제(I)" / "Duplicate(I)";
@@ -643,7 +645,7 @@ strings! {
     remote_fail_lost => "연결이 끊어졌습니다" / "The connection was lost";
     remote_connecting => "연결 중…" / "Connecting…";
     remote_not_connected => "연결 없음" / "Not connected";
-    remote_hostkey_first => "이 서버를 처음 연결합니다" / "Connecting to this server for the first time";
+    remote_hostkey_first => "이 서버에 처음 연결합니다" / "First connection to this server";
     remote_hostkey_changed => "서버 지문이 전과 다릅니다" / "The server fingerprint has changed";
     remote_hostkey_accept => "수락하고 연결" / "Accept and connect";
 
@@ -687,7 +689,7 @@ strings! {
     queue_remove_all => "전체 삭제" / "Remove all";
 
     // ── 하단 도크 (FR-35·FR-40) ──
-    dock_queue => "전송 큐" / "Transfer queue";
+    dock_queue => "대기열" / "Queued";
     dock_log => "서버 로그" / "Server log";
     dock_success => "성공" / "Succeeded";
     dock_failed => "실패" / "Failed";
@@ -744,10 +746,10 @@ strings! {
         / "Stopped saving because the passwords could not be protected";
     /// 파일 대화를 띄울 창을 찾지 못한 경우 — 실제로는 거의 없다
     site_file_dialog_unavailable
-        => "파일 창을 열지 못했습니다"
-        / "Could not open the file window";
+        => "파일 선택 창을 열지 못했습니다"
+        / "Could not open the file dialog";
     /// 겹치는 사이트 확인
-    site_conflict_title => "같은 서버가 이미 있습니다" / "These servers are already registered";
+    site_conflict_title => "이미 등록된 사이트가 있습니다" / "Sites already registered";
     site_conflict_detail
         => "덮어쓰면 그 사이트의 설정과 로그인 정보가 파일의 것으로 바뀝니다."
         / "Overwriting replaces their settings and sign-in details with the ones in the file.";
@@ -759,7 +761,7 @@ strings! {
     op_session_setup => "세션 준비" / "Session setup";
     op_ssh_handshake => "SSH 협상" / "SSH handshake";
     op_sftp_start => "SFTP 시작" / "SFTP startup";
-    op_home => "홈 확인" / "Home lookup";
+    op_home => "시작 폴더 확인" / "Check home folder";
     op_move => "이동" / "Change directory";
     op_list => "목록" / "Listing";
     op_mkdir => "폴더 만들기" / "Create folder";
@@ -776,7 +778,7 @@ strings! {
     op_quit => "종료" / "Quit";
     op_connect => "연결" / "Connect";
     op_connect_implicit => "묵시적 TLS 연결" / "Implicit TLS connect";
-    op_tls_upgrade => "TLS 승격" / "TLS upgrade";
+    op_tls_upgrade => "TLS 암호화 시작" / "Start TLS encryption";
     op_login => "로그인" / "Log in";
 
     // ── 원격 계층: 상태·오류 ──
@@ -810,8 +812,8 @@ strings! {
     remote_subject_names => "이 폴더의 파일 이름" / "the file names in this folder";
     /// 연결 진행 로그 (FR-40)
     remote_log_connected
-        => "연결 수립, 환영 메시지를 기다림…"
-        / "Connected, waiting for the welcome message…";
+        => "연결했습니다. 서버의 환영 메시지를 기다리는 중…"
+        / "Connected. Waiting for the server's welcome message…";
     remote_log_tls => "TLS로 암호화된 연결입니다." / "The connection is encrypted with TLS.";
     remote_log_plain
         => "암호화되지 않은 연결입니다. 이 서버는 TLS를 지원하지 않습니다."
@@ -941,16 +943,23 @@ pub mod dynamic {
     /// zip 항목을 풀다 못 푼 것이 있을 때 (FR-78) — 몇 개인지와 첫 사유를 적는다
     pub fn zip_extract_failed(count: usize, first: &str) -> String {
         match current() {
-            Language::Korean => format!("zip 항목 {count}개를 풀지 못했습니다 — {first}"),
-            Language::English => format!("Could not extract {count} zip item(s) — {first}"),
+            Language::Korean => {
+                format!("ZIP 파일에서 항목 {count}개의 압축을 풀지 못했습니다 — {first}")
+            }
+            Language::English if count == 1 => {
+                format!("Could not extract 1 item from the ZIP file — {first}")
+            }
+            Language::English => {
+                format!("Could not extract {count} items from the ZIP file — {first}")
+            }
         }
     }
 
     /// zip 안을 읽지 못했을 때 상태 줄 문구 (FR-78) — 자리는 그대로 지킨다
     pub fn zip_open_failed(error: &str) -> String {
         match current() {
-            Language::Korean => format!("zip 을 열지 못했습니다 — {error}"),
-            Language::English => format!("Could not open the zip — {error}"),
+            Language::Korean => format!("ZIP 파일을 열지 못했습니다 — {error}"),
+            Language::English => format!("Could not open the ZIP file — {error}"),
         }
     }
 
@@ -990,10 +999,12 @@ pub mod dynamic {
     }
 
     /// 상태 줄의 선택 통계 — 고른 수와 파일 크기 합 (FR-72). 크기 문자열은 호출부가 만든다
-    pub fn selection_summary(count: usize, size: &str) -> String {
-        match current() {
-            Language::Korean => format!("{count}개 선택 · {size}"),
-            Language::English => format!("{count} selected · {size}"),
+    pub fn selection_summary(count: usize, size: Option<&str>) -> String {
+        match (current(), size) {
+            (Language::Korean, Some(size)) => format!("{count}개 선택 · {size}"),
+            (Language::Korean, None) => format!("{count}개 선택"),
+            (Language::English, Some(size)) => format!("{count} selected · {size}"),
+            (Language::English, None) => format!("{count} selected"),
         }
     }
 
@@ -1116,7 +1127,9 @@ pub mod dynamic {
             }
             (Language::English, 0) => format!("Undone — {done}"),
             (Language::English, _) => {
-                format!("Undone — {done} · skipped {skipped} that changed since")
+                format!(
+                    "Undone — {done} · skipped {skipped} that changed since the original operation"
+                )
             }
         }
     }
@@ -1359,14 +1372,14 @@ pub mod dynamic {
     /// 폴더 재귀 삭제 중 항목 하나를 지우지 못했을 때 — 서버 로그에 남는다
     pub fn log_delete_failed(path: &str, error: &str) -> String {
         match current() {
-            Language::Korean => format!("{path} 를 지우지 못했습니다: {error}"),
+            Language::Korean => format!("삭제하지 못했습니다: {path} — {error}"),
             Language::English => format!("Could not delete {path}: {error}"),
         }
     }
 
     pub fn log_read_failed(path: &str, error: &str) -> String {
         match current() {
-            Language::Korean => format!("{path} 를 읽지 못했습니다: {error}"),
+            Language::Korean => format!("읽지 못했습니다: {path} — {error}"),
             Language::English => format!("Could not read {path}: {error}"),
         }
     }
@@ -1375,10 +1388,10 @@ pub mod dynamic {
     pub fn hostkey_changed_detail(old: &str) -> String {
         match current() {
             Language::Korean => format!(
-                "전에 저장한 지문은 {old} 였습니다. 서버를 다시 설치했거나, 중간에 다른 서버가 끼어든 것일 수 있습니다."
+                "이전에 저장한 지문: {old}. 서버를 다시 설치했거나 제3자가 연결을 가로채고 있을 수 있습니다."
             ),
             Language::English => format!(
-                "The stored fingerprint was {old}. The server may have been reinstalled, or another server may be in the middle."
+                "Previously saved fingerprint: {old}. The server may have been reinstalled, or someone may be intercepting the connection."
             ),
         }
     }
@@ -1387,10 +1400,10 @@ pub mod dynamic {
     pub fn hostkey_changed_reason(old: &str, new: &str) -> String {
         match current() {
             Language::Korean => format!(
-                "서버 지문이 전에 저장해 둔 것과 다릅니다 (저장된 값 {old}, 이번 값 {new}) — 서버를 다시 설치했거나 중간에 다른 서버가 끼어든 것일 수 있습니다"
+                "서버 지문이 전에 저장해 둔 것과 다릅니다 (저장된 값 {old}, 이번 값 {new}) — 서버를 다시 설치했거나 제3자가 연결을 가로채고 있을 수 있습니다"
             ),
             Language::English => format!(
-                "The server fingerprint differs from the stored one (stored {old}, now {new}) — the server may have been reinstalled, or another server may be in the middle"
+                "The server fingerprint differs from the stored one (stored {old}, now {new}) — the server may have been reinstalled, or someone may be intercepting the connection"
             ),
         }
     }
@@ -1513,12 +1526,17 @@ pub mod dynamic {
             match current() {
                 Language::Korean => {
                     out.push_str(&format!(
-                        " · {unreadable}개는 비밀번호를 읽지 못해 뺐습니다"
+                        " · 사이트 {unreadable}개의 비밀번호는 읽을 수 없어 내보낸 파일에 포함하지 않았습니다"
                     ));
+                }
+                Language::English if unreadable == 1 => {
+                    out.push_str(
+                        " · The password for 1 site could not be read and was omitted from the export",
+                    );
                 }
                 Language::English => {
                     out.push_str(&format!(
-                        " · {unreadable} of them lost their password (it could not be read)"
+                        " · Passwords for {unreadable} sites could not be read and were omitted from the export"
                     ));
                 }
             }
@@ -1547,12 +1565,15 @@ pub mod dynamic {
             match current() {
                 Language::Korean => {
                     out.push_str(&format!(
-                        " · {password_failed}개는 비밀번호를 저장하지 못했습니다"
+                        " · 사이트 {password_failed}개의 비밀번호를 저장하지 못했습니다"
                     ));
+                }
+                Language::English if password_failed == 1 => {
+                    out.push_str(" · Could not save the password for 1 site");
                 }
                 Language::English => {
                     out.push_str(&format!(
-                        " · {password_failed} could not have their password saved"
+                        " · Could not save passwords for {password_failed} sites"
                     ));
                 }
             }
@@ -1827,7 +1848,7 @@ mod tests {
         set_language(LanguageSetting::English);
         assert_eq!(
             dynamic::undo_done(2, 1),
-            "Undone — 2 · skipped 1 that changed since"
+            "Undone — 2 · skipped 1 that changed since the original operation"
         );
     }
 
@@ -1858,7 +1879,7 @@ mod tests {
             "결과가 많아 처음 100000개만 보입니다"
         );
         assert_eq!(
-            dynamic::selection_summary(3, "1.20 MB"),
+            dynamic::selection_summary(3, Some("1.20 MB")),
             "3개 선택 · 1.20 MB"
         );
 
@@ -1870,7 +1891,7 @@ mod tests {
             "Too many results — showing the first 100000"
         );
         assert_eq!(
-            dynamic::selection_summary(3, "1.20 MB"),
+            dynamic::selection_summary(3, Some("1.20 MB")),
             "3 selected · 1.20 MB"
         );
     }
@@ -2063,7 +2084,7 @@ mod tests {
         );
         assert_eq!(
             dynamic::log_read_failed("/x", "denied"),
-            "/x 를 읽지 못했습니다: denied"
+            "읽지 못했습니다: /x — denied"
         );
         assert_eq!(
             dynamic::hostkey_unverifiable("바뀜"),
@@ -2080,11 +2101,11 @@ mod tests {
         // 줄을 이어 붙인 문장은 **공백이 접히는 자리**가 어긋나기 쉽다 — 한 칸인지 본다
         assert_eq!(
             dynamic::hostkey_changed_detail("ab:cd"),
-            "전에 저장한 지문은 ab:cd 였습니다. 서버를 다시 설치했거나, 중간에 다른 서버가 끼어든 것일 수 있습니다."
+            "이전에 저장한 지문: ab:cd. 서버를 다시 설치했거나 제3자가 연결을 가로채고 있을 수 있습니다."
         );
         assert_eq!(
             dynamic::hostkey_changed_reason("ab:cd", "ef:gh"),
-            "서버 지문이 전에 저장해 둔 것과 다릅니다 (저장된 값 ab:cd, 이번 값 ef:gh) — 서버를 다시 설치했거나 중간에 다른 서버가 끼어든 것일 수 있습니다"
+            "서버 지문이 전에 저장해 둔 것과 다릅니다 (저장된 값 ab:cd, 이번 값 ef:gh) — 서버를 다시 설치했거나 제3자가 연결을 가로채고 있을 수 있습니다"
         );
     }
 
@@ -2136,7 +2157,7 @@ mod tests {
         );
         assert_eq!(
             dynamic::site_export_done(3, 1),
-            "사이트 3개를 저장했습니다 · 비밀번호가 함께 담겼습니다 · 1개는 비밀번호를 읽지 못해 뺐습니다"
+            "사이트 3개를 저장했습니다 · 비밀번호가 함께 담겼습니다 · 사이트 1개의 비밀번호는 읽을 수 없어 내보낸 파일에 포함하지 않았습니다"
         );
         // 사이트가 없어도 문장이 성립한다
         assert_eq!(
@@ -2151,7 +2172,7 @@ mod tests {
         );
         assert_eq!(
             dynamic::site_export_done(3, 2),
-            "Saved 3 sites · passwords included · 2 of them lost their password (it could not be read)"
+            "Saved 3 sites · passwords included · Passwords for 2 sites could not be read and were omitted from the export"
         );
     }
 
@@ -2199,12 +2220,12 @@ mod tests {
     fn 팔레트_문구는_두_언어를_모두_낸다() {
         // FR-75 — 기대값은 원문 리터럴이고 언어를 잠근다
         let _guard = LanguageGuard::lock(LanguageSetting::Korean);
-        assert_eq!(palette_empty(), "찾은 곳이 없습니다");
+        assert_eq!(palette_empty(), "검색 결과가 없습니다");
         assert_eq!(palette_source_recent(), "최근");
         assert_eq!(palette_source_favorite(), "즐겨찾기");
         assert_eq!(palette_source_tab(), "탭");
         assert_eq!(palette_source_workspace(), "워크스페이스");
-        assert!(palette_placeholder().starts_with("가 본 곳"));
+        assert!(palette_placeholder().starts_with("최근 폴더"));
 
         set_language(LanguageSetting::English);
         assert_eq!(palette_empty(), "No matches");
@@ -2212,7 +2233,7 @@ mod tests {
         assert_eq!(palette_source_favorite(), "Favorite");
         assert_eq!(palette_source_tab(), "Tab");
         assert_eq!(palette_source_workspace(), "Workspace");
-        assert!(palette_placeholder().starts_with("Go to"));
+        assert!(palette_placeholder().starts_with("Search recent"));
     }
 
     #[test]
@@ -2242,11 +2263,11 @@ mod tests {
         assert_eq!(zip_bad_name(), "Windows에서 쓸 수 없는 이름입니다");
         assert_eq!(
             dynamic::zip_open_failed("깨짐"),
-            "zip 을 열지 못했습니다 — 깨짐"
+            "ZIP 파일을 열지 못했습니다 — 깨짐"
         );
         assert_eq!(
             dynamic::zip_extract_failed(2, "a.txt: 이유"),
-            "zip 항목 2개를 풀지 못했습니다 — a.txt: 이유"
+            "ZIP 파일에서 항목 2개의 압축을 풀지 못했습니다 — a.txt: 이유"
         );
 
         set_language(LanguageSetting::English);
@@ -2254,11 +2275,11 @@ mod tests {
         assert_eq!(zip_bad_name(), "The name isn't valid on Windows");
         assert_eq!(
             dynamic::zip_open_failed("broken"),
-            "Could not open the zip — broken"
+            "Could not open the ZIP file — broken"
         );
         assert_eq!(
             dynamic::zip_extract_failed(1, "x"),
-            "Could not extract 1 zip item(s) — x"
+            "Could not extract 1 item from the ZIP file — x"
         );
     }
 
@@ -2267,14 +2288,14 @@ mod tests {
         // FR-76 — 기대값은 원문 리터럴이고 언어를 잠근다
         let _guard = LanguageGuard::lock(LanguageSetting::Korean);
         assert_eq!(preview_nothing(), "고른 파일이 없습니다");
-        assert_eq!(preview_remote(), "원격 파일은 미리보지 않습니다");
-        assert_eq!(preview_binary(), "미리볼 수 없는 형식입니다");
+        assert_eq!(preview_remote(), "원격 파일은 미리 볼 수 없습니다");
+        assert_eq!(preview_binary(), "미리 볼 수 없는 형식입니다");
         assert_eq!(preview_failed(), "읽지 못했습니다");
         assert_eq!(preview_loading(), "읽는 중…");
 
         set_language(LanguageSetting::English);
         assert_eq!(preview_nothing(), "No file selected");
-        assert_eq!(preview_remote(), "Remote files are not previewed");
+        assert_eq!(preview_remote(), "Remote files can't be previewed");
         assert_eq!(preview_binary(), "This file can't be previewed");
         assert_eq!(preview_failed(), "Couldn't read this file");
         assert_eq!(preview_loading(), "Loading…");

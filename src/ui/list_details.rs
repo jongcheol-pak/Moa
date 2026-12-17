@@ -437,6 +437,7 @@ pub(crate) fn cell_text<R: ListRow>(
                 format_size(entry.size())
             }
         }
+        ColumnKind::Type if entry.is_parent() => String::new(),
         ColumnKind::Type => type_name.to_owned(),
         // 시각을 모르는 줄(상위 이동 `..`·서버가 시각을 주지 않은 항목)은 빈칸이다 —
         // 0을 그대로 옮기면 FILETIME의 기점인 `1601-01-01`이 진짜 날짜인 양 보인다
@@ -916,6 +917,19 @@ mod tests {
         assert_eq!(
             cell_text(&link, "링크", ColumnKind::Name, false),
             "current → /releases/2026-08.tar.gz"
+        );
+    }
+
+    #[test]
+    fn 상위_이동_줄의_종류_칸은_비어_있다() {
+        let mut 상위 = remote_entry("..", None, None);
+        상위.is_dir = true;
+        assert_eq!(cell_text(&상위, "파일 폴더", ColumnKind::Type, true), "");
+        let mut 폴더 = remote_entry("dir", None, None);
+        폴더.is_dir = true;
+        assert_eq!(
+            cell_text(&폴더, "파일 폴더", ColumnKind::Type, true),
+            "파일 폴더"
         );
     }
 

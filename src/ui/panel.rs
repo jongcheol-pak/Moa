@@ -2462,7 +2462,7 @@ impl PanelState {
         match self.list.selection_summary() {
             Some((count, bytes)) => crate::i18n::dynamic::selection_summary(
                 count,
-                &crate::panel::file_list::format_size(bytes),
+                bytes.map(crate::panel::file_list::format_size).as_deref(),
             ),
             None => {
                 let (dirs, files) = self.list.counts();

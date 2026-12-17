@@ -265,6 +265,15 @@ fn mark_symbol(mark: crate::ui::tabs::TabMark, remote: bool) -> MarkSymbol {
     }
 }
 
+fn mark_tooltip(mark: crate::ui::tabs::TabMark) -> Option<&'static str> {
+    use crate::ui::tabs::TabMark;
+    match mark {
+        TabMark::Download => Some(crate::i18n::tabs_mark_download()),
+        TabMark::Upload => Some(crate::i18n::tabs_mark_upload()),
+        TabMark::Plain => None,
+    }
+}
+
 pub fn mark_icon(mark: crate::ui::tabs::TabMark, remote: bool) -> gpui_component::Icon {
     match mark_symbol(mark, remote) {
         MarkSymbol::Down => gpui_component::Icon::new(crate::ui::icon::Icon::ArrowDown.lucide()),
@@ -371,6 +380,12 @@ pub fn tab_strip(
                     .when(tab.mark != crate::ui::tabs::TabMark::Plain, |icon| {
                         let mark = format!("tab-mark-{index}-{:?}", tab.mark).to_lowercase();
                         icon.child(div().debug_selector(move || mark))
+                    })
+                    .id(("tab-icon", index))
+                    .when_some(mark_tooltip(tab.mark), |icon, tip| {
+                        icon.tooltip(move |window, cx| {
+                            gpui_component::tooltip::Tooltip::new(tip).build(window, cx)
+                        })
                     })
                     .child(
                         mark_icon(tab.mark, tab.remote)

@@ -1288,16 +1288,21 @@ impl FileListView {
     /// 고른 것의 수와 그중 파일 크기의 합 — 고른 것이 없으면 `None` (FR-72).
     ///
     /// `..` 줄은 세지 않는다. 폴더는 수에만 든다 — 계산 중인 폴더 크기를 더하면 합계가 계산이
-    /// 끝날 때마다 흔들린다. 고른 것만 훑으므로 프레임마다 불러도 전량을 훑지 않는다
-    pub fn selection_summary(&self) -> Option<(usize, u64)> {
-        fn sum<R: ListRow>(rows: &[R], selection: &BTreeSet<usize>) -> (usize, u64) {
+    /// 끝날 때마다 흔들린다. 파일을 하나도 고르지 않았으면 크기는 `None`이다 — 폴더만 골랐는데
+    /// `0.00 KB`를 보이면 폴더가 비었다고 읽힌다. 고른 것만 훑으므로 프레임마다 불러도 전량을 훑지 않는다
+    pub fn selection_summary(&self) -> Option<(usize, Option<u64>)> {
+        fn sum<R: ListRow>(rows: &[R], selection: &BTreeSet<usize>) -> (usize, Option<u64>) {
             selection
                 .iter()
                 .filter_map(|&index| rows.get(index))
                 .filter(|row| !row.is_parent())
-                .fold((0, 0), |(count, bytes), row| {
-                    let size = if row.is_dir() { 0 } else { row.size() };
-                    (count + 1, bytes.saturating_add(size))
+                .fold((0, None), |(count, bytes): (usize, Option<u64>), row| {
+                    if row.is_dir() {
+                        (count + 1, bytes)
+                    } else {
+                        let total = bytes.unwrap_or(0).saturating_add(row.size());
+                        (count + 1, Some(total))
+                    }
                 })
         }
         let (count, bytes) = match &self.model {
@@ -2620,7 +2625,13 @@ mod tests {
         ]);
         assert_eq!(v.selection_summary(), None, "고른 것이 없는데 통계가 섰다");
         v.selection = (0..4).collect();
-        assert_eq!(v.selection_summary(), Some((3, 123)));
+        assert_eq!(v.selection_summary(), Some((3, Some(123))));
+        v.selection = [1].into_iter().collect();
+        assert_eq!(
+            v.selection_summary(),
+            Some((1, None)),
+            "폴더만 골랐는데 크기가 섰다"
+        );
     }
 
     #[test]
@@ -2631,7 +2642,7 @@ mod tests {
             (remote("a.bin", false, 2048), "파일"),
         ]);
         v.selection = (0..3).collect();
-        assert_eq!(v.selection_summary(), Some((2, 2048)));
+        assert_eq!(v.selection_summary(), Some((2, Some(2048))));
     }
 
     /// `n` 개의 파일 행 — 이름이 차례대로 정렬되게 붙인다
