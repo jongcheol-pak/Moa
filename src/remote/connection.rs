@@ -101,12 +101,6 @@ pub struct TransferRequest {
     pub direction: TransferDirection,
     pub remote: RemotePath,
     pub local: PathBuf,
-    /// 이어받기 시작점 — 0이면 처음부터.
-    ///
-    /// **받기는 이 값을 쓰지 않는다** — 받다 만 파일의 크기를 재는 것은 파일시스템 호출이라
-    /// 화면 쪽에서 하면 프레임이 멈춘다(AGENTS: UI 스레드 블로킹 I/O 금지). 그래서 **워커가**
-    /// 아래 `remote_size`와 실제 파일 크기로 직접 정한다. 보내기는 호출부가 정한 값을 쓴다
-    pub offset: u64,
     /// 서버가 가진 파일 크기 — 받기에서 이어받기 지점을 정하는 데 쓴다(0이면 모른다)
     pub remote_size: u64,
 }
@@ -323,6 +317,7 @@ impl Connection {
                 cancel: worker_cancel,
                 shutdown: worker_shutdown,
                 retry,
+                upload_listing: None,
             });
             worker_finished.store(true, Ordering::SeqCst);
         });
@@ -539,6 +534,7 @@ struct Worker {
     cancel: Arc<AtomicU64>,
     shutdown: Arc<AtomicBool>,
     retry: RetryPolicy,
+    upload_listing: Option<(RemotePath, Vec<RemoteEntry>, Instant)>,
 }
 
 impl Worker {
@@ -563,6 +559,9 @@ impl Worker {
 fn worker(mut worker: Worker) {
     // 명령 송신부가 사라지면 `recv`가 실패한다 — 이 연결은 더 쓰이지 않으므로 끝낸다
     while let Ok(command) = worker.rx.recv() {
+        if !matches!(command, ConnCommand::Transfer(_)) {
+            worker.upload_listing = None;
+        }
         match command {
             ConnCommand::Stop => break,
             ConnCommand::Connect => {
@@ -973,16 +972,22 @@ fn run_transfer(worker: &mut Worker, request: TransferRequest) -> (bool, Option<
 }
 
 fn transfer(worker: &mut Worker, request: &TransferRequest) -> RemoteResult<u64> {
-    // 받기의 이어받기 지점은 **여기서** 정한다 — 받다 만 파일의 크기를 재는 것은
-    // 파일시스템 호출이고, 그것을 화면 쪽에서 하면 프레임이 멈춘다 (AGENTS)
-    let offset = match request.direction {
-        TransferDirection::Download => {
-            let done = std::fs::metadata(&request.local)
-                .map(|meta| meta.len())
-                .unwrap_or(0);
-            crate::remote::transfer::resume_offset(done, request.remote_size)
+    let local_len = std::fs::metadata(&request.local)
+        .map(|meta| meta.len())
+        .unwrap_or(0);
+    let (offset, plan) = match request.direction {
+        TransferDirection::Download => (
+            crate::remote::transfer::resume_offset(local_len, request.remote_size),
+            UploadPlan::Direct,
+        ),
+        TransferDirection::Upload => {
+            let entries = request
+                .remote
+                .parent()
+                .and_then(|dir| upload_listing(worker, &dir));
+            let plan = upload_plan(entries.as_deref(), &request.remote, local_len);
+            (plan.offset(), plan)
         }
-        TransferDirection::Upload => request.offset,
     };
     let mut progress = ThrottledProgress {
         tx: worker.tx.clone(),
@@ -1005,14 +1010,144 @@ fn transfer(worker: &mut Worker, request: &TransferRequest) -> RemoteResult<u64>
         }
         TransferDirection::Upload => {
             let mut file = File::open(&request.local).map_err(local_error)?;
-            if offset > 0 {
-                file.seek(SeekFrom::Start(offset)).map_err(local_error)?;
+            let result = run_upload(
+                worker.session.as_mut(),
+                &request.remote,
+                plan.clone(),
+                &mut file,
+                &mut progress,
+            );
+            match &result {
+                Ok(size) => note_uploaded(worker, &request.remote, &plan, *size),
+                Err(_) => worker.upload_listing = None,
             }
-            worker
-                .session
-                .upload(&request.remote, &mut file, offset, &mut progress)
+            result
         }
     }
+}
+
+const UPLOAD_TEMP_SUFFIX: &str = ".moa-part";
+
+#[derive(Debug, Clone, PartialEq)]
+enum UploadPlan {
+    Direct,
+    ViaTemp {
+        temp: RemotePath,
+        offset: u64,
+        mode: Option<u32>,
+        replaces: bool,
+    },
+}
+
+impl UploadPlan {
+    fn offset(&self) -> u64 {
+        match self {
+            UploadPlan::Direct => 0,
+            UploadPlan::ViaTemp { offset, .. } => *offset,
+        }
+    }
+}
+
+const UPLOAD_LISTING_TTL: Duration = Duration::from_secs(30);
+
+fn upload_listing(worker: &mut Worker, dir: &RemotePath) -> Option<Vec<RemoteEntry>> {
+    if let Some((cached, entries, at)) = &worker.upload_listing
+        && cached == dir
+        && at.elapsed() < UPLOAD_LISTING_TTL
+    {
+        return Some(entries.clone());
+    }
+    let entries = worker.session.list(dir).ok()?;
+    worker.upload_listing = Some((dir.clone(), entries.clone(), Instant::now()));
+    Some(entries)
+}
+
+fn note_uploaded(worker: &mut Worker, remote: &RemotePath, plan: &UploadPlan, size: u64) {
+    let (Some((dir, entries, _)), Some(name)) =
+        (worker.upload_listing.as_mut(), remote.file_name())
+    else {
+        return;
+    };
+    if remote.parent().as_ref() != Some(dir) {
+        return;
+    }
+    let temp_name = format!("{name}{UPLOAD_TEMP_SUFFIX}");
+    entries.retain(|entry| entry.name != name && entry.name != temp_name);
+    entries.push(RemoteEntry {
+        name: name.to_owned(),
+        is_dir: false,
+        is_symlink: false,
+        link_target: None,
+        size,
+        modified: None,
+        mode: match plan {
+            UploadPlan::ViaTemp { mode, .. } => *mode,
+            UploadPlan::Direct => None,
+        },
+        owner: None,
+    });
+}
+
+fn upload_plan(entries: Option<&[RemoteEntry]>, remote: &RemotePath, local_len: u64) -> UploadPlan {
+    let (Some(parent), Some(name), Some(entries)) = (remote.parent(), remote.file_name(), entries)
+    else {
+        return UploadPlan::Direct;
+    };
+    let temp_name = format!("{name}{UPLOAD_TEMP_SUFFIX}");
+    let existing = entries.iter().find(|entry| entry.name == name);
+    if existing.is_some_and(|entry| entry.mode.is_none()) {
+        return UploadPlan::Direct;
+    }
+    let offset = entries
+        .iter()
+        .find(|entry| entry.name == temp_name)
+        .map_or(0, |entry| entry.size);
+    UploadPlan::ViaTemp {
+        temp: parent.join(&temp_name),
+        offset: if offset <= local_len { offset } else { 0 },
+        mode: existing.and_then(|entry| entry.mode),
+        replaces: existing.is_some(),
+    }
+}
+
+fn run_upload(
+    session: &mut dyn RemoteSession,
+    remote: &RemotePath,
+    plan: UploadPlan,
+    file: &mut File,
+    progress: &mut dyn Progress,
+) -> RemoteResult<u64> {
+    let UploadPlan::ViaTemp {
+        temp,
+        offset,
+        mode,
+        replaces,
+    } = plan
+    else {
+        return session.upload(remote, file, 0, progress);
+    };
+    file.seek(SeekFrom::Start(offset)).map_err(local_error)?;
+    let moved = match session.upload(&temp, file, offset, progress) {
+        Ok(moved) => moved,
+        Err(RemoteError::Cancelled) => {
+            let _ = session.remove(&temp);
+            return Err(RemoteError::Cancelled);
+        }
+        Err(err) => return Err(err),
+    };
+    if session.rename(&temp, remote).is_err() {
+        if !replaces {
+            let _ = session.remove(&temp);
+            file.seek(SeekFrom::Start(0)).map_err(local_error)?;
+            return session.upload(remote, file, 0, progress);
+        }
+        session.remove(remote)?;
+        session.rename(&temp, remote)?;
+    }
+    if let Some(mode) = mode {
+        let _ = session.chmod(remote, mode);
+    }
+    Ok(offset + moved)
 }
 
 /// 받을 파일을 연다. 이어받기면 있던 파일을 자르지 않고 그 지점부터 이어 쓴다.
@@ -1142,7 +1277,6 @@ mod tests {
             direction: TransferDirection::Download,
             remote: RemotePath::new("/big.bin"),
             local: local.clone(),
-            offset: 0,
             remote_size: 0,
         }));
         wait_until(Duration::from_secs(2), || {
@@ -1472,7 +1606,6 @@ mod tests {
             direction: TransferDirection::Download,
             remote: RemotePath::new("/x.bin"),
             local: local.clone(),
-            offset: 0,
             remote_size: 0,
         }));
         let events = wait_for(&mut connection, Duration::from_secs(3), |events| {
@@ -1524,7 +1657,6 @@ mod tests {
             direction: TransferDirection::Download,
             remote: RemotePath::new("/x.bin"),
             local: local.clone(),
-            offset: 0,
             remote_size: 0,
         }));
         // **「오지 않았다」를 시간으로 재지 않는다** — 다음 명령의 답이 오면 앞 명령이
@@ -2306,7 +2438,6 @@ mod tests {
             direction: TransferDirection::Download,
             remote: RemotePath::new("/a.txt"),
             local: local.clone(),
-            offset: 0,
             remote_size: 0,
         }));
         connection.send(ConnCommand::List {
@@ -2365,7 +2496,6 @@ mod tests {
             direction: TransferDirection::Download,
             remote: RemotePath::new("/big.bin"),
             local: local.clone(),
-            offset: 0,
             remote_size: 0,
         }));
         wait_until(Duration::from_secs(2), || {
@@ -2877,5 +3007,267 @@ mod tests {
             "{events:?}"
         );
         assert!(server.deleted().is_empty());
+    }
+
+    #[derive(Default)]
+    struct 메모리_세션 {
+        files: std::collections::BTreeMap<String, (Vec<u8>, Option<u32>)>,
+        fail_after: Option<usize>,
+        cancel_after: Option<usize>,
+        refuse_rename_over: bool,
+        uploads: Vec<(String, u64)>,
+        chmods: Vec<(String, u32)>,
+    }
+
+    impl RemoteSession for 메모리_세션 {
+        fn connect(&mut self, _site: &SiteRecord) -> RemoteResult<()> {
+            Ok(())
+        }
+        fn login(&mut self, _site: &SiteRecord, _password: &str) -> RemoteResult<()> {
+            Ok(())
+        }
+        fn pwd(&mut self) -> RemoteResult<RemotePath> {
+            Ok(RemotePath::new("/"))
+        }
+        fn list(&mut self, path: &RemotePath) -> RemoteResult<Vec<RemoteEntry>> {
+            Ok(self
+                .files
+                .iter()
+                .filter_map(|(full, (bytes, mode))| {
+                    let full = RemotePath::new(full);
+                    (full.parent().as_ref() == Some(path)).then(|| {
+                        let mut entry = fake_entry(full.file_name().unwrap_or_default(), false);
+                        entry.size = bytes.len() as u64;
+                        entry.mode = *mode;
+                        entry
+                    })
+                })
+                .collect())
+        }
+        fn cwd(&mut self, _path: &RemotePath) -> RemoteResult<()> {
+            Ok(())
+        }
+        fn mkdir(&mut self, _path: &RemotePath) -> RemoteResult<()> {
+            Ok(())
+        }
+        fn remove(&mut self, path: &RemotePath) -> RemoteResult<()> {
+            self.files.remove(path.as_str());
+            Ok(())
+        }
+        fn rmdir(&mut self, _path: &RemotePath) -> RemoteResult<()> {
+            Ok(())
+        }
+        fn rename(&mut self, from: &RemotePath, to: &RemotePath) -> RemoteResult<()> {
+            if self.refuse_rename_over && self.files.contains_key(to.as_str()) {
+                return Err(RemoteError::Protocol {
+                    detail: "이미 있다".to_owned(),
+                });
+            }
+            let moved = self
+                .files
+                .remove(from.as_str())
+                .ok_or(RemoteError::Protocol {
+                    detail: "없다".to_owned(),
+                })?;
+            self.files.insert(to.as_str().to_owned(), moved);
+            Ok(())
+        }
+        fn chmod(&mut self, path: &RemotePath, mode: u32) -> RemoteResult<()> {
+            self.chmods.push((path.as_str().to_owned(), mode));
+            if let Some((_, held)) = self.files.get_mut(path.as_str()) {
+                *held = Some(mode);
+            }
+            Ok(())
+        }
+        fn download(
+            &mut self,
+            _path: &RemotePath,
+            _dest: &mut dyn std::io::Write,
+            _offset: u64,
+            _progress: &mut dyn Progress,
+        ) -> RemoteResult<u64> {
+            Ok(0)
+        }
+        fn upload(
+            &mut self,
+            path: &RemotePath,
+            src: &mut dyn std::io::Read,
+            offset: u64,
+            _progress: &mut dyn Progress,
+        ) -> RemoteResult<u64> {
+            self.uploads.push((path.as_str().to_owned(), offset));
+            let mut incoming = Vec::new();
+            src.read_to_end(&mut incoming)
+                .map_err(|e| RemoteError::Transfer {
+                    detail: e.to_string(),
+                    transferred: 0,
+                })?;
+            let stop = self.fail_after.or(self.cancel_after);
+            let written = stop.map_or(incoming.len(), |n| n.min(incoming.len()));
+            let entry = self
+                .files
+                .entry(path.as_str().to_owned())
+                .or_insert((Vec::new(), None));
+            entry
+                .0
+                .truncate(usize::try_from(offset).unwrap_or(usize::MAX));
+            entry.0.extend_from_slice(&incoming[..written]);
+            if self.cancel_after.is_some() {
+                return Err(RemoteError::Cancelled);
+            }
+            if self.fail_after.is_some() {
+                return Err(RemoteError::Transfer {
+                    detail: "끊김".to_owned(),
+                    transferred: written as u64,
+                });
+            }
+            Ok(written as u64)
+        }
+        fn noop(&mut self) -> RemoteResult<()> {
+            Ok(())
+        }
+        fn quit(&mut self) -> RemoteResult<()> {
+            Ok(())
+        }
+    }
+
+    const 새_내용: &[u8] = b"NEW-CONTENT";
+
+    fn 올리기(session: &mut 메모리_세션, 이름: &str) -> RemoteResult<u64> {
+        let local = temp_path(&format!("upload_{이름}"));
+        std::fs::write(&local, 새_내용).expect("로컬 파일");
+        let remote = RemotePath::new("/d/a.txt");
+        let entries = session.list(&RemotePath::new("/d")).ok();
+        let plan = upload_plan(entries.as_deref(), &remote, 새_내용.len() as u64);
+        let mut file = File::open(&local).expect("열기");
+        let result = run_upload(
+            session,
+            &remote,
+            plan,
+            &mut file,
+            &mut crate::remote::types::NoProgress,
+        );
+        drop(file);
+        let _ = std::fs::remove_file(&local);
+        result
+    }
+
+    fn 원본이_있는_세션(mode: Option<u32>) -> 메모리_세션 {
+        let mut session = 메모리_세션::default();
+        session
+            .files
+            .insert("/d/a.txt".to_owned(), (b"OLD".to_vec(), mode));
+        session
+    }
+
+    fn 내용(session: &메모리_세션, path: &str) -> Option<Vec<u8>> {
+        session.files.get(path).map(|(bytes, _)| bytes.clone())
+    }
+
+    #[test]
+    fn 업로드가_실패해도_원격_원본은_그대로다() {
+        let mut session = 원본이_있는_세션(Some(0o644));
+        session.fail_after = Some(4);
+        assert!(올리기(&mut session, "fail").is_err());
+        assert_eq!(내용(&session, "/d/a.txt"), Some(b"OLD".to_vec()));
+    }
+
+    #[test]
+    fn 업로드_재시도는_임시_파일_크기부터_잇는다() {
+        let mut session = 원본이_있는_세션(Some(0o644));
+        session.files.insert(
+            "/d/a.txt.moa-part".to_owned(),
+            (새_내용[..4].to_vec(), None),
+        );
+        let moved = 올리기(&mut session, "resume").expect("성공");
+        assert_eq!(moved, 새_내용.len() as u64);
+        assert_eq!(session.uploads, vec![("/d/a.txt.moa-part".to_owned(), 4)]);
+        assert_eq!(내용(&session, "/d/a.txt"), Some(새_내용.to_vec()));
+        assert_eq!(내용(&session, "/d/a.txt.moa-part"), None);
+    }
+
+    #[test]
+    fn 업로드_뒤_원래_권한이_남는다() {
+        let mut session = 원본이_있는_세션(Some(0o755));
+        올리기(&mut session, "mode").expect("성공");
+        assert_eq!(session.chmods, vec![("/d/a.txt".to_owned(), 0o755)]);
+        assert_eq!(
+            session.files.get("/d/a.txt").map(|(_, mode)| *mode),
+            Some(Some(0o755))
+        );
+    }
+
+    #[test]
+    fn 업로드_원본_권한을_모르면_바로_덮어쓴다() {
+        let mut session = 원본이_있는_세션(None);
+        올리기(&mut session, "nomode").expect("성공");
+        assert_eq!(session.uploads, vec![("/d/a.txt".to_owned(), 0)]);
+        assert_eq!(내용(&session, "/d/a.txt"), Some(새_내용.to_vec()));
+    }
+
+    #[test]
+    fn 업로드_덮어쓰는_바꾸기가_거부되면_원본을_지우고_다시_바꾼다() {
+        let mut session = 원본이_있는_세션(Some(0o644));
+        session.refuse_rename_over = true;
+        올리기(&mut session, "refuse").expect("성공");
+        assert_eq!(session.uploads, vec![("/d/a.txt.moa-part".to_owned(), 0)]);
+        assert_eq!(내용(&session, "/d/a.txt"), Some(새_내용.to_vec()));
+        assert_eq!(내용(&session, "/d/a.txt.moa-part"), None);
+    }
+
+    #[test]
+    fn 업로드_취소_뒤_임시_파일이_남지_않는다() {
+        let mut session = 원본이_있는_세션(Some(0o644));
+        session.cancel_after = Some(3);
+        assert!(matches!(
+            올리기(&mut session, "cancel"),
+            Err(RemoteError::Cancelled)
+        ));
+        assert_eq!(내용(&session, "/d/a.txt.moa-part"), None);
+        assert_eq!(내용(&session, "/d/a.txt"), Some(b"OLD".to_vec()));
+    }
+
+    #[test]
+    fn 업로드_같은_폴더에_연달아_올리면_목록을_한_번만_읽는다() {
+        let server = FakeServer::new();
+        server.set_entries("/d", Vec::new());
+        let mut connection = spawn(&server, fast_retry());
+        connection.send(ConnCommand::Connect);
+        let local = temp_path("upload_burst");
+        std::fs::write(&local, 새_내용).expect("로컬 파일");
+        for n in 1..=3u64 {
+            connection.send(ConnCommand::Transfer(TransferRequest {
+                id: TransferId(n),
+                direction: TransferDirection::Upload,
+                remote: RemotePath::new(&format!("/d/{n}.txt")),
+                local: local.clone(),
+                remote_size: 0,
+            }));
+        }
+        let events = wait_for(&mut connection, Duration::from_secs(3), |events| {
+            events
+                .iter()
+                .filter(|event| matches!(event, ConnEvent::TransferDone { .. }))
+                .count()
+                == 3
+        });
+        assert!(
+            events
+                .iter()
+                .all(|event| !matches!(event, ConnEvent::TransferDone { result: Err(_), .. })),
+            "{events:?}"
+        );
+        let lists = server.calls().iter().filter(|call| *call == "list").count();
+        assert_eq!(lists, 1, "파일마다 폴더 목록을 다시 읽었다");
+        let _ = std::fs::remove_file(&local);
+    }
+
+    #[test]
+    fn 업로드_새_파일도_임시_이름을_거쳐_생긴다() {
+        let mut session = 메모리_세션::default();
+        올리기(&mut session, "new").expect("성공");
+        assert_eq!(session.uploads, vec![("/d/a.txt.moa-part".to_owned(), 0)]);
+        assert_eq!(내용(&session, "/d/a.txt"), Some(새_내용.to_vec()));
+        assert!(session.chmods.is_empty());
     }
 }

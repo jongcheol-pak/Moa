@@ -315,7 +315,6 @@ impl TransferRunner {
                     direction: item.direction,
                     remote: item.remote.clone(),
                     local: working_path.clone(),
-                    offset: 0,
                     remote_size: item.size,
                 };
                 if !manager.send(conn, ConnCommand::Transfer(request)) {
