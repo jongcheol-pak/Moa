@@ -66,7 +66,9 @@ pub fn connections(
                         Button::new("sites-refresh")
                             .ghost()
                             .xsmall()
-                            .icon(IconName::Redo)
+                            .icon(gpui_component::Icon::new(
+                                crate::ui::icon::Icon::ArrowClockwise.lucide(),
+                            ))
                             .tooltip(crate::i18n::sidebar_refresh_sites())
                             .on_click(move |_, window, cx| {
                                 refresh(SidebarAction::RefreshSites, window, cx)
