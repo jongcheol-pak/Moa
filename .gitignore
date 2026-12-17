@@ -7,7 +7,6 @@
 /docs/*
 !/docs/conventions.md
 !/docs/decisions.md
-!/docs/decisions-archive.md
 !/docs/AppIcon.ico
 !/docs/AppIcon.png
 /plan.md
