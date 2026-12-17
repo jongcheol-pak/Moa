@@ -290,7 +290,11 @@ impl RemoteSession for FtpSession {
                     self.secure = true;
                     secure
                 }
-                Err(_) if explicit == Encryption::ExplicitIfAvailable => open_plain()?,
+                Err(FtpError::UnexpectedResponse(_))
+                    if explicit == Encryption::ExplicitIfAvailable =>
+                {
+                    open_plain()?
+                }
                 Err(err) => return Err(classify(err, RemoteOp::TlsUpgrade, None)),
             },
         };
@@ -828,6 +832,59 @@ mod tests {
         site.port = port;
         site.encryption = encryption;
         site
+    }
+
+    fn auth_에_답하는_서버(
+        auth_reply: &'static [u8],
+    ) -> (u16, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+        use std::io::BufRead;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        let accepted = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let count = std::sync::Arc::clone(&accepted);
+        std::thread::spawn(move || {
+            for socket in listener.incoming().flatten() {
+                count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                std::thread::spawn(move || {
+                    let mut writer = socket.try_clone().expect("clone");
+                    let _ = writer.write_all(b"220 ready\r\n");
+                    for line in std::io::BufReader::new(socket).lines() {
+                        let Ok(line) = line else { break };
+                        let reply: &[u8] = if line.starts_with("AUTH") {
+                            auth_reply
+                        } else {
+                            b"200 ok\r\n"
+                        };
+                        if writer.write_all(reply).is_err() {
+                            break;
+                        }
+                    }
+                });
+            }
+        });
+        (port, accepted)
+    }
+
+    #[test]
+    fn tls_강등은_auth_를_거부한_서버에만_한다() {
+        let (port, accepted) = auth_에_답하는_서버(b"534 no tls\r\n");
+        let mut session = FtpSession::with_timeouts(짧은_시한());
+        let result = session.connect(&로컬_사이트(port, Encryption::ExplicitIfAvailable));
+        assert!(
+            result.is_ok(),
+            "AUTH 거부 서버에 평문으로 붙지 못했다: {result:?}"
+        );
+        assert!(!session.is_secure());
+        assert_eq!(accepted.load(std::sync::atomic::Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn tls_강등은_핸드셰이크_실패에는_하지_않는다() {
+        let (port, accepted) = auth_에_답하는_서버(b"234 go\r\nthis is not tls at all\r\n");
+        let mut session = FtpSession::with_timeouts(짧은_시한());
+        let result = session.connect(&로컬_사이트(port, Encryption::ExplicitIfAvailable));
+        assert!(result.is_err(), "TLS 실패 뒤 평문으로 내려갔다");
+        assert_eq!(accepted.load(std::sync::atomic::Ordering::SeqCst), 1);
     }
 
     #[test]
