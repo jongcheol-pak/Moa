@@ -30,7 +30,9 @@ use crate::remote::log::LogKind;
 use crate::remote::sftp::SftpSession;
 use crate::remote::sites::SiteStore;
 use crate::remote::tree_cache::TreeNode;
-use crate::remote::types::{LogonType, RemoteError, RemotePath, RemoteSession, SiteId};
+use crate::remote::types::{
+    LogonType, RemoteError, RemotePath, RemoteSession, SiteId, is_safe_entry_name,
+};
 use crate::remote::url::RemoteUrl;
 use crate::ui::list_common::{DragItem, DropOutcome, DropTarget};
 use crate::ui::menu::Command;
@@ -530,14 +532,9 @@ impl ExplorerApp {
                 } => {
                     if let Some((site, _, local_dir)) = self.pending_trees.remove(&generation) {
                         for (path, size) in files {
-                            // 서버 쪽 구조를 로컬에도 그대로 만든다 — 뿌리 폴더 이름부터 붙인다
-                            let relative = path
-                                .as_str()
-                                .strip_prefix(root.as_str())
-                                .unwrap_or(path.file_name().unwrap_or_default())
-                                .trim_start_matches('/');
-                            let root_name = root.file_name().unwrap_or_default();
-                            let local = local_dir.join(root_name).join(relative.replace('/', "\\"));
+                            let Some(local) = tree_download_target(&local_dir, &root, &path) else {
+                                continue;
+                            };
                             self.queue.enqueue(
                                 site,
                                 TransferDirection::Download,
@@ -1526,6 +1523,26 @@ pub(super) fn to_tab_phase(phase: &ConnPhase) -> TabPhase {
     }
 }
 
+fn tree_download_target(
+    local_dir: &std::path::Path,
+    root: &RemotePath,
+    path: &RemotePath,
+) -> Option<std::path::PathBuf> {
+    let relative = path
+        .as_str()
+        .strip_prefix(root.as_str())
+        .unwrap_or(path.file_name().unwrap_or_default())
+        .trim_start_matches('/');
+    let mut local = local_dir.to_path_buf();
+    for segment in root.file_name().into_iter().chain(relative.split('/')) {
+        if !is_safe_entry_name(segment) {
+            return None;
+        }
+        local.push(segment);
+    }
+    Some(local)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1539,6 +1556,32 @@ mod tests {
         panel.open_remote_tab_only(SiteId(1), RemotePath::new(path));
         assert!(panel.attach_conn(conn), "원격 탭이어야 연결이 붙는다");
         panel
+    }
+
+    #[test]
+    fn 폴더_받기가_받을_폴더_밖으로_나가지_않는다() {
+        let local = std::path::Path::new(r"C:\받기");
+        let root = RemotePath::new("/pub/자료");
+        for escape in [
+            "/pub/자료/../../밖.txt",
+            "/pub/자료/안/../../../밖.txt",
+            r"/pub/자료/..\..\밖.txt",
+            "/pub/자료/C:/Windows/밖.txt",
+        ] {
+            assert_eq!(
+                tree_download_target(local, &root, &RemotePath::new(escape)),
+                None,
+                "{escape} 가 받을 폴더 밖으로 나갔다"
+            );
+        }
+        assert_eq!(
+            tree_download_target(local, &root, &RemotePath::new("/pub/자료/안/속.txt")),
+            Some(std::path::PathBuf::from(r"C:\받기\자료\안\속.txt"))
+        );
+        assert_eq!(
+            tree_download_target(local, &root, &RemotePath::new("/pub/자료/..앞점.txt")),
+            Some(std::path::PathBuf::from(r"C:\받기\자료\..앞점.txt"))
+        );
     }
 
     /// 뷰 하나를 세우고 그 안에 패널들을 심는다.

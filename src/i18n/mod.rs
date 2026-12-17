@@ -1384,6 +1384,17 @@ pub mod dynamic {
         }
     }
 
+    pub fn log_unsafe_name_skipped(dir: &str, name: &str) -> String {
+        match current() {
+            Language::Korean => {
+                format!("로컬 경로로 쓸 수 없는 이름이라 건너뜁니다: {dir} — {name:?}")
+            }
+            Language::English => {
+                format!("Skipped a name that cannot be a local path: {dir} — {name:?}")
+            }
+        }
+    }
+
     /// 저장해 둔 지문과 다를 때 — 두 값을 함께 보인다 (FR-30)
     pub fn hostkey_changed_detail(old: &str) -> String {
         match current() {

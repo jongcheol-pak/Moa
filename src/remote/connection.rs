@@ -432,6 +432,24 @@ impl Drop for Connection {
     }
 }
 
+fn list_safe(worker: &mut Worker, dir: &RemotePath) -> RemoteResult<Vec<RemoteEntry>> {
+    let (safe, unsafe_names): (Vec<RemoteEntry>, Vec<RemoteEntry>) = worker
+        .session
+        .list(dir)?
+        .into_iter()
+        .partition(|entry| crate::remote::types::is_safe_entry_name(&entry.name));
+    for entry in unsafe_names {
+        if entry.name == "." || entry.name == ".." {
+            continue;
+        }
+        worker.log(
+            LogKind::Error,
+            crate::i18n::dynamic::log_unsafe_name_skipped(dir.as_str(), &entry.name),
+        );
+    }
+    Ok(safe)
+}
+
 /// 워커가 들고 도는 것들
 /// 목록을 조회해 결과를 올린다 — 살아 있으면 `true`(받는 쪽이 사라졌으면 `false`).
 ///
@@ -446,7 +464,7 @@ fn run_list(worker: &mut Worker, source: ListSource, path: RemotePath, loud: boo
     {
         return false;
     }
-    match worker.session.list(&path) {
+    match list_safe(worker, &path) {
         Ok(entries) => {
             if loud
                 && !worker.log(
@@ -805,7 +823,7 @@ fn list_tree(worker: &mut Worker, root: &RemotePath) -> Vec<(RemotePath, u64)> {
             );
             continue;
         }
-        let entries = match worker.session.list(&dir) {
+        let entries = match list_safe(worker, &dir) {
             Ok(entries) => entries,
             Err(err) => {
                 worker.log(
@@ -816,10 +834,6 @@ fn list_tree(worker: &mut Worker, root: &RemotePath) -> Vec<(RemotePath, u64)> {
             }
         };
         for entry in entries {
-            // 상위 이동은 따라가지 않는다 — 따라가면 트리를 벗어나 위로 올라간다
-            if entry.name == ".." || entry.name == "." {
-                continue;
-            }
             let path = dir.join(&entry.name);
             if entry.is_dir {
                 pending.push((path, depth + 1));
@@ -861,7 +875,7 @@ fn remove_tree(worker: &mut Worker, root: &RemotePath) -> RemoteResult<()> {
             failed += 1;
             continue;
         }
-        let entries = match worker.session.list(&dir) {
+        let entries = match list_safe(worker, &dir) {
             Ok(entries) => entries,
             Err(err) => {
                 if link_is_dead(worker, &err) {
@@ -878,9 +892,6 @@ fn remove_tree(worker: &mut Worker, root: &RemotePath) -> RemoteResult<()> {
         };
         dirs.push(dir.clone());
         for entry in entries {
-            if entry.name == ".." || entry.name == "." {
-                continue;
-            }
             let path = dir.join(&entry.name);
             if entry.is_dir && !entry.is_symlink {
                 pending.push((path, depth + 1));
@@ -1843,6 +1854,81 @@ mod tests {
             vec!["/pub/겉.txt", "/pub/안쪽/속.bin"],
             "폴더는 담지 않고 파일만, 실패한 가지는 건너뛴다"
         );
+    }
+
+    fn 위험한_이름과_정상_이름() -> Vec<RemoteEntry> {
+        vec![
+            fake_entry("../탈출.txt", false),
+            fake_entry(r"..\탈출.txt", false),
+            fake_entry("a/b.txt", false),
+            fake_entry(r"C:\Windows\x.txt", false),
+            fake_entry("C:x.txt", false),
+            fake_entry("널\0.txt", false),
+            fake_entry("..", true),
+            fake_entry(".", true),
+            fake_entry("", false),
+            fake_entry("..앞점.txt", false),
+            fake_entry("가운데..점.txt", false),
+        ]
+    }
+
+    #[test]
+    fn 위험한_이름은_폴더_훑기_결과에_나오지_않는다() {
+        let server = FakeServer::new();
+        server.set_entries("/pub", 위험한_이름과_정상_이름());
+        let mut connection = spawn(&server, fast_retry());
+        connection.send(ConnCommand::Connect);
+        connection.send(ConnCommand::ListTree {
+            generation: 4,
+            root: RemotePath::new("/pub"),
+        });
+        let events = wait_for(&mut connection, Duration::from_secs(3), |events| {
+            events
+                .iter()
+                .any(|event| matches!(event, ConnEvent::TreeListed { .. }))
+        });
+        let mut paths: Vec<String> = events
+            .iter()
+            .find_map(|event| match event {
+                ConnEvent::TreeListed { files, .. } => Some(files.clone()),
+                _ => None,
+            })
+            .expect("훑기 결과가 오지 않았다")
+            .into_iter()
+            .map(|(path, _)| path.as_str().to_owned())
+            .collect();
+        paths.sort();
+        assert_eq!(paths, vec!["/pub/..앞점.txt", "/pub/가운데..점.txt"]);
+    }
+
+    #[test]
+    fn 위험한_이름은_목록에_나오지_않는다() {
+        let server = FakeServer::new();
+        server.set_entries("/pub", 위험한_이름과_정상_이름());
+        let mut connection = spawn(&server, fast_retry());
+        connection.send(ConnCommand::Connect);
+        connection.send(ConnCommand::List {
+            source: ListSource::Tree { seq: 1 },
+            path: RemotePath::new("/pub"),
+            quiet: true,
+        });
+        let events = wait_for(&mut connection, Duration::from_secs(3), |events| {
+            events
+                .iter()
+                .any(|event| matches!(event, ConnEvent::Listed { .. }))
+        });
+        let mut names: Vec<String> = events
+            .iter()
+            .find_map(|event| match event {
+                ConnEvent::Listed { entries, .. } => Some(entries.clone()),
+                _ => None,
+            })
+            .expect("목록이 오지 않았다")
+            .into_iter()
+            .map(|entry| entry.name)
+            .collect();
+        names.sort();
+        assert_eq!(names, vec!["..앞점.txt", "가운데..점.txt"]);
     }
 
     /// 조건이 참이 될 때까지 짧게 기다린다. 시간이 아니라 **관측된 상태**로 판정하기 위한 것이다

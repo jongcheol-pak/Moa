@@ -286,6 +286,20 @@ impl RemotePath {
     }
 }
 
+/// 원격 이름 하나를 로컬 경로 조각으로 써도 되는가 — 상위 이동·구분자·드라이브 접두·NUL 이 없어야 한다
+pub fn is_safe_entry_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    let drive_prefix = matches!(
+        (chars.next(), chars.next()),
+        (Some(letter), Some(':')) if letter.is_ascii_alphabetic()
+    );
+    !name.is_empty()
+        && name != "."
+        && name != ".."
+        && !drive_prefix
+        && !name.contains(['/', '\\', '\0'])
+}
+
 impl std::fmt::Display for RemotePath {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.0)

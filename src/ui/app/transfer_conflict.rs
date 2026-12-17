@@ -13,7 +13,7 @@
 use super::ExplorerApp;
 use crate::remote::connection::{ConnCommand, ConnectionId, ListSource, TransferDirection};
 use crate::remote::transfer;
-use crate::remote::types::SiteId;
+use crate::remote::types::{SiteId, is_safe_entry_name};
 use crate::ui::list_common::{self, ConflictChoice, DragItem, DropOutcome, DropTarget};
 use std::path::PathBuf;
 
@@ -269,6 +269,9 @@ impl ExplorerApp {
                     let DragItem::Remote { path, is_dir, size } = item else {
                         continue;
                     };
+                    if !is_safe_entry_name(&item.name()) {
+                        continue;
+                    }
                     if *is_dir {
                         self.request_tree(site, path.clone(), local_dir.clone());
                         continue;
