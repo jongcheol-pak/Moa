@@ -1,12 +1,13 @@
 use crate::ui::list_common::HIDDEN_ALPHA;
 use gpui::{
     AnyElement, App, AppContext, ElementId, InteractiveElement, IntoElement, ParentElement,
-    RenderImage, SharedString, StatefulInteractiveElement, Styled, Window, div, img,
+    RenderImage, SharedString, StatefulInteractiveElement, Styled, Window, canvas, div, img,
     prelude::FluentBuilder, px,
 };
 use gpui_component::menu::ContextMenuExt;
 use gpui_component::scroll::ScrollableElement as _;
 use gpui_component::{ActiveTheme, Icon, IconName, Sizable};
+use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -65,22 +66,87 @@ pub enum TreeEvent {
 
 pub type OnTree = Rc<dyn Fn(TreeEvent, &mut Window, &mut App)>;
 
+pub struct TreeSlice {
+    pub rows: Vec<TreeRow>,
+    pub start: usize,
+    pub total: usize,
+    pub first_drive: Option<usize>,
+    pub has_favorites: bool,
+    pub last_user: Option<usize>,
+}
+
+impl Default for TreeSlice {
+    fn default() -> TreeSlice {
+        TreeSlice::whole(Vec::new())
+    }
+}
+
+impl TreeSlice {
+    pub fn whole(rows: Vec<TreeRow>) -> TreeSlice {
+        TreeSlice {
+            start: 0,
+            total: rows.len(),
+            first_drive: rows
+                .iter()
+                .position(|row| matches!(row.kind, TreeRowKind::Drive { .. })),
+            has_favorites: rows
+                .iter()
+                .any(|row| matches!(row.kind, TreeRowKind::Favorite { .. })),
+            last_user: rows.iter().filter_map(|row| row.reorder).max(),
+            rows,
+        }
+    }
+}
+
+pub const TREE_PAD_TOP: f32 = 4.0;
+pub const TREE_TITLE_HEIGHT: f32 = 20.0;
+pub const TREE_ROW_HEIGHT: f32 = ROW_HEIGHT;
+
 /// 폴더 트리 (FR-9·FR-56) — 즐겨찾기·드라이브·펼친 하위 폴더를 한 열로 잇는다
 pub fn tree(
     panel: u32,
-    rows: Vec<TreeRow>,
+    slice: TreeSlice,
+    content_top: Rc<Cell<Option<f32>>>,
     insert_at: Option<usize>,
     on: OnTree,
     cx: &App,
 ) -> AnyElement {
-    let last_user = rows.iter().filter_map(|row| row.reorder).max();
+    let TreeSlice {
+        rows,
+        start,
+        total,
+        first_drive,
+        has_favorites,
+        last_user,
+    } = slice;
     let theme = cx.theme();
-    let has_favorites = rows
-        .iter()
-        .any(|row| matches!(row.kind, TreeRowKind::Favorite { .. }));
-    let first_drive = rows
-        .iter()
-        .position(|row| matches!(row.kind, TreeRowKind::Drive { .. }));
+    let separator_at = first_drive.filter(|_| has_favorites);
+    let separator = || {
+        div()
+            .debug_selector(|| "tree-separator".into())
+            .my_1()
+            .mx_2()
+            .h(px(1.0))
+            .bg(theme.border)
+            .into_any_element()
+    };
+    let spacer = |count: usize| {
+        (count > 0).then(|| {
+            div()
+                .flex_none()
+                .h(px(count as f32 * ROW_HEIGHT))
+                .into_any_element()
+        })
+    };
+    let skipped = |from: usize, to: usize, items: &mut Vec<AnyElement>| {
+        let mut cursor = from;
+        if let Some(at) = separator_at.filter(|at| (from..to).contains(at)) {
+            items.extend(spacer(at - from));
+            items.push(separator());
+            cursor = at;
+        }
+        items.extend(spacer(to.saturating_sub(cursor)));
+    };
     let title = has_favorites.then(|| {
         div()
             .debug_selector(|| "tree-favorites-title".into())
@@ -91,18 +157,13 @@ pub fn tree(
             .child(crate::i18n::tree_favorites_title())
             .into_any_element()
     });
-    let mut items: Vec<AnyElement> = Vec::with_capacity(rows.len() + 1);
-    for (index, row) in rows.into_iter().enumerate() {
-        if has_favorites && first_drive == Some(index) {
-            items.push(
-                div()
-                    .debug_selector(|| "tree-separator".into())
-                    .my_1()
-                    .mx_2()
-                    .h(px(1.0))
-                    .bg(theme.border)
-                    .into_any_element(),
-            );
+    let end = start + rows.len();
+    let mut items: Vec<AnyElement> = Vec::with_capacity(rows.len() + 4);
+    skipped(0, start, &mut items);
+    for (offset, row) in rows.into_iter().enumerate() {
+        let index = start + offset;
+        if separator_at == Some(index) {
+            items.push(separator());
         }
         let line = row.reorder.and_then(|user| match insert_at {
             Some(slot) if slot == user => Some(true),
@@ -111,6 +172,21 @@ pub fn tree(
         });
         items.push(tree_row(panel, index, row, line, &on, cx));
     }
+    skipped(end, total, &mut items);
+    let recorder = canvas(
+        move |bounds, window, _| {
+            let y = f32::from(bounds.origin.y);
+            if content_top.get() != Some(y) {
+                content_top.set(Some(y));
+                window.refresh();
+            }
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_0();
     div()
         .id(ElementId::Name(format!("tree-scroll-{panel}").into()))
         .debug_selector(|| "tree".into())
@@ -124,6 +200,7 @@ pub fn tree(
         .border_r_1()
         .border_color(theme.border)
         .bg(theme.sidebar)
+        .child(recorder)
         .children(title)
         .children(items)
         .into_any_element()

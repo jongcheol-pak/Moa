@@ -16,7 +16,10 @@ use crate::ui::view::address_bar::{AddressEvent, OnAddress};
 use crate::ui::view::file_list::{HeaderEvent, ItemView, ListEvent, OnHeader, OnList, RowDrag};
 use crate::ui::view::status_bar::{OnStatus, StatusEvent, StatusLine};
 use crate::ui::view::tabs::{TabDrag, TabInsert, TabRow};
-use crate::ui::view::tree::{OnTree, TREE_WIDTH, TreeEvent, TreeMenu, TreeRow, TreeRowKind};
+use crate::ui::view::tree::{
+    OnTree, TREE_PAD_TOP, TREE_ROW_HEIGHT, TREE_TITLE_HEIGHT, TREE_WIDTH, TreeEvent, TreeMenu,
+    TreeRow, TreeRowKind, TreeSlice,
+};
 use crate::ui::view_mode::{self, Flow, GRID_SPACING, ViewMode, span};
 use crate::ui::window_start::StartRect;
 use gpui::{
@@ -72,6 +75,34 @@ struct ListScroll {
     columns: gpui::ScrollHandle,
     seen: String,
     mode: ViewMode,
+    tree_top: Rc<Cell<Option<f32>>>,
+}
+
+type TreeLine = (PathBuf, Option<String>, usize, Option<i32>, TreeRowKind);
+
+fn tree_visible_range(
+    content_top: Option<f32>,
+    total: usize,
+    has_favorites: bool,
+    viewport_bottom: f32,
+) -> std::ops::Range<usize> {
+    const OVERDRAW: usize = 10;
+    let Some(top) = content_top else {
+        return 0..total;
+    };
+    let title = if has_favorites {
+        TREE_TITLE_HEIGHT
+    } else {
+        0.0
+    };
+    let first_row = top + TREE_PAD_TOP + title;
+    let above = (-first_row / TREE_ROW_HEIGHT).floor().max(0.0) as usize;
+    let through = ((viewport_bottom - first_row) / TREE_ROW_HEIGHT)
+        .ceil()
+        .max(0.0) as usize;
+    let start = above.saturating_sub(OVERDRAW).min(total);
+    let end = through.saturating_add(OVERDRAW).clamp(start, total);
+    start..end
 }
 
 fn tab_target(panel: PanelId, zone: DropZone) -> TabTarget {
@@ -1110,20 +1141,26 @@ impl MoaWindow {
         cx.notify();
     }
 
-    fn tree_rows(&mut self, id: PanelId) -> Vec<TreeRow> {
+    fn tree_rows(&mut self, id: PanelId) -> TreeSlice {
         if self
             .app
             .view_mut()
             .panel(id)
             .is_some_and(|panel| panel.is_remote())
         {
-            return self.remote_tree_rows(id);
+            return TreeSlice::whole(self.remote_tree_rows(id));
         }
         let favorites = self.app.favorite_entries();
         let drives = self.app.drive_rows();
         let himl = self.app.icons_mut().himl();
-        let mut out = Vec::new();
-        let mut paths: Vec<(PathBuf, String, usize, Option<i32>, TreeRowKind)> = Vec::new();
+        let key = (self.app.workspace_list().active().id.0, id.0);
+        let content_top = self
+            .list_scrolls
+            .get(&key)
+            .and_then(|scroll| scroll.tree_top.get());
+        let body = self.body.get();
+        let viewport_bottom = f32::from(body.origin.y + body.size.height);
+        let mut paths: Vec<TreeLine> = Vec::new();
         for favorite in &favorites {
             let label = favorite
                 .label
@@ -1131,7 +1168,7 @@ impl MoaWindow {
                 .unwrap_or_else(|| crate::ui::tree::display_name(&favorite.path));
             paths.push((
                 favorite.path.clone(),
-                label,
+                Some(label),
                 0,
                 None,
                 TreeRowKind::Favorite {
@@ -1140,7 +1177,7 @@ impl MoaWindow {
             ));
         }
         let Some(panel) = self.app.view_mut().panel_mut(id) else {
-            return out;
+            return TreeSlice::default();
         };
         panel.tree_mut().poll_loads();
         let tree = panel.tree();
@@ -1148,7 +1185,7 @@ impl MoaWindow {
             tree: &crate::ui::tree::FolderTreeView,
             path: &std::path::Path,
             depth: usize,
-            out: &mut Vec<(PathBuf, String, usize, Option<i32>, TreeRowKind)>,
+            out: &mut Vec<TreeLine>,
         ) {
             if !tree.is_expanded(path) {
                 return;
@@ -1157,20 +1194,14 @@ impl MoaWindow {
                 return;
             };
             for child in children.iter() {
-                out.push((
-                    child.clone(),
-                    crate::ui::tree::display_name(child),
-                    depth,
-                    None,
-                    TreeRowKind::Folder,
-                ));
+                out.push((child.clone(), None, depth, None, TreeRowKind::Folder));
                 walk(tree, child, depth + 1, out);
             }
         }
         for drive in &drives {
             paths.push((
                 drive.path.clone(),
-                drive.label.clone(),
+                Some(drive.label.clone()),
                 0,
                 Some(drive.icon),
                 TreeRowKind::Drive {
@@ -1179,7 +1210,14 @@ impl MoaWindow {
             ));
             walk(tree, &drive.path, 1, &mut paths);
         }
-        let looks: Vec<(bool, bool, bool)> = paths
+        let total = paths.len();
+        let has_favorites = !favorites.is_empty();
+        let first_drive = paths
+            .iter()
+            .position(|(_, _, _, _, kind)| matches!(kind, TreeRowKind::Drive { .. }));
+        let visible = tree_visible_range(content_top, total, has_favorites, viewport_bottom);
+        let start = visible.start;
+        let looks: Vec<(bool, bool, bool)> = paths[visible.clone()]
             .iter()
             .map(|(path, _, _, _, _)| {
                 let expanded = tree.is_expanded(path);
@@ -1190,9 +1228,19 @@ impl MoaWindow {
             })
             .collect();
         let removable: Vec<bool> = favorites.iter().map(|entry| entry.removable).collect();
-        for (row, ((path, label, depth, icon, kind), (expandable, expanded, chosen))) in
-            paths.into_iter().zip(looks).enumerate()
+        let last_user = (0..favorites.len())
+            .filter_map(|row| crate::ui::tree::user_index(&favorites, row))
+            .max();
+        let mut out = Vec::with_capacity(visible.len());
+        for (offset, ((path, label, depth, icon, kind), (expandable, expanded, chosen))) in paths
+            .into_iter()
+            .skip(start)
+            .take(visible.len())
+            .zip(looks)
+            .enumerate()
         {
+            let row = start + offset;
+            let label = label.unwrap_or_else(|| crate::ui::tree::display_name(&path));
             let menu = match kind {
                 TreeRowKind::Favorite { .. } if removable.get(row) == Some(&true) => {
                     TreeMenu::Remove
@@ -1224,7 +1272,14 @@ impl MoaWindow {
                 reorder,
             });
         }
-        out
+        TreeSlice {
+            rows: out,
+            start,
+            total,
+            first_drive,
+            has_favorites,
+            last_user,
+        }
     }
 
     fn list_items(
@@ -1475,8 +1530,10 @@ impl MoaWindow {
             })
         };
         let tree = tree_on.then(|| {
-            let rows = self.tree_rows(id);
-            crate::ui::view::tree::tree(id.0, rows, self.fav_insert, on_tree, cx)
+            let slice = self.tree_rows(id);
+            let key = (self.app.workspace_list().active().id.0, id.0);
+            let content_top = self.list_scrolls.entry(key).or_default().tree_top.clone();
+            crate::ui::view::tree::tree(id.0, slice, content_top, self.fav_insert, on_tree, cx)
         });
         let list_width = rect.w as f32 - if tree_on { TREE_WIDTH } else { 0.0 };
         let cell = mode.cell_size();
@@ -3330,9 +3387,12 @@ mod tests {
     ) -> usize {
         view.update(cx, |this, _| {
             let active = this.app.view_mut().active();
-            this.tree_rows(active)
+            let slice = this.tree_rows(active);
+            slice
+                .rows
                 .iter()
                 .position(|row| row.path == path)
+                .map(|offset| slice.start + offset)
         })
         .expect("트리에 그 줄이 없다")
     }
@@ -4020,6 +4080,119 @@ mod tests {
         assert!(cx.debug_bounds("tree-separator").is_some());
     }
 
+    fn 하위_폴더_500개를_펼친_트리<'a>(
+        cx: &'a mut TestAppContext,
+        tag: &str,
+    ) -> (TempTree, Entity<MoaWindow>, &'a mut VisualTestContext) {
+        let tree = TempTree::new(tag, &[]);
+        for n in 0..500 {
+            std::fs::create_dir_all(tree.0.join(format!("d{n:03}"))).expect("하위 폴더");
+        }
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        tree_setup(
+            &view,
+            cx,
+            &[],
+            vec![drive(&tree.0.to_string_lossy(), false, false)],
+        );
+        let wake = view.update(cx, |this, _| this.repaint.wake());
+        view.update(cx, |this, cx| {
+            let active = this.app.view_mut().active();
+            if let Some(panel) = this.app.view_mut().panel_mut(active) {
+                panel.tree_mut().toggle_local(&tree.0, wake);
+            }
+            cx.notify();
+        });
+        assert!(
+            wait_until(&view, cx, |this| {
+                let active = this.app.view_mut().active();
+                this.app
+                    .view_mut()
+                    .panel(active)
+                    .and_then(|panel| panel.tree().loaded_children(&tree.0).map(|c| c.len()))
+                    == Some(500)
+            }),
+            "하위 폴더 500개를 읽지 못했다"
+        );
+        (tree, view, cx)
+    }
+
+    fn 트리_다시_그리기(view: &Entity<MoaWindow>, cx: &mut VisualTestContext) {
+        for _ in 0..3 {
+            view.update(cx, |_, cx| cx.notify());
+            cx.run_until_parked();
+        }
+    }
+
+    fn 선_트리_줄(cx: &mut VisualTestContext) -> Vec<usize> {
+        (0..=500)
+            .filter(|n| cx.debug_bounds(leak(format!("tree-row-{n}"))).is_some())
+            .collect()
+    }
+
+    #[gpui::test]
+    fn 트리_가상화_하위_폴더가_많아도_보이는_줄만_만든다(
+        cx: &mut TestAppContext,
+    ) {
+        let (_tree, view, cx) = 하위_폴더_500개를_펼친_트리(cx, "tree-virtual");
+        let before = view.update(cx, |this, _| this.app.icons_mut().path_requests());
+        트리_다시_그리기(&view, cx);
+        let built = 선_트리_줄(cx).len();
+        let asked = view.update(cx, |this, _| this.app.icons_mut().path_requests()) - before;
+        assert!(built > 0, "트리 줄이 하나도 서지 않았다");
+        assert!(built < 150, "하위 폴더 500개 중 {built}줄을 만들었다");
+        assert!(asked < 150, "아이콘을 {asked}줄에 물었다");
+    }
+
+    #[gpui::test]
+    fn 트리_가상화_건너뛴_줄도_높이를_그대로_차지한다(cx: &mut TestAppContext) {
+        let (_tree, view, cx) = 하위_폴더_500개를_펼친_트리(cx, "tree-virtual-height");
+        트리_다시_그리기(&view, cx);
+        let built = 선_트리_줄(cx);
+        assert!(
+            !built.contains(&500),
+            "가상화가 걸리지 않아 이 시험이 재지 못했다"
+        );
+        let content = cx.debug_bounds("tree").expect("트리 자리");
+        let expected = TREE_PAD_TOP * 2.0 + 501.0 * TREE_ROW_HEIGHT;
+        assert!(
+            (f32::from(content.size.height) - expected).abs() < 0.5,
+            "건너뛴 줄 몫의 높이가 어긋났다: {content:?} (기대 {expected})"
+        );
+        let row0 = cx.debug_bounds("tree-row-0").expect("첫 줄").origin.y;
+        let last_built = *built.last().expect("선 줄");
+        let row_n = cx
+            .debug_bounds(leak(format!("tree-row-{last_built}")))
+            .expect("선 마지막 줄")
+            .origin
+            .y;
+        assert!(
+            (f32::from(row_n - row0) - last_built as f32 * TREE_ROW_HEIGHT).abs() < 0.5,
+            "줄 간격이 어긋났다"
+        );
+    }
+
+    #[test]
+    fn 트리_가상화_보이는_범위는_스크롤_위치를_따라간다() {
+        assert_eq!(tree_visible_range(None, 501, false, 800.0), 0..501);
+        let near_top = tree_visible_range(Some(160.0), 501, false, 800.0);
+        assert_eq!(near_top.start, 0);
+        assert!((30..60).contains(&near_top.end), "{near_top:?}");
+        let bottom = -(501.0 * TREE_ROW_HEIGHT) + 700.0;
+        let near_end = tree_visible_range(Some(bottom), 501, false, 800.0);
+        assert_eq!(
+            near_end.end, 501,
+            "끝까지 내렸는데 마지막 줄이 범위 밖이다: {near_end:?}"
+        );
+        assert!(near_end.start > 400, "위쪽 줄까지 만든다: {near_end:?}");
+        let middle = tree_visible_range(Some(-6000.0), 501, true, 800.0);
+        assert!(middle.contains(&250) && middle.len() < 80, "{middle:?}");
+        assert_eq!(
+            tree_visible_range(Some(-1.0e9), 501, false, 800.0),
+            501..501
+        );
+    }
+
     #[gpui::test]
     fn 트리_줄에는_셸_아이콘이_붙는다(cx: &mut TestAppContext) {
         let tree = TempTree::new("tree-icon", &[]);
@@ -4028,7 +4201,10 @@ mod tests {
         assert!(
             wait_until(&view, cx, |this| {
                 let active = this.app.view_mut().active();
-                this.tree_rows(active).iter().any(|row| row.icon.is_some())
+                this.tree_rows(active)
+                    .rows
+                    .iter()
+                    .any(|row| row.icon.is_some())
             }),
             "트리 줄에 셸 아이콘이 붙지 않았다"
         );
@@ -4630,16 +4806,18 @@ mod tests {
             &[PathBuf::from(r"C:\")],
             vec![drive(r"C:\", false, false)],
         );
-        let rows = view.update(cx, |this, _| {
+        let slice = view.update(cx, |this, _| {
             let active = this.app.view_mut().active();
             this.tree_rows(active)
         });
-        let drive_row = rows
+        let drive_row = slice
+            .rows
             .iter()
             .position(|row| {
                 row.path == std::path::Path::new(r"C:\")
                     && matches!(row.kind, TreeRowKind::Drive { .. })
             })
+            .map(|offset| slice.start + offset)
             .expect("드라이브 줄");
         let at = cx
             .debug_bounds(leak(format!("tree-row-{drive_row}")))
