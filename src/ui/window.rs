@@ -1616,6 +1616,7 @@ impl MoaWindow {
                         .flex_1()
                         .min_h_0()
                         .overflow_x_scroll()
+                        .restrict_scroll_to_axis()
                         .track_scroll(&columns_scroll)
                         .child(
                             div()
@@ -2863,6 +2864,37 @@ mod tests {
             Some(0.0),
             "앞 보기의 가로 위치가 남았다"
         );
+    }
+
+    #[gpui::test]
+    fn 자세히_보기에서_세로_휠은_가로로_움직이지_않는다(
+        cx: &mut TestAppContext,
+    ) {
+        let names: Vec<String> = (0..300).map(|i| format!("file_{i:03}.txt")).collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let tree = TempTree::new("details-wheel-axis", &names);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        cx.simulate_resize(gpui::size(px(560.0), px(600.0)));
+        cx.run_until_parked();
+        view.update(cx, |_, cx| cx.notify());
+        cx.run_until_parked();
+        let offsets = |view: &Entity<MoaWindow>, cx: &mut VisualTestContext| {
+            view.read_with(cx, |this, _| {
+                this.list_scrolls.values().next().map(|scroll| {
+                    (
+                        f32::from(scroll.columns.offset().x),
+                        f32::from(scroll.rows.0.borrow().base_handle.offset().y),
+                    )
+                })
+            })
+        };
+        wheel(cx, -3.0, false);
+        let (x, y) = offsets(&view, cx).expect("목록 스크롤 손잡이");
+        assert!(
+            y < 0.0,
+            "세로 휠에 목록이 내려가지 않았다 — 시험 전제가 맞지 않는다"
+        );
+        assert_eq!(x, 0.0, "세로 휠에 가로 스크롤이 함께 움직였다");
     }
 
     #[gpui::test]
