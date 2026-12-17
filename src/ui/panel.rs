@@ -724,6 +724,9 @@ impl PanelState {
         if self.local_dir().is_none() {
             return;
         }
+        if self.load.is_loading() && self.pending_dir != self.dir() {
+            return;
+        }
         let Some(watch) = self.watch.as_ref() else {
             return;
         };

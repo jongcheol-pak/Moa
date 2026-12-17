@@ -2716,6 +2716,24 @@ fn 검색이_아니면_변경_감시가_종전대로_다시_읽는다() {
 }
 
 #[test]
+fn 다른_폴더로_옮기는_중에_온_감시_통지는_이동을_덮지_않는다() {
+    let mut icons = IconCache::new();
+    let mut panel = docs_panel(&mut icons);
+    let repaint = crate::ui::repaint::Repaint::noop();
+    let target = std::env::temp_dir().join("moa-panel-watch-during-nav");
+    panel.navigate_to(target.clone(), &repaint);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let watcher = DirWatcher::start(std::env::temp_dir(), std::sync::mpsc::channel().0, None);
+    panel.watch = Some(DirWatch { watcher, rx });
+    tx.send(()).expect("감시 통지");
+    panel.poll_watch(&repaint);
+    assert_eq!(
+        panel.pending_dir, target,
+        "감시 통지가 옮겨 가던 폴더를 덮었다"
+    );
+}
+
+#[test]
 fn 고른_것이_있으면_상태_줄에_선택_통계가_선다() {
     let _guard = crate::i18n::LanguageGuard::lock(crate::app::settings::LanguageSetting::Korean);
     let mut icons = IconCache::new();
