@@ -178,7 +178,7 @@ pub fn tree(
             let y = f32::from(bounds.origin.y);
             if content_top.get() != Some(y) {
                 content_top.set(Some(y));
-                window.refresh();
+                window.request_animation_frame();
             }
         },
         |_, _, _, _| {},
