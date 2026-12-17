@@ -2340,8 +2340,7 @@ impl ExplorerApp {
         let closed = panel.close_tab(repaint);
         let close_panel = panel.take_close_request();
         if let Some(conn) = closed {
-            self.abandon_conflict_lists(conn);
-            self.manager.close(conn);
+            self.release_conn(conn);
         }
         if close_panel {
             self.apply_command(Command::ClosePanel, target, area, repaint);

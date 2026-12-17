@@ -417,7 +417,6 @@ impl ExplorerApp {
         self.queue.remove(&ids);
         for conn in self.site_connections(site) {
             self.release_conn(conn);
-            self.runner.forget_connection(conn);
         }
         self.detached_sites.insert(site);
         if self.dock.site == Some(site) {
@@ -446,6 +445,7 @@ impl ExplorerApp {
         // 워커의 단계 통지를 거치지 않는다
         self.abandon_conflict_lists(conn);
         self.manager.close(conn);
+        self.runner.forget_connection(&mut self.queue, conn);
         self.tree_cache.forget(conn);
         self.pending_tree_lists
             .retain(|_, (waiting, _, _)| *waiting != conn);
@@ -553,6 +553,7 @@ impl ExplorerApp {
                 ConnEvent::TransferDone { id, result } => {
                     self.runner.on_done(
                         &mut self.queue,
+                        conn,
                         id,
                         result.map_err(|err| err.to_string()),
                         now,

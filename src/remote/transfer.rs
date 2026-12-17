@@ -354,19 +354,29 @@ impl TransferRunner {
     pub fn on_done(
         &mut self,
         queue: &mut TransferQueue,
+        conn: ConnectionId,
         id: TransferId,
         result: Result<u64, String>,
         now: f64,
     ) {
-        // 사용자가 그만둔 것이면 이제야 파일을 지울 수 있다 — 워커가 방금 놓았다.
-        // **자동 재시도 대상이 아니다** — 그만두라고 한 것을 다시 걸면 안 된다
-        if let Some((_, part)) = self.cancelling.remove(&id) {
-            self.pending_delete.push(part);
-            self.sweep_pending_delete();
+        if self
+            .cancelling
+            .get(&id)
+            .is_some_and(|(owner, _)| *owner == conn)
+        {
+            if let Some((_, part)) = self.cancelling.remove(&id) {
+                self.pending_delete.push(part);
+                self.sweep_pending_delete();
+            }
             return;
         }
-        // `⏸`로 되돌린 것도 여기서 걸린다(`pause`가 `assigned`를 비웠다) — 멈춘 것을
-        // 실패로 세면 다시 눌렀을 때 이미 쓴 횟수만큼 재시도 여지가 줄어든다
+        if self
+            .assigned
+            .get(&id)
+            .is_none_or(|assignment| assignment.conn != conn)
+        {
+            return;
+        }
         let Some(assignment) = self.assigned.remove(&id) else {
             return;
         };
@@ -485,14 +495,21 @@ impl TransferRunner {
         self.sweep_pending_delete();
     }
 
-    /// 연결이 사라졌다 — 그 연결에 맡겼던 전송을 놓아준다.
-    /// 큐 쪽 되돌리기는 `TransferQueue::requeue_site`가 한다.
+    /// 연결이 사라졌다 — 그 연결에 맡겼던 전송을 놓아주고 큐에서 대기로 되돌린다.
     ///
     /// **취소 뒤 정리를 기다리던 것도 여기서 거둔다** — 연결이 닫히면 워커의 완료 통지가
     /// 채널째로 버려져 `on_done`이 불리지 않는다. 그대로 두면 받다 만 파일이 영영 남는다
-    pub fn forget_connection(&mut self, conn: ConnectionId) {
-        self.assigned
-            .retain(|_, assignment| assignment.conn != conn);
+    pub fn forget_connection(&mut self, queue: &mut TransferQueue, conn: ConnectionId) {
+        let released: Vec<TransferId> = self
+            .assigned
+            .iter()
+            .filter(|(_, assignment)| assignment.conn == conn)
+            .map(|(id, _)| *id)
+            .collect();
+        for id in released {
+            self.assigned.remove(&id);
+            queue.update(id, TransferState::Wait);
+        }
         let orphaned: Vec<TransferId> = self
             .cancelling
             .iter()
@@ -530,7 +547,7 @@ mod tests {
         id: TransferId,
         manager: &ConnectionManager,
         site: SiteId,
-    ) {
+    ) -> ConnectionId {
         let conn = manager
             .ids()
             .iter()
@@ -547,6 +564,7 @@ mod tests {
                 progress: ProgressSink::new(0.0),
             },
         );
+        conn
     }
 
     /// 위와 같되 **받기**로 맡긴 것으로 표시한다 — 이름 바꾸기 실패 갈래를 보는 시험이 쓴다
@@ -557,13 +575,14 @@ mod tests {
         site: SiteId,
         working: &std::path::Path,
         final_path: &std::path::Path,
-    ) {
-        assign_for_test(runner, id, manager, site);
+    ) -> ConnectionId {
+        let conn = assign_for_test(runner, id, manager, site);
         if let Some(assignment) = runner.assigned.get_mut(&id) {
             assignment.direction = TransferDirection::Download;
             assignment.working_path = working.to_path_buf();
             assignment.final_path = final_path.to_path_buf();
         }
+        conn
     }
     use crate::remote::types::{RemoteError, RemotePath, RemoteSession, SiteRecord};
 
@@ -624,8 +643,8 @@ mod tests {
         let mut now = 0.0;
         for 회차 in 1..=3u32 {
             queue.update(id, TransferState::Active { sent: 0, speed: 0 });
-            assign_for_test(&mut runner, id, &manager, site);
-            runner.on_done(&mut queue, id, Err("550 실패".to_owned()), now);
+            let conn = assign_for_test(&mut runner, id, &manager, site);
+            runner.on_done(&mut queue, conn, id, Err("550 실패".to_owned()), now);
             let item = queue.get(id).expect("항목");
             assert_eq!(item.state, TransferState::Wait, "{회차}번째에 굳었다");
             assert_eq!(item.attempts, 회차);
@@ -644,8 +663,8 @@ mod tests {
 
         // 네 번째 실패는 굳는다 — 사유에 시도 횟수가 붙는다
         queue.update(id, TransferState::Active { sent: 0, speed: 0 });
-        assign_for_test(&mut runner, id, &manager, site);
-        runner.on_done(&mut queue, id, Err("550 실패".to_owned()), now);
+        let conn = assign_for_test(&mut runner, id, &manager, site);
+        runner.on_done(&mut queue, conn, id, Err("550 실패".to_owned()), now);
         let item = queue.get(id).expect("항목");
         assert!(item.state.is_error(), "상한을 넘겼는데 또 걸렸다");
         match &item.state {
@@ -691,10 +710,10 @@ mod tests {
             1,
         );
         queue.update(id, TransferState::Active { sent: 0, speed: 0 });
-        assign_download_for_test(&mut runner, id, &manager, site, &part, &막힌_자리);
+        let conn = assign_download_for_test(&mut runner, id, &manager, site, &part, &막힌_자리);
 
         // 워커는 성공을 알렸는데 옮기지 못했다 — 그래도 다시 걸려야 한다
-        runner.on_done(&mut queue, id, Ok(1), 0.0);
+        runner.on_done(&mut queue, conn, id, Ok(1), 0.0);
         let item = queue.get(id).expect("항목");
         assert_eq!(
             item.state,
@@ -722,17 +741,103 @@ mod tests {
             100,
         );
         queue.update(id, TransferState::Active { sent: 0, speed: 0 });
-        assign_for_test(&mut runner, id, &manager, site);
+        let conn = assign_for_test(&mut runner, id, &manager, site);
 
         // `⏸`가 `assigned`를 비우고 대기로 되돌린다
         runner.pause(&mut queue, &manager);
         assert_eq!(queue.get(id).expect("항목").attempts, 0);
 
         // 뒤늦게 온 워커의 실패 통지는 `assigned`에 없어 그냥 버려진다
-        runner.on_done(&mut queue, id, Err("취소됨".to_owned()), 0.0);
+        runner.on_done(&mut queue, conn, id, Err("취소됨".to_owned()), 0.0);
         let item = queue.get(id).expect("항목");
         assert_eq!(item.attempts, 0, "멈춘 것이 실패로 세어졌다");
         assert_eq!(item.state, TransferState::Wait);
+    }
+
+    #[test]
+    fn 일시정지_직후_재개해도_늦은_취소가_새_배정을_실패로_만들지_않는다() {
+        let server = FakeServer::new();
+        let (manager, _sites, site) = manager_with_site(&server);
+        let mut queue = TransferQueue::new();
+        let mut runner = TransferRunner::new();
+        let id = queue.enqueue(
+            site,
+            TransferDirection::Upload,
+            PathBuf::from(r"C:.txt"),
+            RemotePath::new("/a.txt"),
+            100,
+        );
+        queue.update(id, TransferState::Active { sent: 0, speed: 0 });
+        let old = assign_for_test(&mut runner, id, &manager, site);
+        runner.pause(&mut queue, &manager);
+        runner.resume(&mut queue);
+
+        let new = ConnectionId(old.0 + 1);
+        queue.update(id, TransferState::Active { sent: 0, speed: 0 });
+        runner.assigned.insert(
+            id,
+            Assignment {
+                conn: new,
+                final_path: PathBuf::from("test"),
+                working_path: PathBuf::from("test"),
+                direction: TransferDirection::Upload,
+                progress: ProgressSink::new(0.0),
+            },
+        );
+        runner.on_done(&mut queue, old, id, Err("취소됨".to_owned()), 0.0);
+
+        assert_eq!(runner.in_flight(), 1, "새 배정을 거둬 갔다");
+        let item = queue.get(id).expect("항목");
+        assert!(
+            item.state.is_active(),
+            "새 배정이 실패·대기로 바뀌었다: {:?}",
+            item.state
+        );
+        assert_eq!(item.attempts, 0);
+
+        runner.on_done(&mut queue, new, id, Ok(100), 0.0);
+        assert_eq!(runner.in_flight(), 0, "제 연결의 완료는 거둬야 한다");
+    }
+
+    #[test]
+    fn 연결을_닫으면_맡긴_전송이_대기로_돌아간다() {
+        let server = FakeServer::new();
+        let (manager, _sites, site) = manager_with_site(&server);
+        let mut queue = TransferQueue::new();
+        let mut runner = TransferRunner::new();
+        let mut enqueue = |name: &str| {
+            let id = queue.enqueue(
+                site,
+                TransferDirection::Upload,
+                PathBuf::from(r"C:.txt"),
+                RemotePath::new(name),
+                100,
+            );
+            queue.update(id, TransferState::Active { sent: 0, speed: 0 });
+            id
+        };
+        let closed = enqueue("/닫힘.txt");
+        let other = enqueue("/다른연결.txt");
+        let conn = assign_for_test(&mut runner, closed, &manager, site);
+        runner.assigned.insert(
+            other,
+            Assignment {
+                conn: ConnectionId(conn.0 + 1),
+                final_path: PathBuf::from("test"),
+                working_path: PathBuf::from("test"),
+                direction: TransferDirection::Upload,
+                progress: ProgressSink::new(0.0),
+            },
+        );
+
+        runner.forget_connection(&mut queue, conn);
+
+        assert_eq!(queue.get(closed).expect("항목").state, TransferState::Wait);
+        assert!(
+            queue.get(other).expect("항목").state.is_active(),
+            "다른 연결의 전송까지 되돌렸다"
+        );
+        assert_eq!(runner.in_flight(), 1);
     }
 
     fn manager_with_site(server: &Arc<FakeServer>) -> (ConnectionManager, SiteStore, SiteId) {
@@ -873,14 +978,20 @@ mod tests {
         let mut now = 0.0;
         let deadline = Instant::now() + Duration::from_secs(10);
         while Instant::now() < deadline && runner.in_flight() > 0 {
-            for (_, event) in manager.poll() {
+            for (conn, event) in manager.poll() {
                 now += 0.1;
                 match event {
                     ConnEvent::TransferProgress { id, transferred } => {
                         runner.on_progress(&mut queue, id, transferred, now);
                     }
                     ConnEvent::TransferDone { id, result } => {
-                        runner.on_done(&mut queue, id, result.map_err(|e| e.to_string()), 0.0);
+                        runner.on_done(
+                            &mut queue,
+                            conn,
+                            id,
+                            result.map_err(|e| e.to_string()),
+                            0.0,
+                        );
                     }
                     _ => {}
                 }
@@ -986,7 +1097,7 @@ mod tests {
         let mut now = 0.0;
         let deadline = Instant::now() + Duration::from_secs(10);
         while Instant::now() < deadline && runner.in_flight() > 0 {
-            for (_, event) in manager.poll() {
+            for (conn, event) in manager.poll() {
                 now += 0.1;
                 match event {
                     ConnEvent::TransferProgress { id, transferred } => {
@@ -994,7 +1105,7 @@ mod tests {
                         runner.on_progress(&mut queue, id, transferred, now)
                     }
                     ConnEvent::TransferDone { id, result } => {
-                        runner.on_done(&mut queue, id, result.map_err(|e| e.to_string()), 0.0)
+                        runner.on_done(&mut queue, conn, id, result.map_err(|e| e.to_string()), 0.0)
                     }
                     _ => {}
                 }
@@ -1074,14 +1185,14 @@ mod tests {
         let mut now = 1.0;
         let deadline = Instant::now() + Duration::from_secs(10);
         while Instant::now() < deadline && runner.in_flight() > 0 {
-            for (_, event) in manager.poll() {
+            for (conn, event) in manager.poll() {
                 now += 0.1;
                 match event {
                     ConnEvent::TransferProgress { id, transferred } => {
                         runner.on_progress(&mut queue, id, transferred, now)
                     }
                     ConnEvent::TransferDone { id, result } => {
-                        runner.on_done(&mut queue, id, result.map_err(|e| e.to_string()), 0.0)
+                        runner.on_done(&mut queue, conn, id, result.map_err(|e| e.to_string()), 0.0)
                     }
                     _ => {}
                 }
@@ -1363,9 +1474,9 @@ mod tests {
         // 워커가 파일을 놓았다고 알려 오면 그때 지운다 — 열려 있는 파일은 지울 수 없다
         let deadline = Instant::now() + Duration::from_secs(5);
         while Instant::now() < deadline && runner.pending_cleanup() > 0 {
-            for (_, event) in manager.poll() {
+            for (conn, event) in manager.poll() {
                 if let ConnEvent::TransferDone { id, result } = event {
-                    runner.on_done(&mut queue, id, result.map_err(|e| e.to_string()), 0.0);
+                    runner.on_done(&mut queue, conn, id, result.map_err(|e| e.to_string()), 0.0);
                 }
             }
             std::thread::sleep(Duration::from_millis(5));
@@ -1431,7 +1542,7 @@ mod tests {
         runner.cancelling.insert(id, (conn, part.clone()));
         assert_eq!(runner.pending_cleanup(), 1);
 
-        runner.forget_connection(conn);
+        runner.forget_connection(&mut TransferQueue::new(), conn);
         assert_eq!(runner.pending_cleanup(), 0, "정리가 넘겨지지 않았다");
         assert!(!part.exists(), "받다 만 파일이 남았다");
     }
@@ -1646,7 +1757,13 @@ mod tests {
                 progress: ProgressSink::new(0.0),
             },
         );
-        runner.on_done(&mut queue, id, Err("연결이 끊겼습니다".to_owned()), 0.0);
+        runner.on_done(
+            &mut queue,
+            ConnectionId(0),
+            id,
+            Err("연결이 끊겼습니다".to_owned()),
+            0.0,
+        );
 
         assert!(queue.get(id).expect("항목").state.is_error());
         assert!(part.exists(), "이어받을 조각이 사라졌다");
