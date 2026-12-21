@@ -135,6 +135,14 @@ pub fn wake_channel() -> (Repaint, WakeReceiver) {
     (repaint, rx)
 }
 
+#[cfg(test)]
+type ModalRunner = Rc<
+    dyn Fn(
+        crate::ui::app::shell_menu::ModalJob,
+        &mut gpui::AsyncApp,
+    ) -> crate::ui::app::shell_menu::ModalDone,
+>;
+
 pub struct MoaWindow {
     app: ExplorerApp,
     repaint: Repaint,
@@ -170,6 +178,8 @@ pub struct MoaWindow {
     dock_ui: dock::DockUi,
     #[cfg(test)]
     app_ui: app_dialogs::AppDialogsUi,
+    #[cfg(test)]
+    modal_runner: Option<ModalRunner>,
     _wake: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
@@ -239,6 +249,8 @@ impl MoaWindow {
             dock_ui: dock::DockUi::default(),
             #[cfg(test)]
             app_ui: app_dialogs::AppDialogsUi::default(),
+            #[cfg(test)]
+            modal_runner: None,
             preview_drag: None,
             _wake: wake,
             _subscriptions: vec![bounds, quit, closed],
@@ -2046,8 +2058,23 @@ impl Render for MoaWindow {
         }
         let (modal, waiting) = self.app.take_frame_modal(window.scale_factor());
         if let Some(job) = modal {
-            let done = job.run();
-            self.app.finish_modal(done, now);
+            #[cfg(test)]
+            let runner = self.modal_runner.clone();
+            cx.spawn(async move |this, cx| {
+                #[cfg(test)]
+                let done = match runner {
+                    Some(run) => run(job, cx),
+                    None => job.run(),
+                };
+                #[cfg(not(test))]
+                let done = job.run();
+                let _ = this.update(cx, |this, cx| {
+                    let now = this.started.elapsed().as_secs_f64();
+                    this.app.finish_modal(done, now);
+                    cx.notify();
+                });
+            })
+            .detach();
         }
         if waiting {
             window.request_animation_frame();
@@ -2391,6 +2418,7 @@ mod tests {
     use crate::app::layout::TreeShape;
     use crate::app::palette::Target;
     use crate::ui::app::ComStatus;
+    use crate::ui::app::shell_menu::{ModalDone, ModalJob};
     use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, point};
 
     pub(super) fn open(cx: &mut TestAppContext) -> (Entity<MoaWindow>, &mut VisualTestContext) {
@@ -5669,6 +5697,38 @@ mod tests {
             log,
             vec![vec![tree.0.join("보낼.txt")]],
             "내보내기 요청이 한 번이 아니다"
+        );
+    }
+
+    #[gpui::test]
+    fn 모달이_도는_동안_전경_작업이_앱을_빌려도_죽지_않는다(
+        cx: &mut TestAppContext,
+    ) {
+        let tree = TempTree::new("modal-borrow", &["a.txt"]);
+        let (view, cx) = open_at(cx, &tree.0, ViewMode::Details);
+        let opened: Rc<std::cell::RefCell<Vec<&'static str>>> = Rc::default();
+        view.update(cx, |this, cx| {
+            let opened = opened.clone();
+            this.modal_runner = Some(Rc::new(move |job, async_cx| {
+                async_cx.update(|cx| cx.refresh_windows());
+                opened.borrow_mut().push(match job {
+                    ModalJob::ShowMore { .. } => "표준 메뉴",
+                    ModalJob::Export { .. } => "끌기 내보내기",
+                    ModalJob::SiteFile { .. } => "사이트 파일 대화",
+                });
+                ModalDone::Nothing
+            }));
+            this.app.queue_modals_for_test(&tree.0);
+            cx.notify();
+        });
+        for _ in 0..6 {
+            cx.run_until_parked();
+            view.update(cx, |_, cx| cx.notify());
+        }
+        assert_eq!(
+            *opened.borrow(),
+            ["표준 메뉴", "끌기 내보내기", "사이트 파일 대화"],
+            "세 모달이 차례로 열리며 앱을 빌리지 못했다"
         );
     }
 

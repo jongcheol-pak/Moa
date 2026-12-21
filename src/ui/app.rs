@@ -806,6 +806,7 @@ pub struct ExplorerApp {
     shell_menu: Option<shell_menu::OpenShellMenu>,
     pending_show_more: Option<shell_menu::PendingShowMore>,
     pending_export: Option<Vec<PathBuf>>,
+    modal_open: Option<shell_menu::ModalKind>,
     #[cfg(test)]
     export_log: Vec<Vec<PathBuf>>,
     #[cfg(test)]
@@ -971,6 +972,7 @@ impl ExplorerApp {
             shell_menu: None,
             pending_show_more: None,
             pending_export: None,
+            modal_open: None,
             #[cfg(test)]
             export_log: Vec::new(),
             #[cfg(test)]

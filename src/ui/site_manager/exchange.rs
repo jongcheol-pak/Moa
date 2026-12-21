@@ -79,6 +79,11 @@ impl SiteManager {
         self.supply_file(Some(path), store);
     }
 
+    #[cfg(test)]
+    pub(crate) fn request_file_for_test(&mut self, request: FileRequest) {
+        self.pending_file = Some(request);
+    }
+
     pub fn has_file_request(&self) -> bool {
         self.pending_file.is_some()
     }

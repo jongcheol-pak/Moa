@@ -601,7 +601,7 @@ pub(crate) fn frame_modal<D, F>(
 
 pub(crate) enum ModalJob {
     ShowMore {
-        hwnd: windows::Win32::Foundation::HWND,
+        hwnd: Option<windows::Win32::Foundation::HWND>,
         folder: std::path::PathBuf,
         items: Vec<std::path::PathBuf>,
         x: i32,
@@ -618,6 +618,13 @@ pub(crate) enum ModalJob {
     },
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum ModalKind {
+    ShowMore,
+    Export,
+    SiteFile,
+}
+
 pub(crate) enum ModalDone {
     Nothing,
     Picked(Option<std::path::PathBuf>),
@@ -625,6 +632,14 @@ pub(crate) enum ModalDone {
 }
 
 impl ModalJob {
+    fn kind(&self) -> ModalKind {
+        match self {
+            ModalJob::ShowMore { .. } => ModalKind::ShowMore,
+            ModalJob::Export { .. } => ModalKind::Export,
+            ModalJob::SiteFile { .. } => ModalKind::SiteFile,
+        }
+    }
+
     pub(crate) fn run(self) -> ModalDone {
         use crate::fs::file_dialog::{FileFilter, pick_open, pick_save};
         use crate::ui::site_manager::FileRequest;
@@ -636,7 +651,9 @@ impl ModalJob {
                 x,
                 y,
             } => {
-                crate::fs::shell_menu::show_context_menu(hwnd, &folder, &items, x, y);
+                if let Some(hwnd) = hwnd {
+                    crate::fs::shell_menu::show_context_menu(hwnd, &folder, &items, x, y);
+                }
                 ModalDone::Nothing
             }
             ModalJob::Export {
@@ -985,6 +1002,19 @@ impl super::ExplorerApp {
     }
 
     #[cfg(test)]
+    pub(crate) fn queue_modals_for_test(&mut self, folder: &std::path::Path) {
+        self.pending_show_more = Some(PendingShowMore {
+            folder: folder.to_path_buf(),
+            items: Vec::new(),
+            pos: crate::ui::geom::Point { x: 10.0, y: 10.0 },
+            skip_frames: 0,
+        });
+        self.pending_export = Some(vec![folder.join("a.txt")]);
+        self.site_manager
+            .request_file_for_test(crate::ui::site_manager::FileRequest::Open);
+    }
+
+    #[cfg(test)]
     pub(crate) fn set_menu_worker(
         &mut self,
         worker: Option<crate::fs::shell_menu_worker::ShellMenuWorker>,
@@ -1139,6 +1169,9 @@ impl super::ExplorerApp {
     }
 
     pub(crate) fn take_frame_modal(&mut self, scale: f32) -> (Option<ModalJob>, bool) {
+        if self.modal_open.is_some() {
+            return (None, false);
+        }
         let ready = take_ready(&mut self.pending_show_more);
         let site_manager = &mut self.site_manager;
         let hwnd = self.shell.as_ref().map(|shell| shell.hwnd());
@@ -1150,19 +1183,23 @@ impl super::ExplorerApp {
                 self.site_file_log.push(request.clone());
                 Some(ModalJob::SiteFile { hwnd, request })
             }
-            FrameModal::ShowMore(show) => self.shell.as_ref().map(|shell| {
-                let (x, y) = shell.to_screen(
+            FrameModal::ShowMore(show) => {
+                let client = (
                     (show.pos.x * scale).round() as i32,
                     (show.pos.y * scale).round() as i32,
                 );
-                ModalJob::ShowMore {
-                    hwnd: shell.hwnd(),
+                let (x, y) = self
+                    .shell
+                    .as_ref()
+                    .map_or(client, |shell| shell.to_screen(client.0, client.1));
+                Some(ModalJob::ShowMore {
+                    hwnd,
                     folder: show.folder,
                     items: show.items,
                     x,
                     y,
-                }
-            }),
+                })
+            }
             FrameModal::Export(sources) => {
                 #[cfg(test)]
                 self.export_log.push(sources.clone());
@@ -1174,13 +1211,16 @@ impl super::ExplorerApp {
             }
             FrameModal::Idle => None,
         };
-        let waiting = self.pending_show_more.is_some()
-            || self.pending_export.is_some()
-            || self.site_manager.has_file_request();
+        self.modal_open = job.as_ref().map(ModalJob::kind);
+        let waiting = self.modal_open.is_none()
+            && (self.pending_show_more.is_some()
+                || self.pending_export.is_some()
+                || self.site_manager.has_file_request());
         (job, waiting)
     }
 
     pub(crate) fn finish_modal(&mut self, done: ModalDone, now: f64) {
+        self.modal_open = None;
         match done {
             ModalDone::Nothing => {}
             ModalDone::Picked(path) => {
@@ -2715,6 +2755,38 @@ mod tests {
         let 손잡이 = crate::fs::shell_menu::SubmenuHandle::for_test(7, 3);
         let 펼침 = OpenSubmenu::Shell(손잡이, vec![shell_context_menu::loading_submenu_item()]);
         assert!(already_expanded(Some(&펼침), ExpandTarget::Shell(손잡이)));
+    }
+
+    #[test]
+    fn 모달이_떠_있는_동안_다음_모달을_꺼내지_않는다() {
+        let mut app = crate::ui::app::ExplorerApp::new(
+            crate::ui::app::ComStatus::Failed,
+            None,
+            false,
+            &crate::ui::repaint::Repaint::noop(),
+        );
+        app.queue_modals_for_test(std::path::Path::new(r"D:\작업"));
+        let (첫, _) = app.take_frame_modal(1.0);
+        assert!(
+            matches!(첫, Some(ModalJob::ShowMore { .. })),
+            "첫 모달은 표준 메뉴다"
+        );
+        let (둘째, 기다림) = app.take_frame_modal(1.0);
+        assert!(둘째.is_none(), "표준 메뉴가 떠 있는 동안 끌기를 꺼냈다");
+        assert!(!기다림, "모달 중에는 프레임을 돌리지 않는다");
+        app.finish_modal(ModalDone::Nothing, 0.0);
+        let (셋째, 기다림) = app.take_frame_modal(1.0);
+        assert!(
+            matches!(셋째, Some(ModalJob::Export { .. })),
+            "닫은 뒤에는 미룬 끌기를 꺼낸다"
+        );
+        assert!(!기다림);
+        app.finish_modal(ModalDone::Nothing, 0.0);
+        let (넷째, _) = app.take_frame_modal(1.0);
+        assert!(
+            matches!(넷째, Some(ModalJob::SiteFile { .. })),
+            "마지막으로 사이트 파일 대화를 꺼낸다"
+        );
     }
 
     fn 대기(folder: &str) -> PendingShowMore {
