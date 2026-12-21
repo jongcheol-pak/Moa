@@ -38,9 +38,7 @@ use crate::ui::list_common::{DragItem, DropOutcome, DropTarget};
 use crate::ui::menu::Command;
 use crate::ui::panel::{PanelState, RemoteAction};
 use crate::ui::remote_menu::{self, Permissions, RemoteMenuAction, RemoteTarget};
-use crate::ui::site_manager::{
-    SiteField, SiteManagerEvent, SiteManagerOutcome, SiteManagerView,
-};
+use crate::ui::site_manager::{SiteField, SiteManagerEvent, SiteManagerOutcome, SiteManagerView};
 use crate::ui::tabs::TransferTargets;
 use std::collections::HashMap;
 use std::path::PathBuf;
