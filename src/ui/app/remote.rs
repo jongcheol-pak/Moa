@@ -39,7 +39,7 @@ use crate::ui::menu::Command;
 use crate::ui::panel::{PanelState, RemoteAction};
 use crate::ui::remote_menu::{self, Permissions, RemoteMenuAction, RemoteTarget};
 use crate::ui::site_manager::{
-    FileRequest, SiteField, SiteManagerEvent, SiteManagerOutcome, SiteManagerView,
+    SiteField, SiteManagerEvent, SiteManagerOutcome, SiteManagerView,
 };
 use crate::ui::tabs::TransferTargets;
 use std::collections::HashMap;
@@ -1229,25 +1229,7 @@ impl ExplorerApp {
         self.flush_site_notice(now);
     }
 
-    pub(super) fn pump_site_file(&mut self, request: FileRequest, now: f64) {
-        use crate::fs::file_dialog::{FileFilter, pick_open, pick_save};
-        #[cfg(test)]
-        self.site_file_log.push(request.clone());
-        let Some(shell) = self.shell.as_ref() else {
-            self.site_manager
-                .fail_file_request(crate::i18n::site_file_dialog_unavailable());
-            return;
-        };
-        let picked = match request {
-            FileRequest::Save { suggested } => pick_save(shell.hwnd(), &suggested),
-            FileRequest::Open => pick_open(shell.hwnd(), FileFilter::SiteList),
-            FileRequest::OpenKey => pick_open(shell.hwnd(), FileFilter::AnyFile),
-        };
-        self.site_manager.supply_file(picked, &mut self.sites);
-        self.flush_site_notice(now);
-    }
-
-    fn flush_site_notice(&mut self, now: f64) {
+    pub(super) fn flush_site_notice(&mut self, now: f64) {
         let Some(text) = self.site_manager.take_notice() else {
             return;
         };

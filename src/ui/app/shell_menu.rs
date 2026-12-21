@@ -599,6 +599,69 @@ pub(crate) fn frame_modal<D, F>(
     }
 }
 
+pub(crate) enum ModalJob {
+    ShowMore {
+        hwnd: windows::Win32::Foundation::HWND,
+        folder: std::path::PathBuf,
+        items: Vec<std::path::PathBuf>,
+        x: i32,
+        y: i32,
+    },
+    Export {
+        open: bool,
+        sources: Vec<std::path::PathBuf>,
+        preview_px: i32,
+    },
+    SiteFile {
+        hwnd: Option<windows::Win32::Foundation::HWND>,
+        request: crate::ui::site_manager::FileRequest,
+    },
+}
+
+pub(crate) enum ModalDone {
+    Nothing,
+    Picked(Option<std::path::PathBuf>),
+    NoDialog,
+}
+
+impl ModalJob {
+    pub(crate) fn run(self) -> ModalDone {
+        use crate::fs::file_dialog::{FileFilter, pick_open, pick_save};
+        use crate::ui::site_manager::FileRequest;
+        match self {
+            ModalJob::ShowMore {
+                hwnd,
+                folder,
+                items,
+                x,
+                y,
+            } => {
+                crate::fs::shell_menu::show_context_menu(hwnd, &folder, &items, x, y);
+                ModalDone::Nothing
+            }
+            ModalJob::Export {
+                open,
+                sources,
+                preview_px,
+            } => {
+                if open {
+                    crate::fs::drag_source::start_copy_drag(&sources, preview_px);
+                }
+                ModalDone::Nothing
+            }
+            ModalJob::SiteFile { hwnd: None, .. } => ModalDone::NoDialog,
+            ModalJob::SiteFile {
+                hwnd: Some(hwnd),
+                request,
+            } => ModalDone::Picked(match request {
+                FileRequest::Save { suggested } => pick_save(hwnd, &suggested),
+                FileRequest::Open => pick_open(hwnd, FileFilter::SiteList),
+                FileRequest::OpenKey => pick_open(hwnd, FileFilter::AnyFile),
+            }),
+        }
+    }
+}
+
 /// 펼치라는 신호가 가리키는 하위 메뉴 — [`already_expanded`]의 입력 (FR-8 재개정)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ExpandTarget {
@@ -1075,37 +1138,59 @@ impl super::ExplorerApp {
         }
     }
 
-    pub(crate) fn run_frame_modal(&mut self, scale: f32, now: f64) -> bool {
+    pub(crate) fn take_frame_modal(&mut self, scale: f32) -> (Option<ModalJob>, bool) {
         let ready = take_ready(&mut self.pending_show_more);
         let site_manager = &mut self.site_manager;
-        match frame_modal(ready, &mut self.pending_export, || {
+        let hwnd = self.shell.as_ref().map(|shell| shell.hwnd());
+        let job = match frame_modal(ready, &mut self.pending_export, || {
             site_manager.take_file_request()
         }) {
-            FrameModal::SiteFile(request) => self.pump_site_file(request, now),
-            FrameModal::ShowMore(show) => {
-                if let Some(shell) = self.shell.as_ref() {
-                    let (x, y) = shell.to_screen(
-                        (show.pos.x * scale).round() as i32,
-                        (show.pos.y * scale).round() as i32,
-                    );
-                    shell.popup(&show.folder, &show.items, x, y);
-                }
+            FrameModal::SiteFile(request) => {
+                #[cfg(test)]
+                self.site_file_log.push(request.clone());
+                Some(ModalJob::SiteFile { hwnd, request })
             }
+            FrameModal::ShowMore(show) => self.shell.as_ref().map(|shell| {
+                let (x, y) = shell.to_screen(
+                    (show.pos.x * scale).round() as i32,
+                    (show.pos.y * scale).round() as i32,
+                );
+                ModalJob::ShowMore {
+                    hwnd: shell.hwnd(),
+                    folder: show.folder,
+                    items: show.items,
+                    x,
+                    y,
+                }
+            }),
             FrameModal::Export(sources) => {
                 #[cfg(test)]
                 self.export_log.push(sources.clone());
-                if self.shell.is_some() {
-                    crate::fs::drag_source::start_copy_drag(
-                        &sources,
-                        (EXPORT_PREVIEW_PT * scale).round() as i32,
-                    );
-                }
+                Some(ModalJob::Export {
+                    open: hwnd.is_some(),
+                    sources,
+                    preview_px: (EXPORT_PREVIEW_PT * scale).round() as i32,
+                })
             }
-            FrameModal::Idle => {}
-        }
-        self.pending_show_more.is_some()
+            FrameModal::Idle => None,
+        };
+        let waiting = self.pending_show_more.is_some()
             || self.pending_export.is_some()
-            || self.site_manager.has_file_request()
+            || self.site_manager.has_file_request();
+        (job, waiting)
+    }
+
+    pub(crate) fn finish_modal(&mut self, done: ModalDone, now: f64) {
+        match done {
+            ModalDone::Nothing => {}
+            ModalDone::Picked(path) => {
+                self.site_manager.supply_file(path, &mut self.sites);
+                self.flush_site_notice(now);
+            }
+            ModalDone::NoDialog => self
+                .site_manager
+                .fail_file_request(crate::i18n::site_file_dialog_unavailable()),
+        }
     }
 
     pub(crate) fn settle_shell_menu_open(&mut self) {

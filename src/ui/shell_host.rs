@@ -6,10 +6,10 @@
 //! ②가 필요한 이유: 셸 메뉴의 "보내기" 같은 서브메뉴는 `IContextMenu2/3`가
 //! `WM_INITMENUPOPUP` 등을 받아야 채워지는데, GPUI는 그 메시지를 우리 코드로 넘겨주지 않는다.
 //! 그래서 창을 서브클래싱해 `forward_menu_msg`로 전달한다(서브클래스가 없으면 서브메뉴가 빈다).
-use crate::fs::shell_menu::{forward_menu_msg, show_context_menu};
+use crate::fs::shell_menu::forward_menu_msg;
 use crate::fs::shell_menu_worker::ShellMenuWorker;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -65,14 +65,6 @@ impl ShellHost {
     /// HWND를 잡아 두는 곳이 여기뿐이라, 창 핸들이 필요한 쪽은 이 값을 빌려 간다
     pub fn hwnd(&self) -> HWND {
         self.hwnd
-    }
-
-    /// **종전 Windows 표준 메뉴**를 화면 좌표에 띄운다 — `기본 메뉴`가 여는 그것이다.
-    ///
-    /// `items`가 비면 폴더 배경 메뉴("새로 만들기" 포함)가 나온다.
-    /// 메뉴가 닫힐 때까지 이 호출은 반환하지 않는다(TrackPopupMenuEx 모달 루프)
-    pub fn popup(&self, folder: &Path, items: &[PathBuf], screen_x: i32, screen_y: i32) {
-        show_context_menu(self.hwnd, folder, items, screen_x, screen_y);
     }
 
     /// 셸 메뉴 워커를 띄운다 (FR-8) — 셸 대화가 이 창에 붙도록 핸들 값을 넘긴다.

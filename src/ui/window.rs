@@ -2044,7 +2044,12 @@ impl Render for MoaWindow {
             self.fav_insert = None;
             self.ws_insert = None;
         }
-        if self.app.run_frame_modal(window.scale_factor(), now) {
+        let (modal, waiting) = self.app.take_frame_modal(window.scale_factor());
+        if let Some(job) = modal {
+            let done = job.run();
+            self.app.finish_modal(done, now);
+        }
+        if waiting {
             window.request_animation_frame();
         }
         for request in self.app.window_chores(now) {
