@@ -1219,6 +1219,10 @@ impl super::ExplorerApp {
         (job, waiting)
     }
 
+    pub(crate) fn exporting(&self) -> bool {
+        self.modal_open == Some(ModalKind::Export)
+    }
+
     pub(crate) fn finish_modal(&mut self, done: ModalDone, now: f64) {
         self.modal_open = None;
         match done {

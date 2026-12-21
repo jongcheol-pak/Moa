@@ -1110,6 +1110,7 @@ impl MoaWindow {
     }
 
     fn hover_drop(&mut self, id: PanelId, inside: bool, cx: &mut Context<Self>) {
+        let inside = inside && !self.app.exporting();
         match (self.drop_hover == Some(id), inside) {
             (false, true) => self.drop_hover = Some(id),
             (true, false) => self.drop_hover = None,
@@ -5650,6 +5651,47 @@ mod tests {
         assert!(
             outside.0.join("밖.txt").exists(),
             "복사인데 원본이 사라졌다"
+        );
+    }
+
+    #[gpui::test]
+    fn 내보내기_끌기_중_자기_창에_놓으면_복사하지_않는다(
+        cx: &mut TestAppContext,
+    ) {
+        let outside = TempTree::new("self-drop-src", &["밖.txt"]);
+        let target = TempTree::new("self-drop-dst", &["a.txt"]);
+        let (view, cx) = open_at(cx, &target.0, ViewMode::Details);
+        let id = view.update(cx, |this, _| this.app.view_mut().active());
+        let hovered: Rc<Cell<Option<Option<PanelId>>>> = Rc::default();
+        view.update(cx, |this, cx| {
+            let entity = cx.entity();
+            let hovered = hovered.clone();
+            let dropped = outside.0.join("밖.txt");
+            this.modal_runner = Some(Rc::new(move |job, async_cx| {
+                if matches!(job, ModalJob::Export { .. }) {
+                    entity.update(async_cx, |this, cx| {
+                        this.hover_drop(id, true, cx);
+                        hovered.set(Some(this.drop_hover));
+                        this.app.os_drop(id, vec![dropped.clone()]);
+                    });
+                }
+                ModalDone::Nothing
+            }));
+            this.app.queue_modals_for_test(&target.0);
+            cx.notify();
+        });
+        for _ in 0..6 {
+            cx.run_until_parked();
+            view.update(cx, |_, cx| cx.notify());
+        }
+        assert_eq!(
+            hovered.get(),
+            Some(None),
+            "내보내기 끌기 중 자기 창에 놓기 강조가 섰다"
+        );
+        assert!(
+            !wait_until(&view, cx, |_| target.0.join("밖.txt").exists()),
+            "내보내기 끌기 중 자기 창에 놓은 파일이 복사됐다"
         );
     }
 

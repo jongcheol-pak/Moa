@@ -1566,6 +1566,9 @@ impl ExplorerApp {
     }
 
     pub(crate) fn os_drop(&mut self, panel: PanelId, dropped: Vec<PathBuf>) {
+        if self.exporting() {
+            return;
+        }
         let landed = self
             .views
             .get(&self.workspaces.active().id)
