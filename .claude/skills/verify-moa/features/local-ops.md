@@ -48,7 +48,10 @@ Preconditions:
 - 대화가 떠 있으면 바깥 누름은 대화를 닫는다(아래 사이드바·목록에 닿지 않는다).
 - 더블클릭(zip 열기·폴더 열기)은 `click --click-count 2` 한 번으로 한다 — `click` 을 두 번 부르면 두 누름 사이가 벌어져 더블클릭으로 묶이지 않을 수 있다.
 - orca `press-key` 는 `Return`·`Escape`·`Tab`·`Space`·`Backspace`·`Delete`·방향키 등과 글자 하나만 받고 F2 같은 기능 키는 `invalid_argument Unsupported key: F2` 로 거부한다(단독 `hotkey --key F2` 도 수식 키가 없다고 거부, 2026-12-16 실측). 기능 키로 여는 동작은 우클릭 메뉴로 연다.
-- 탐색기에서 앱으로 끌어 놓기와 앱에서 바탕 화면으로 끌어내기(OLE)는 합성 입력으로 끝까지 재현되지 않아 사람이 확인한다. 드롭 효과 커서도 캡처에 담기지 않는다.
+- 탐색기에서 앱으로 끌어 놓기는 합성 입력으로 끝까지 재현되지 않아 사람이 확인한다. 드롭 효과 커서도 캡처에 담기지 않는다.
+- **앱에서 탐색기 창으로 끌어내기(OLE)는 재현된다** — `orca computer drag` 가 아니라 user32 `mouse_event`(왼쪽 버튼 누름 → `SetCursorPos` 로 40단계 이동해 앱 창 밖 탐색기 창 안까지 → 놓음)로 한다. 받을 탐색기 창은 `Shell.Application` 의 `Explore(<폴더>)` 로 열고 `SetWindowPos(HWND_TOPMOST)` 로 앞에 둬야 화면 복사에 보인다(다른 앱 오버레이 뒤에 가린다). 판정은 받은 폴더의 `Get-ChildItem` 이다.
+- `Windows 기본 메뉴` 는 우클릭 메뉴 맨 아래 줄이다 — 2026-12-21 실측 창 기준 약 (420,490). 메뉴를 띄운 채 폴더에 파일을 만들어 앱 생존을 재는 시나리오는 이벤트 로그(`Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000}` 의 moa 줄)로 크래시를 읽는다.
+- 2026-12-21 증명(모달 렌더 밖 회차): 표준 메뉴 중 파일 생성 생존·창 밖 탐색기로 끌어내기 복사 통과 — 위 `mouse_event`·`TOPMOST`.
 - 2026-12-15 증명(plan 2 GPUI 이식): 위 단계 전부 통과 — OS 끌기·드롭 커서만 사람 확인.
 - 끌기는 `orca computer drag --app pid:<pid> --window-id <id> --restore-window --from-x … --from-y … --to-x … --to-y …`(창 기준 좌표)로 놓기까지 한 번에 한다(`--restore-window` 없이는 `background_unavailable` 로 거부). 놓기까지 한 번에 하므로 끄는 도중(강조 박스·가이드 선) 화면은 찍지 못한다 — 창 시험(`ui::window::tab_drag`)이 그 요소를 잰다.
 - 2026-12-16 증명(탭 끌기 회차): 탭 끌기의 놓은 뒤 화면 두 장(분할·순서 바꾸기) 통과 — `orca computer drag --restore-window`, 끄는 도중 화면은 사람 확인.
