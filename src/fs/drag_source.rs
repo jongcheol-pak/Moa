@@ -14,8 +14,8 @@
 //! 않고 그림 없이 끈다** — 그림은 거들 뿐이라 없다고 복사를 막을 이유가 없다.
 //!
 //! **`DoDragDrop`은 자기 메시지 루프를 돌린다** — 놓을 때까지 돌아오지 않으므로 부르는
-//! 쪽은 셸 컨텍스트 메뉴(`TrackPopupMenuEx`)와 같은 자리, 즉 **그리기가 모두 끝난 뒤**에
-//! 불러야 한다. 위젯 트리가 절반만 구성된 상태로 재진입시키면 안 된다
+//! 쪽은 셸 컨텍스트 메뉴(`TrackPopupMenuEx`)와 같은 자리, 즉 렌더가 끝난 뒤 앱 상태를
+//! 빌리지 않은 전경 작업(`ui::app::shell_menu::ModalJob::run`)에서 불러야 한다
 use std::path::PathBuf;
 
 use windows::Win32::Foundation::{COLORREF, DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, POINT, S_OK, SIZE};

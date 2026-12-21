@@ -2235,7 +2235,7 @@ impl PanelState {
     ///
     /// `TrackPopupMenuEx`는 자체 메시지 루프를 돌려 창 이벤트 루프를 재진입시킨다 —
     /// 화면을 그리는 도중에 그 루프에 들어가면 안 되므로,
-    /// 그리기 클로저를 전부 빠져나온 뒤에 띄워야 한다(`ExplorerApp::ui`가 처리)
+    /// 렌더가 끝난 뒤의 모달 작업(`ui::app::shell_menu::ModalJob::run`)이 띄운다
     fn handle_list_action(
         &mut self,
         action: FileListAction,

@@ -5,6 +5,8 @@
 
 ## 화면·상태
 
+- [2026-12-21] **자기 메시지 루프를 도는 Win32 모달(`DoDragDrop`·`TrackPopupMenuEx`·`IFileDialog::Show`)은 GPUI 렌더(그리기 도중) 안에서 열지 않고 `cx.spawn` 전경 작업에서 연다** — 렌더 안에서 열면 그 루프가 돌린 전경 작업(다시 그리기 깨우기 `pump_wake` 등)의 `AsyncApp::update` 가 이미 빌려진 `AppCell` 을 다시 빌리다 패닉하고, 패닉이 Win32 콜백 경계를 넘지 못해 프로세스가 `0xc0000409`(`FAST_FAIL_FATAL_APP_EXIT`)로 끝난다. 모달 중에는 그리기가 정상 경로로 돌 수 있으므로 다음 모달을 꺼내지 않게 막는다(`ExplorerApp::take_frame_modal`) (실측 — 표준 메뉴를 띄운 채 폴더에 파일을 만들면 0.4초 만에 종료)
+
 - [2026-12-17] **세로 flex 열의 `flex_1()` 항목에 내용 높이를 내는 자식(gpui-component `overflow_y_scrollbar` 래퍼 등)이 들면 그 항목에 `min_h_0()` 을 붙인다** — 없으면 flex 자동 최소 높이가 내용 높이가 되어 열이 창보다 커지고, 안쪽 스크롤 영역이 넘침을 갖지 못해 휠·스크롤바가 듣지 않는다(패널 열이 펼친 트리 높이만큼 늘어 트리가 스크롤되지 않았다). `uniform_list` 는 내용 높이를 내지 않아 같은 자리에서도 드러나지 않는다 (실측)
 
 - [2026-12-17] **GPUI 그리기 도중(render·`canvas` prepaint)에 다음 프레임이 필요하면 `window.refresh()` 가 아니라 `window.request_animation_frame()` 을 부른다** — 그리기 도중의 `refresh()` 는 무시돼 다음 프레임이 오지 않는다(미리보기 패널 폭·폴더 트리 가상화의 윗변 기록에서 걸렸다) (실측)
