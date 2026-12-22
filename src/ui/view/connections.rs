@@ -5,7 +5,7 @@ use crate::ui::sidebar::{
     SITE_EDGE_WIDTH as EDGE_WIDTH, SITE_ROW_HEIGHT as ROW_HEIGHT, SidebarAction,
 };
 use crate::ui::view::popup::menu_item;
-use crate::ui::view::sidebar::OnSidebar;
+use crate::ui::view::sidebar::{ITEM_GAP, OnSidebar};
 use gpui::{
     AnyElement, App, AppContext, ElementId, InteractiveElement, IntoElement, ParentElement,
     SharedString, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder, px,
@@ -132,26 +132,33 @@ pub fn connections(
         div()
             .id(ElementId::Name(site_row_selector(site).into()))
             .debug_selector(move || site_row_selector(site))
+            .mx_2()
+            .my(px(ITEM_GAP / 2.0))
+            .px_2()
             .h(px(ROW_HEIGHT))
+            .relative()
             .flex()
             .items_center()
             .gap_2()
-            .pr_3()
-            .when(chosen, |row| row.bg(theme.sidebar_accent))
+            .rounded(theme.radius)
+            .when(chosen, |row| {
+                row.bg(theme.sidebar_accent).child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .top(theme.radius)
+                        .bottom(theme.radius)
+                        .w(px(EDGE_WIDTH))
+                        .bg(theme.ring),
+                )
+            })
             .hover(|row| row.bg(theme.sidebar_accent))
-            .child(
-                div()
-                    .w(px(EDGE_WIDTH))
-                    .h_full()
-                    .when(chosen, |edge| edge.bg(theme.ring)),
-            )
             .child(
                 div()
                     .when(live, |dot| {
                         let mark = format!("{}-live", site_row_selector(site));
                         dot.debug_selector(move || mark)
                     })
-                    .ml_1()
                     .size(px(DOT))
                     .flex_none()
                     .rounded_full()

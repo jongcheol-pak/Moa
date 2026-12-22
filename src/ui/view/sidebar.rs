@@ -37,7 +37,7 @@ pub enum ReorderEvent {
 
 const HEADER_HEIGHT: f32 = 32.0;
 const ITEM_HEIGHT: f32 = 44.0;
-const ITEM_GAP: f32 = 4.0;
+pub const ITEM_GAP: f32 = 4.0;
 
 fn selector(index: usize) -> String {
     format!("workspace-{index}")

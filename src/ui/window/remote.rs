@@ -843,6 +843,24 @@ mod tests {
     }
 
     #[gpui::test]
+    fn 연결_줄은_워크스페이스_카드와_같은_폭과_간격으로_선다(
+        cx: &mut TestAppContext,
+    ) {
+        let (view, cx) = open(cx);
+        let first = add_site(&view, cx, "배포 서버");
+        let second = add_site(&view, cx, "백업 서버");
+        let card = cx.debug_bounds("workspace-0").expect("워크스페이스 카드");
+        let first = cx
+            .debug_bounds(leak(format!("site-row-{}", first.0)))
+            .expect("첫 줄");
+        let second = cx
+            .debug_bounds(leak(format!("site-row-{}", second.0)))
+            .expect("둘째 줄");
+        assert_eq!(second.top() - first.bottom(), gpui::px(4.0));
+        assert_eq!((first.left(), first.right()), (card.left(), card.right()));
+    }
+
+    #[gpui::test]
     fn 사이트가_없으면_헤더만_남는다(cx: &mut TestAppContext) {
         let (_view, cx) = open(cx);
         assert!(cx.debug_bounds("sites-add").is_some(), "연결 머리글이 없다");
