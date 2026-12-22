@@ -113,7 +113,7 @@ pub fn sidebar(
                     div()
                         .id(ElementId::Name(format!("workspace-{index}-tab-{n}").into()))
                         .debug_selector(move || format!("workspace-{index}-tab-{n}"))
-                        .ml_3()
+                        .ml_6()
                         .text_xs()
                         .overflow_hidden()
                         .whitespace_nowrap()
@@ -215,6 +215,12 @@ pub fn sidebar(
                     .flex()
                     .items_center()
                     .gap_1()
+                    .child(
+                        div()
+                            .debug_selector(move || format!("workspace-{index}-icon"))
+                            .flex_none()
+                            .child(gpui_component::Icon::new(IconName::Folder).xsmall()),
+                    )
                     .map(|head| match editing_this {
                         Some(input) => {
                             head.child(div().flex_1().child(Input::new(&input).xsmall()))

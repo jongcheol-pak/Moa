@@ -5971,6 +5971,19 @@ mod tests {
     }
 
     #[gpui::test]
+    fn 워크스페이스_이름_앞에_폴더_아이콘이_선다(cx: &mut TestAppContext) {
+        let first = TempTree::new("ws-icon", &[]);
+        let (_view, cx) = open_at(cx, &first.0, ViewMode::Details);
+        let icon = cx.debug_bounds("workspace-0-icon").expect("폴더 아이콘");
+        let name = cx
+            .debug_bounds("workspace-0-name")
+            .expect("워크스페이스 이름");
+        assert!(icon.size.width > px(0.0));
+        assert!(icon.right() <= name.left());
+        assert!((icon.center().y - name.center().y).abs() <= px(1.0));
+    }
+
+    #[gpui::test]
     fn 워크스페이스_경로_줄은_전체_경로_툴팁을_단다(cx: &mut TestAppContext) {
         let first = TempTree::new("ws-tip-a", &[]);
         let (_view, cx) = open_at(cx, &first.0, ViewMode::Details);
