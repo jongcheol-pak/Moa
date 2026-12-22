@@ -37,6 +37,7 @@ pub enum ReorderEvent {
 
 const HEADER_HEIGHT: f32 = 32.0;
 const ITEM_HEIGHT: f32 = 44.0;
+const ITEM_GAP: f32 = 4.0;
 
 fn selector(index: usize) -> String {
     format!("workspace-{index}")
@@ -157,17 +158,15 @@ pub fn sidebar(
                         fold(SidebarAction::ToggleFold(index), window, cx);
                     }),
             );
-        div()
+        let card = div()
             .id(ElementId::Name(selector(index).into()))
             .debug_selector(move || selector(index))
-            .mx_2()
             .px_2()
             .py_1()
             .min_h(px(ITEM_HEIGHT))
             .flex()
             .flex_col()
             .justify_center()
-            .relative()
             .rounded(theme.radius)
             .when(index == active, |row| row.bg(theme.sidebar_accent))
             .hover(|row| row.bg(theme.sidebar_accent))
@@ -175,33 +174,6 @@ pub fn sidebar(
                 cx.new(|_| {
                     crate::ui::view::file_list::DragPreview::label(drag.label.clone(), offset)
                 })
-            })
-            .on_drag_move(move |event: &gpui::DragMoveEvent<WsDrag>, window, cx| {
-                let bounds = event.bounds;
-                if !bounds.contains(&event.event.position) {
-                    return;
-                }
-                let span = [(f32::from(bounds.top()), f32::from(bounds.bottom()))];
-                let y = f32::from(event.event.position.y);
-                let slot = index + crate::ui::widgets::insert_index_at(y, &span);
-                hover(ReorderEvent::Hover(slot), window, cx);
-            })
-            .on_drop(move |drag: &WsDrag, window, cx| {
-                drop(ReorderEvent::Drop(drag.from), window, cx)
-            })
-            .when_some(line, |row, top| {
-                let edge = px(-crate::ui::widgets::INSERT_LINE_HEIGHT / 2.0);
-                row.child(
-                    div()
-                        .debug_selector(|| "workspace-insert-line".into())
-                        .absolute()
-                        .left_0()
-                        .right_0()
-                        .h(px(crate::ui::widgets::INSERT_LINE_HEIGHT))
-                        .when(top, |line| line.top(edge))
-                        .when(!top, |line| line.bottom(edge))
-                        .bg(theme.ring),
-                )
             })
             .on_click(move |event, window, cx| {
                 if event.click_count() >= 2 {
@@ -254,6 +226,38 @@ pub fn sidebar(
                     count > 1,
                     move |_, window, cx| remove(SidebarAction::Remove(index), window, cx),
                 ))
+            });
+        div()
+            .mx_2()
+            .py(px(ITEM_GAP / 2.0))
+            .relative()
+            .on_drag_move(move |event: &gpui::DragMoveEvent<WsDrag>, window, cx| {
+                let bounds = event.bounds;
+                if !bounds.contains(&event.event.position) {
+                    return;
+                }
+                let span = [(f32::from(bounds.top()), f32::from(bounds.bottom()))];
+                let y = f32::from(event.event.position.y);
+                let slot = index + crate::ui::widgets::insert_index_at(y, &span);
+                hover(ReorderEvent::Hover(slot), window, cx);
+            })
+            .on_drop(move |drag: &WsDrag, window, cx| {
+                drop(ReorderEvent::Drop(drag.from), window, cx)
+            })
+            .child(card)
+            .when_some(line, |row, top| {
+                let edge = px(-crate::ui::widgets::INSERT_LINE_HEIGHT / 2.0);
+                row.child(
+                    div()
+                        .debug_selector(|| "workspace-insert-line".into())
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .h(px(crate::ui::widgets::INSERT_LINE_HEIGHT))
+                        .when(top, |line| line.top(edge))
+                        .when(!top, |line| line.bottom(edge))
+                        .bg(theme.ring),
+                )
             })
     });
     div()

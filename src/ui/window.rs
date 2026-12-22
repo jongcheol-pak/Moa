@@ -5971,6 +5971,37 @@ mod tests {
     }
 
     #[gpui::test]
+    fn 워크스페이스_카드는_떨어져_서고_그_사이에도_놓을_수_있다(
+        cx: &mut TestAppContext,
+    ) {
+        let (view, cx) = open(cx);
+        for _ in 0..2 {
+            click(cx, "sidebar-add");
+            cx.simulate_keystrokes("enter");
+        }
+        cx.run_until_parked();
+        let names = |view: &Entity<MoaWindow>, cx: &mut VisualTestContext| -> Vec<String> {
+            view.update(cx, |this, _| {
+                let list = this.app.workspace_list();
+                list.items().iter().map(|item| item.name.clone()).collect()
+            })
+        };
+        let before = names(&view, cx);
+        let first = cx.debug_bounds("workspace-0").expect("첫 카드");
+        let second = cx.debug_bounds("workspace-1").expect("둘째 카드");
+        let third = cx.debug_bounds("workspace-2").expect("셋째 카드");
+        assert_eq!(second.top() - first.bottom(), px(4.0));
+        let gap = gpui::point(first.center().x, first.bottom() + px(1.0));
+        drag_to(cx, third.center(), gap, false, |cx| {
+            assert!(cx.debug_bounds("workspace-insert-line").is_some());
+        });
+        assert_eq!(
+            names(&view, cx),
+            [before[0].clone(), before[2].clone(), before[1].clone()]
+        );
+    }
+
+    #[gpui::test]
     fn 워크스페이스_이름_앞에_폴더_아이콘이_선다(cx: &mut TestAppContext) {
         let first = TempTree::new("ws-icon", &[]);
         let (_view, cx) = open_at(cx, &first.0, ViewMode::Details);
