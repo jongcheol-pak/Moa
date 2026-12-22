@@ -71,41 +71,9 @@ pub enum TabAction {
     OpenSite(crate::remote::types::SiteId),
 }
 
-/// 탭 제목 말줄임 — 긴 폴더명이 스트립을 다 차지하지 않게 한다
-pub(crate) fn elide(title: &str) -> String {
-    // 문자 수 기준 — 한글은 폭이 넓어 대략 절반으로 잡는다
-    const MAX_CHARS: usize = 16;
-    let count = title.chars().count();
-    if count <= MAX_CHARS {
-        return title.to_owned();
-    }
-    let kept: String = title.chars().take(MAX_CHARS - 1).collect();
-    format!("{kept}…")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn 짧은_제목은_그대로_둔다() {
-        assert_eq!(elide("문서"), "문서");
-        assert_eq!(elide("Downloads"), "Downloads");
-    }
-
-    #[test]
-    fn 긴_제목은_말줄임한다() {
-        let long = "아주아주아주아주아주아주긴폴더이름입니다";
-        let out = elide(long);
-        assert!(out.ends_with('…'));
-        assert_eq!(out.chars().count(), 16);
-    }
-
-    #[test]
-    fn 경계_길이는_자르지_않는다() {
-        let exact: String = "가".repeat(16);
-        assert_eq!(elide(&exact), exact);
-    }
 
     fn ids() -> (TabId, TabId, TabId) {
         use crate::panel::tabs::{TabState, TabsModel};

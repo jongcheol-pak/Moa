@@ -229,7 +229,7 @@ fn new_tab_menu(mut menu: PopupMenu, sites: &[NewTabSite], on: &OnTab) -> PopupM
 }
 
 pub const STRIP_HEIGHT: f32 = 32.0;
-const TAB_MAX_WIDTH: f32 = 200.0;
+const TAB_MAX_WIDTH: f32 = 280.0;
 const TAB_PAD_LEFT: f32 = 12.0;
 const TAB_PAD_RIGHT: f32 = 4.0;
 const TAB_GAP: f32 = 4.0;
@@ -320,6 +320,7 @@ pub fn tab_strip(
         let dropped = on_drop.clone();
         let close = on_tab.clone();
         let close_id = format!("tab-close-{index}");
+        let tip = tab.title.clone();
         let drag = TabDrag {
             panel,
             index,
@@ -346,6 +347,15 @@ pub fn tab_strip(
                 tab.text_color(theme.muted_foreground)
             })
             .on_click(move |_, window, cx| switch(TabAction::Switch(index), window, cx))
+            .tooltip(move |window, cx| {
+                let tip = tip.clone();
+                gpui_component::tooltip::Tooltip::element(move |_, _| {
+                    div()
+                        .debug_selector(move || format!("tab-tip-{panel}-{index}"))
+                        .child(tip.clone())
+                })
+                .build(window, cx)
+            })
             .on_drag(drag, |drag, offset, _, cx| {
                 gpui::AppContext::new(cx, |_| {
                     crate::ui::view::file_list::DragPreview::label(drag.label.clone(), offset)

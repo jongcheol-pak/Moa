@@ -1854,10 +1854,9 @@ impl MoaWindow {
                         crate::panel::tabs::TabSource::Remote { phase, .. } => Some(phase),
                         _ => None,
                     }),
-                    title: crate::ui::tabs::elide(
-                        &source.title(source.site().and_then(|site| self.app.site_name(site))),
-                    )
-                    .into(),
+                    title: source
+                        .title(source.site().and_then(|site| self.app.site_name(site)))
+                        .into(),
                     remote: source.is_remote(),
                     badge: self.tab_badge(source),
                 })
@@ -6030,6 +6029,31 @@ mod tests {
         assert!(
             cx.debug_bounds(leak(format!("row-{file}-parent-icon")))
                 .is_none()
+        );
+    }
+
+    #[gpui::test]
+    fn 탭은_최대_폭에서_이름을_자르고_올리면_전체_이름을_띄운다(
+        cx: &mut TestAppContext,
+    ) {
+        let tree = TempTree::new("tab-tip", &[]);
+        let folder = tree.0.join("long-folder-name-".repeat(6));
+        std::fs::create_dir(&folder).expect("긴 이름 폴더");
+        let (view, cx) = open_at(cx, &folder, ViewMode::Details);
+        let panel = view.update(cx, |this, _| this.app.view_mut().active().0);
+        let tab = cx.debug_bounds(leak(format!("tab-{panel}-0"))).expect("탭");
+        assert_eq!(tab.size.width, px(280.0));
+        let tip = leak(format!("tab-tip-{panel}-0"));
+        assert!(cx.debug_bounds(tip).is_none());
+        let title = cx.debug_bounds("tab-title-0").expect("탭 제목");
+        cx.simulate_mouse_move(title.center(), None, Modifiers::none());
+        cx.executor()
+            .advance_clock(std::time::Duration::from_secs(1));
+        cx.run_until_parked();
+        let shown = cx.debug_bounds(tip).expect("이름 툴팁");
+        assert!(
+            shown.size.width > title.size.width,
+            "툴팁이 잘린 제목보다 넓지 않다: {shown:?} {title:?}"
         );
     }
 
