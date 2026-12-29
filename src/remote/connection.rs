@@ -981,10 +981,10 @@ fn transfer(worker: &mut Worker, request: &TransferRequest) -> RemoteResult<u64>
             UploadPlan::Direct,
         ),
         TransferDirection::Upload => {
-            let entries = request
-                .remote
-                .parent()
-                .and_then(|dir| upload_listing(worker, &dir));
+            let entries = match request.remote.parent() {
+                Some(dir) => prepare_upload_folder(worker, &dir)?,
+                None => None,
+            };
             let plan = upload_plan(entries.as_deref(), &request.remote, local_len);
             (plan.offset(), plan)
         }
@@ -1060,6 +1060,35 @@ fn upload_listing(worker: &mut Worker, dir: &RemotePath) -> Option<Vec<RemoteEnt
     let entries = worker.session.list(dir).ok()?;
     worker.upload_listing = Some((dir.clone(), entries.clone(), Instant::now()));
     Some(entries)
+}
+
+fn prepare_upload_folder(
+    worker: &mut Worker,
+    dir: &RemotePath,
+) -> RemoteResult<Option<Vec<RemoteEntry>>> {
+    let entries = upload_listing(worker, dir);
+    if entries.as_ref().is_some_and(|found| !found.is_empty())
+        || !ensure_remote_folder(worker.session.as_mut(), dir)?
+    {
+        return Ok(entries);
+    }
+    worker.upload_listing = None;
+    Ok(upload_listing(worker, dir))
+}
+
+fn ensure_remote_folder(session: &mut dyn RemoteSession, dir: &RemotePath) -> RemoteResult<bool> {
+    match session.cwd(dir) {
+        Ok(()) => return Ok(false),
+        Err(err @ RemoteError::Connect { .. }) => return Err(err),
+        Err(_) => {}
+    }
+    if let Some(parent) = dir.parent() {
+        ensure_remote_folder(session, &parent)?;
+    }
+    match session.mkdir(dir) {
+        Err(err) if session.cwd(dir).is_err() => Err(err),
+        _ => Ok(true),
+    }
 }
 
 fn note_uploaded(worker: &mut Worker, remote: &RemotePath, plan: &UploadPlan, size: u64) {
@@ -3260,6 +3289,64 @@ mod tests {
         let lists = server.calls().iter().filter(|call| *call == "list").count();
         assert_eq!(lists, 1, "파일마다 폴더 목록을 다시 읽었다");
         let _ = std::fs::remove_file(&local);
+    }
+
+    fn 폴더째_올리기(server: &Arc<FakeServer>, name: &str) -> Vec<ConnEvent> {
+        let mut connection = spawn(server, fast_retry());
+        connection.send(ConnCommand::Connect);
+        let local = temp_path(name);
+        std::fs::write(&local, 새_내용).expect("로컬 파일");
+        for (id, remote) in [(1, "/새폴더/a.txt"), (2, "/새폴더/안쪽/b.txt")] {
+            connection.send(ConnCommand::Transfer(TransferRequest {
+                id: TransferId(id),
+                direction: TransferDirection::Upload,
+                remote: RemotePath::new(remote),
+                local: local.clone(),
+                remote_size: 0,
+            }));
+        }
+        let events = wait_for(&mut connection, Duration::from_secs(3), |events| {
+            events
+                .iter()
+                .filter(|event| matches!(event, ConnEvent::TransferDone { .. }))
+                .count()
+                == 2
+        });
+        let _ = std::fs::remove_file(&local);
+        events
+    }
+
+    fn 성공한_전송_수(events: &[ConnEvent]) -> usize {
+        events
+            .iter()
+            .filter(|event| matches!(event, ConnEvent::TransferDone { result: Ok(_), .. }))
+            .count()
+    }
+
+    #[test]
+    fn 업로드는_서버에_없는_폴더를_만들고_올린다() {
+        for missing_lists_empty in [false, true] {
+            let server = FakeServer::new();
+            server.set_entries("/", Vec::new());
+            server.set_strict_folders(true);
+            server.set_missing_lists_empty(missing_lists_empty);
+            let events = 폴더째_올리기(&server, "upload_new_folder");
+            assert_eq!(성공한_전송_수(&events), 2, "{events:?}");
+            let made = server.calls().iter().filter(|c| *c == "mkdir").count();
+            assert_eq!(made, 2, "폴더마다 한 번만 만든다");
+        }
+    }
+
+    #[test]
+    fn 업로드는_있는_폴더를_다시_만들지_않는다() {
+        let server = FakeServer::new();
+        server.set_entries("/", vec![fake_entry("새폴더", true)]);
+        server.set_entries("/새폴더", vec![fake_entry("안쪽", true)]);
+        server.set_entries("/새폴더/안쪽", Vec::new());
+        server.set_strict_folders(true);
+        let events = 폴더째_올리기(&server, "upload_old_folder");
+        assert_eq!(성공한_전송_수(&events), 2, "{events:?}");
+        assert!(!server.calls().iter().any(|call| call == "mkdir"));
     }
 
     #[test]

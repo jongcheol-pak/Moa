@@ -59,6 +59,8 @@ pub struct FakeServer {
     deleted: Mutex<Vec<String>>,
     /// 삭제를 거절할 경로들 — 권한 없는 항목을 흉내 낸다
     refused: Mutex<HashSet<String>>,
+    strict_folders: AtomicBool,
+    missing_lists_empty: AtomicBool,
 }
 
 impl FakeServer {
@@ -121,6 +123,60 @@ impl FakeServer {
     /// `download`가 내줄 크기를 정한다
     pub fn set_download_size(&self, bytes: u64) {
         self.download_bytes.store(bytes, Ordering::SeqCst);
+    }
+
+    pub fn set_strict_folders(&self, strict: bool) {
+        self.strict_folders.store(strict, Ordering::SeqCst);
+    }
+
+    pub fn set_missing_lists_empty(&self, empty: bool) {
+        self.missing_lists_empty.store(empty, Ordering::SeqCst);
+    }
+
+    fn has_folder(&self, path: &RemotePath) -> bool {
+        self.entries
+            .lock()
+            .is_ok_and(|map| map.contains_key(path.as_str()))
+    }
+
+    fn require_folder(&self, path: &RemotePath) -> RemoteResult<()> {
+        if !self.strict_folders.load(Ordering::SeqCst) || self.has_folder(path) {
+            return Ok(());
+        }
+        Err(RemoteError::NotFound {
+            path: path.as_str().to_owned(),
+            detail: "550 No such directory".to_owned(),
+        })
+    }
+
+    fn require_parent(&self, path: &RemotePath) -> RemoteResult<()> {
+        self.require_folder(&path.parent().unwrap_or_else(RemotePath::root))
+    }
+
+    fn note_entry(&self, path: &RemotePath, is_dir: bool) {
+        if !self.strict_folders.load(Ordering::SeqCst) {
+            return;
+        }
+        let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
+            return;
+        };
+        if let Ok(mut map) = self.entries.lock() {
+            if is_dir {
+                map.entry(path.as_str().to_owned()).or_default();
+            }
+            let siblings = map.entry(parent.as_str().to_owned()).or_default();
+            siblings.retain(|entry| entry.name != name);
+            siblings.push(fake_entry(name, is_dir));
+        }
+    }
+
+    fn forget_entry(&self, path: &RemotePath) {
+        if let (Some(parent), Some(name)) = (path.parent(), path.file_name())
+            && let Ok(mut map) = self.entries.lock()
+            && let Some(siblings) = map.get_mut(parent.as_str())
+        {
+            siblings.retain(|entry| entry.name != name);
+        }
     }
 
     pub fn uploaded_bytes(&self) -> u64 {
@@ -309,6 +365,9 @@ impl RemoteSession for FakeSession {
             .map_err(|_| RemoteError::Protocol {
                 detail: "가짜 서버 상태가 오염됐습니다".to_owned(),
             })?;
+        if self.server.missing_lists_empty.load(Ordering::SeqCst) {
+            return Ok(map.get(path.as_str()).cloned().unwrap_or_default());
+        }
         map.get(path.as_str())
             .cloned()
             .ok_or_else(|| RemoteError::NotFound {
@@ -317,16 +376,26 @@ impl RemoteSession for FakeSession {
             })
     }
 
-    fn cwd(&mut self, _path: &RemotePath) -> RemoteResult<()> {
+    fn cwd(&mut self, path: &RemotePath) -> RemoteResult<()> {
         self.server.record("cwd");
         self.server.tick();
-        self.ensure_connected()
+        self.ensure_connected()?;
+        self.server.require_folder(path)
     }
 
-    fn mkdir(&mut self, _path: &RemotePath) -> RemoteResult<()> {
+    fn mkdir(&mut self, path: &RemotePath) -> RemoteResult<()> {
         self.server.record("mkdir");
         self.server.tick();
-        self.ensure_connected()
+        self.ensure_connected()?;
+        self.server.require_parent(path)?;
+        if self.server.strict_folders.load(Ordering::SeqCst) && self.server.has_folder(path) {
+            return Err(RemoteError::Refused {
+                path: path.as_str().to_owned(),
+                detail: "550 File exists".to_owned(),
+            });
+        }
+        self.server.note_entry(path, true);
+        Ok(())
     }
 
     fn remove(&mut self, path: &RemotePath) -> RemoteResult<()> {
@@ -343,10 +412,15 @@ impl RemoteSession for FakeSession {
         self.server.delete("rmdir", path)
     }
 
-    fn rename(&mut self, _from: &RemotePath, _to: &RemotePath) -> RemoteResult<()> {
+    fn rename(&mut self, from: &RemotePath, to: &RemotePath) -> RemoteResult<()> {
         self.server.record("rename");
         self.server.tick();
-        self.ensure_connected()
+        self.ensure_connected()?;
+        if self.server.strict_folders.load(Ordering::SeqCst) {
+            self.server.forget_entry(from);
+            self.server.note_entry(to, false);
+        }
+        Ok(())
     }
 
     fn chmod(&mut self, _path: &RemotePath, _mode: u32) -> RemoteResult<()> {
@@ -384,7 +458,7 @@ impl RemoteSession for FakeSession {
 
     fn upload(
         &mut self,
-        _path: &RemotePath,
+        path: &RemotePath,
         src: &mut dyn Read,
         _offset: u64,
         progress: &mut dyn Progress,
@@ -392,6 +466,8 @@ impl RemoteSession for FakeSession {
         self.server.record("upload");
         self.server.tick();
         self.ensure_connected()?;
+        self.server.require_parent(path)?;
+        self.server.note_entry(path, false);
         // 받은 바이트는 버리고 길이만 센다 (D25-a)
         let mut sink = CountingSink {
             server: Arc::clone(&self.server),

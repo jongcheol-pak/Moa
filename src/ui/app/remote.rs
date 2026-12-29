@@ -730,11 +730,14 @@ impl ExplorerApp {
         if ready.is_empty() {
             return;
         }
-        for (site, dir) in ready {
-            self.relist_panels(|panel| {
-                panel.active_site() == Some(site) && panel.remote_dir().as_ref() == Some(&dir)
-            });
-        }
+        self.relist_panels(|panel| {
+            let (Some(site), Some(shown)) = (panel.active_site(), panel.remote_dir()) else {
+                return false;
+            };
+            ready
+                .iter()
+                .any(|(changed, dir)| *changed == site && is_same_or_inside(dir, &shown))
+        });
     }
 
     /// 그 연결을 활성 탭으로 쓰는 패널들이 목록을 다시 청한다.
@@ -1341,6 +1344,10 @@ pub(super) fn relist_target(
     ))
 }
 
+fn is_same_or_inside(dir: &RemotePath, shown: &RemotePath) -> bool {
+    std::iter::successors(Some(dir.clone()), RemotePath::parent).any(|at| at == *shown)
+}
+
 /// 원격 파일 작업이 띄운 대화의 상태 (FR-39).
 ///
 /// **대상 경로를 대화가 뜰 때 붙잡아 둔다** — 대화가 떠 있는 동안 목록이 다시 읽히거나
@@ -1798,6 +1805,24 @@ mod tests {
             },
         ] {
             assert_eq!(relist_target(&올린_항목(1, "/var/www/app.js", state)), None);
+        }
+    }
+
+    #[test]
+    fn 올린_폴더의_상위를_보는_패널도_다시_읽는다() {
+        let dir = RemotePath::new("/var/www");
+        for (shown, expected) in [
+            ("/var/www", true),
+            ("/var", true),
+            ("/", true),
+            ("/var/www/css", false),
+            ("/var/w", false),
+        ] {
+            assert_eq!(
+                is_same_or_inside(&dir, &RemotePath::new(shown)),
+                expected,
+                "{shown}"
+            );
         }
     }
 

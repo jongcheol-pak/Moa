@@ -1516,6 +1516,46 @@ mod tests {
     }
 
     #[gpui::test]
+    fn 탐색기에서_떨군_폴더는_안쪽까지_올라가고_목록에_보인다(
+        cx: &mut TestAppContext,
+    ) {
+        let local = Scratch::new("os-drop-folder", &[]);
+        let folder = local.0.join("새폴더");
+        std::fs::create_dir_all(folder.join("안쪽")).expect("폴더");
+        std::fs::write(folder.join("a.txt"), b"a").expect("파일");
+        std::fs::write(folder.join("안쪽").join("b.txt"), b"b").expect("파일");
+        let (view, cx) = open(cx);
+        let (_, right) = connect_beside_local(&view, cx, &local.0);
+        let server = view
+            .read_with(cx, |this, _| this.app.fake_server())
+            .expect("가짜 서버");
+        server.set_strict_folders(true);
+        view.update(cx, |this, _| this.app.os_drop(right, vec![folder]));
+        assert!(
+            wait_until(&view, cx, |_| server
+                .calls()
+                .iter()
+                .filter(|call| *call == "rename")
+                .count()
+                == 2),
+            "폴더 안 파일이 모두 올라가지 않았다: {:?}",
+            server.calls()
+        );
+        assert!(
+            wait_until(&view, cx, |this| {
+                this.app.view_mut().panel(right).is_some_and(|panel| {
+                    let list = panel.list();
+                    (0..list.len()).any(|index| {
+                        list.row_view(index, &[crate::ui::list_details::ColumnKind::Name])
+                            .is_some_and(|row| row.cells.first().is_some_and(|c| c == "새폴더"))
+                    })
+                })
+            }),
+            "올린 폴더가 보고 있던 목록에 나타나지 않았다"
+        );
+    }
+
+    #[gpui::test]
     fn 같은_이름이_있으면_충돌_대화가_먼저_뜨고_취소하면_큐가_비어_있다(
         cx: &mut TestAppContext,
     ) {
