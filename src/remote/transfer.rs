@@ -70,10 +70,11 @@ pub fn expand_for_transfer(root: &Path) -> Expanded {
     if root.is_file() {
         return Expanded {
             files: vec![(root.to_path_buf(), name)],
-            skipped: 0,
+            ..Expanded::default()
         };
     }
     let mut found = Vec::new();
+    let mut empty_folders = Vec::new();
     let mut skipped = 0usize;
     let mut pending = vec![(root.to_path_buf(), name, 0usize)];
     while let Some((dir, prefix, depth)) = pending.pop() {
@@ -86,6 +87,7 @@ pub fn expand_for_transfer(root: &Path) -> Expanded {
             skipped += 1;
             continue;
         };
+        let before = found.len() + pending.len();
         for entry in entries.flatten() {
             let path = entry.path();
             let child = format!("{prefix}/{}", entry.file_name().to_string_lossy());
@@ -96,9 +98,13 @@ pub fn expand_for_transfer(root: &Path) -> Expanded {
                 _ => {}
             }
         }
+        if found.len() + pending.len() == before {
+            empty_folders.push(prefix);
+        }
     }
     Expanded {
         files: found,
+        empty_folders,
         skipped,
     }
 }
@@ -108,6 +114,7 @@ pub fn expand_for_transfer(root: &Path) -> Expanded {
 pub struct Expanded {
     /// `(파일 경로, 뿌리에서의 상대 경로)`
     pub files: Vec<(PathBuf, String)>,
+    pub empty_folders: Vec<String>,
     /// 권한이 없거나 너무 깊어 건너뛴 폴더 수 — 호출부가 사용자에게 알린다
     pub skipped: usize,
 }
@@ -879,6 +886,7 @@ mod tests {
         let root = temp_dir().join(format!("expand_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("안쪽")).expect("폴더");
+        std::fs::create_dir_all(root.join("빈것").join("더 안쪽")).expect("폴더");
         std::fs::write(root.join("겉.txt"), b"a").expect("파일");
         std::fs::write(root.join("안쪽").join("속.bin"), b"bb").expect("파일");
 
@@ -899,6 +907,11 @@ mod tests {
                 format!("{root_name}/안쪽/속.bin").as_str()
             ],
             "상대 경로가 뿌리 이름부터 시작해야 서버에 같은 모양으로 놓인다"
+        );
+        assert_eq!(
+            expanded.empty_folders,
+            vec![format!("{root_name}/빈것/더 안쪽")],
+            "파일이 있는 폴더는 빼고 가장 안쪽 빈 폴더만 준다"
         );
         assert!(found.iter().all(|(path, _)| path.is_file()));
 

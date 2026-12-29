@@ -1073,7 +1073,7 @@ impl ExplorerApp {
         self.pump_update(now);
         self.pump_relist(now);
         self.poll_drives();
-        while let Ok((site, files, skipped)) = self.expand_rx.try_recv() {
+        while let Ok((site, files, empty_folders, skipped)) = self.expand_rx.try_recv() {
             self.expanding = self.expanding.saturating_sub(1);
             if self.detached_sites.contains(&site) {
                 continue;
@@ -1082,6 +1082,7 @@ impl ExplorerApp {
                 self.queue
                     .enqueue(site, TransferDirection::Upload, local, remote, size);
             }
+            self.make_remote_folders(site, empty_folders, now);
             if skipped > 0 {
                 self.toast
                     .show(crate::i18n::dynamic::skipped_folders(skipped), now);
@@ -2997,7 +2998,12 @@ fn system_time_now() -> u64 {
 ///
 /// 건너뛴 것을 함께 나르는 이유: 권한 없는 폴더 하나 때문에 나머지를 버리지는 않지만,
 /// 조용히 빼면 사용자는 그 파일들이 왜 큐에 없는지 알 길이 없다 (plan Edge Case)
-type ExpandResult = (SiteId, Vec<(PathBuf, RemotePath, u64)>, usize);
+type ExpandResult = (
+    SiteId,
+    Vec<(PathBuf, RemotePath, u64)>,
+    Vec<RemotePath>,
+    usize,
+);
 
 /// 시작 폴더 — 인자로 폴더를 받으면 그곳에서, 없으면 홈 폴더에서 시작한다
 /// (탐색기의 "여기서 열기"처럼 쓰이며, 대량 폴더 성능 측정에도 이 경로를 쓴다).

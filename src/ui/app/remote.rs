@@ -377,6 +377,21 @@ impl ExplorerApp {
             .collect()
     }
 
+    pub(super) fn make_remote_folders(&mut self, site: SiteId, folders: Vec<RemotePath>, now: f64) {
+        if folders.is_empty() {
+            return;
+        }
+        match self.site_connection(site) {
+            Some(conn) => {
+                self.manager.send(conn, ConnCommand::MakeFolders(folders));
+            }
+            None => {
+                let text = crate::i18n::remote_not_connected_err().to_owned();
+                self.notice = Some((text, now + NOTICE_SECS));
+            }
+        }
+    }
+
     pub(super) fn detach_site(&mut self, site: SiteId, area: LayoutRect) {
         let name = self.sites.get(site).map(|record| record.name.clone());
         self.sites.hide(site);
@@ -591,6 +606,16 @@ impl ExplorerApp {
                 },
                 // 파일 작업의 답 — 성공하면 목록을 다시 읽고, 실패하면 사유를 남긴다 (FR-39)
                 ConnEvent::OpDone { op, result } => self.on_op_done(conn, op, result, now),
+                ConnEvent::FoldersMade { folders, result } => {
+                    if let Some(site) = self.manager.get(conn).map(|connection| connection.site) {
+                        for dir in folders.iter().filter_map(RemotePath::parent) {
+                            self.relist.mark(site, dir);
+                        }
+                    }
+                    if result.is_err() {
+                        self.on_op_done(conn, OpKind::Mkdir, result, now);
+                    }
+                }
                 // 서버 로그는 `Connection`이 자기 버퍼에 이미 쌓는다(화면은 T20이 만든다)
                 _ => {}
             }

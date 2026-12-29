@@ -238,16 +238,19 @@ impl ExplorerApp {
                 let wake = self.repaint.clone();
                 std::thread::spawn(move || {
                     let mut files = Vec::new();
+                    let mut empty_folders = Vec::new();
                     let mut skipped = 0;
                     for root in roots {
                         let expanded = transfer::expand_for_transfer(&root);
                         skipped += expanded.skipped;
+                        empty_folders
+                            .extend(expanded.empty_folders.iter().map(|path| dir.join(path)));
                         for (path, relative) in expanded.files {
                             let size = std::fs::metadata(&path).map(|meta| meta.len()).unwrap_or(0);
                             files.push((path, dir.join(&relative), size));
                         }
                     }
-                    if tx.send((site, files, skipped)).is_ok() {
+                    if tx.send((site, files, empty_folders, skipped)).is_ok() {
                         wake();
                     }
                 });

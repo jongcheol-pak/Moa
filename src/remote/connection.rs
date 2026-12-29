@@ -161,6 +161,7 @@ pub enum ConnCommand {
     },
     Cwd(RemotePath),
     Mkdir(RemotePath),
+    MakeFolders(Vec<RemotePath>),
     Remove(RemotePath),
     /// 폴더를 **안에 든 것까지** 지운다 — 워커가 훑어 파일·링크 → 깊은 폴더부터 → 자기 순으로
     /// 지운다(`remove_tree`). 세션의 `rmdir`는 빈 폴더 하나뿐이라 재귀는 여기서 조립한다
@@ -226,6 +227,10 @@ pub enum ConnEvent {
     },
     OpDone {
         op: OpKind,
+        result: Result<(), RemoteError>,
+    },
+    FoldersMade {
+        folders: Vec<RemotePath>,
         result: Result<(), RemoteError>,
     },
     /// 이 연결이 실제로 암호화됐는가 — 연결 직후 한 번 온다 (F-7 리뷰 B1).
@@ -587,6 +592,11 @@ fn worker(mut worker: Worker) {
             ConnCommand::Mkdir(path) => {
                 let result = worker.session.mkdir(&path);
                 if !finish_op(&mut worker, OpKind::Mkdir, result) {
+                    break;
+                }
+            }
+            ConnCommand::MakeFolders(folders) => {
+                if !make_folders(&mut worker, folders) {
                     break;
                 }
             }
@@ -1074,6 +1084,25 @@ fn prepare_upload_folder(
     }
     worker.upload_listing = None;
     Ok(upload_listing(worker, dir))
+}
+
+fn make_folders(worker: &mut Worker, folders: Vec<RemotePath>) -> bool {
+    let mut first = None;
+    for dir in &folders {
+        if worker.shutdown.load(Ordering::SeqCst) {
+            return false;
+        }
+        if let Err(err) = ensure_remote_folder(worker.session.as_mut(), dir) {
+            let dead = link_is_dead(worker, &err);
+            first.get_or_insert(err);
+            if dead {
+                break;
+            }
+        }
+    }
+    let result = first.clone().map_or(Ok(()), Err);
+    worker.emit(ConnEvent::FoldersMade { folders, result })
+        && first.is_none_or(|err| note_if_lost(worker, &err))
 }
 
 fn ensure_remote_folder(session: &mut dyn RemoteSession, dir: &RemotePath) -> RemoteResult<bool> {
@@ -3046,6 +3075,8 @@ mod tests {
         refuse_rename_over: bool,
         uploads: Vec<(String, u64)>,
         chmods: Vec<(String, u32)>,
+        made_folders: Arc<std::sync::Mutex<Vec<String>>>,
+        blocked_folder: Option<&'static str>,
     }
 
     impl RemoteSession for 메모리_세션 {
@@ -3073,10 +3104,25 @@ mod tests {
                 })
                 .collect())
         }
-        fn cwd(&mut self, _path: &RemotePath) -> RemoteResult<()> {
-            Ok(())
+        fn cwd(&mut self, path: &RemotePath) -> RemoteResult<()> {
+            let made = self.made_folders.lock().expect("잠금");
+            if path.is_root() || made.iter().any(|dir| dir == path.as_str()) {
+                return Ok(());
+            }
+            Err(RemoteError::NotFound {
+                path: path.as_str().to_owned(),
+                detail: "없다".to_owned(),
+            })
         }
-        fn mkdir(&mut self, _path: &RemotePath) -> RemoteResult<()> {
+        fn mkdir(&mut self, path: &RemotePath) -> RemoteResult<()> {
+            if self.blocked_folder == Some(path.as_str()) {
+                return Err(RemoteError::Refused {
+                    path: path.as_str().to_owned(),
+                    detail: "막혔다".to_owned(),
+                });
+            }
+            let mut made = self.made_folders.lock().expect("잠금");
+            made.push(path.as_str().to_owned());
             Ok(())
         }
         fn remove(&mut self, path: &RemotePath) -> RemoteResult<()> {
@@ -3335,6 +3381,45 @@ mod tests {
             let made = server.calls().iter().filter(|c| *c == "mkdir").count();
             assert_eq!(made, 2, "폴더마다 한 번만 만든다");
         }
+    }
+
+    #[test]
+    fn 폴더_만들기는_하나가_막혀도_나머지를_만들고_첫_사유를_준다() {
+        let session = 메모리_세션 {
+            blocked_folder: Some("/막힘"),
+            ..Default::default()
+        };
+        let made = Arc::clone(&session.made_folders);
+        let mut connection = Connection::spawn(
+            ConnectionId(1),
+            site(),
+            "비밀".to_owned(),
+            Box::new(session),
+            silent_wake(),
+            fast_retry(),
+        );
+        let folders = ["/새것/안쪽", "/막힘", "/새것", "/뒤"];
+        connection.send(ConnCommand::MakeFolders(
+            folders.iter().map(|path| RemotePath::new(path)).collect(),
+        ));
+        let events = wait_for(&mut connection, Duration::from_secs(3), |events| {
+            events
+                .iter()
+                .any(|event| matches!(event, ConnEvent::FoldersMade { .. }))
+        });
+        assert!(
+            events.iter().any(|event| matches!(
+                event,
+                ConnEvent::FoldersMade { result: Err(RemoteError::Refused { path, .. }), .. }
+                    if path == "/막힘"
+            )),
+            "{events:?}"
+        );
+        assert_eq!(
+            *made.lock().expect("잠금"),
+            ["/새것", "/새것/안쪽", "/뒤"],
+            "있는 폴더는 다시 만들지 않고 막힌 것 뒤도 만든다"
+        );
     }
 
     #[test]
