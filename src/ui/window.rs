@@ -1774,8 +1774,9 @@ impl MoaWindow {
                             .on_drag_move(cx.listener(
                                 move |this,
                                       event: &gpui::DragMoveEvent<gpui::ExternalPaths>,
-                                      _,
+                                      window,
                                       cx| {
+                                    leave_keyboard_mode(&event.event, window, cx);
                                     let inside = event.bounds.contains(&event.event.position);
                                     this.hover_drop(id, inside, cx);
                                 },
@@ -2410,6 +2411,18 @@ pub fn start_bounds(app: &ExplorerApp) -> WindowBounds {
     } else {
         WindowBounds::Windowed(bounds)
     }
+}
+
+fn leave_keyboard_mode(event: &MouseMoveEvent, window: &Window, cx: &mut gpui::App) {
+    if !window.last_input_was_keyboard() {
+        return;
+    }
+    let event = event.clone();
+    window.defer(cx, move |window, cx| {
+        if window.last_input_was_keyboard() {
+            window.dispatch_event(gpui::PlatformInput::MouseMove(event), cx);
+        }
+    });
 }
 
 #[cfg(test)]
@@ -5650,6 +5663,24 @@ mod tests {
         assert!(
             outside.0.join("밖.txt").exists(),
             "복사인데 원본이 사라졌다"
+        );
+    }
+
+    #[gpui::test]
+    fn 키보드를_쓴_직후에_끌어온_파일도_받는다(cx: &mut TestAppContext) {
+        let outside = TempTree::new("key-drop-src", &["밖.txt"]);
+        let target = TempTree::new("key-drop-dst", &[]);
+        let (view, cx) = open_at(cx, &target.0, ViewMode::Details);
+        let id = view.update(cx, |this, _| this.app.view_mut().active().0);
+        let area = cx
+            .debug_bounds(leak(format!("list-area-{id}")))
+            .expect("목록 자리");
+        cx.simulate_keystrokes("escape");
+        assert!(cx.update(|window, _| window.last_input_was_keyboard()));
+        os_drop(cx, area.center(), vec![outside.0.join("밖.txt")]);
+        assert!(
+            wait_until(&view, cx, |_| target.0.join("밖.txt").exists()),
+            "키보드를 쓴 뒤 끌어온 파일이 버려졌다"
         );
     }
 
